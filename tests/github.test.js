@@ -120,6 +120,16 @@ describe('M8 adapter GitHub thật: syncRepo()', () => {
     const r = await a.syncRepo('gh:42');
     assert.deepEqual(r.checks, []);
   });
+  test('repo riêng tư, PAT không có quyền Checks (check-runs 403) => vẫn đồng bộ issue, không có check', async () => {
+    const a = createGitHubAdapter({ GITHUB_TOKEN: 't' }, { fetchImpl: fakeFetch(okRoutes({ 'GET /repositories/42/commits/main/check-runs': { status: 403, body: { message: 'Resource not accessible by personal access token' } } })) });
+    const r = await a.syncRepo('gh:42');
+    assert.deepEqual(r.checks, []);
+    assert.ok(r.items.length > 0);
+  });
+  test('hết hạn mức ở check-runs (403 + remaining 0) vẫn là lỗi 429 để thử lại, không bị nuốt', async () => {
+    const a = createGitHubAdapter({ GITHUB_TOKEN: 't' }, { fetchImpl: fakeFetch(okRoutes({ 'GET /repositories/42/commits/main/check-runs': { status: 403, body: {}, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1000000060' } } })), now: () => 1_000_000_000_000 });
+    await assert.rejects(a.syncRepo('gh:42'), e => e.status === 429);
+  });
   test('lỗi có status để sync phân loại: 404 mất quyền, 401, hết hạn mức 403 => 429 + retryAfter', async () => {
     const mk = routes => createGitHubAdapter({ GITHUB_TOKEN: 't' }, { fetchImpl: fakeFetch(routes), now: () => 1_000_000_000 });
     await assert.rejects(mk({}).syncRepo('gh:42'), e => e.status === 404);

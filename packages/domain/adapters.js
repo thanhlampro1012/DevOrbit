@@ -110,7 +110,12 @@ export function createGitHubAdapter(env = process.env, { fetchImpl = globalThis.
       checks = runs.map(c => ({ sha: c.head_sha, name: String(c.name).slice(0, 100),
         status: c.status !== 'completed' ? 'pending' : c.conclusion === 'success' || c.conclusion === 'skipped' || c.conclusion === 'neutral' ? 'success' : 'failure',
         concludedAt: c.completed_at || null }));
-    } catch (e) { if (e.status !== 404 && e.status !== 409) throw e; } // repo rỗng/không có commit: bỏ qua check
+    } catch (e) {
+      // 404/409: repo rỗng/không có commit. 403: token không có quyền Checks — fine-grained PAT cá nhân KHÔNG cấp được
+      // quyền này (chỉ GitHub App), nên repo riêng tư luôn 403 dù repo + issue đọc được. Bỏ qua check, vẫn đồng bộ issue.
+      // (403 do hết hạn mức đã thành 429 ở call() nên không lọt vào đây.)
+      if (e.status !== 404 && e.status !== 409 && e.status !== 403) throw e;
+    }
     return { repo: { ...repoRow(repo), lastSync: new Date(now()).toISOString() }, items, checks, cursor: 'gh:' + new Date(now()).toISOString(), stale: false };
   };
   return adapter;
