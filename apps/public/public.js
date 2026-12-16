@@ -2,6 +2,7 @@
 // - Video: chỉ tạo trình phát SAU khi khách bấm; không autoplay khi mở trang.
 // - Lightbox: ←/→ chuyển ảnh, Esc đóng và trả focus về ảnh nhỏ, vuốt trên cảm ứng.
 // - Chia sẻ: Web Share API nếu có, dự phòng sao chép URL chuẩn.
+// - Trang trí: trường sao canvas, hiện dần khi cuộn, card nghiêng theo chuột, thanh tiến độ (tắt khi giảm chuyển động).
 (function () {
   'use strict';
   // ---- Đo lường tùy chọn (M5.2) ----
@@ -94,6 +95,104 @@
     var dx = e.changedTouches[0].clientX - x0; x0 = null;
     if (Math.abs(dx) > 50) go(box, dx < 0 ? '.lb-next' : '.lb-prev');
   }, { passive: true });
+
+  // ---- Hiệu ứng điện ảnh (chỉ trang trí; tắt hết khi người dùng xin giảm chuyển động) ----
+  var root = document.documentElement;
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var finePointer = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  // Thanh tiến độ cuộn
+  var bar = document.querySelector('.progress'), ticking = false;
+  function onScroll() {
+    if (ticking || !bar) return; ticking = true;
+    requestAnimationFrame(function () {
+      var max = root.scrollHeight - root.clientHeight;
+      bar.style.setProperty('--p', max > 0 ? Math.min(1, root.scrollTop / max).toFixed(4) : 0);
+      ticking = false;
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  if (!still) {
+    root.classList.add('js');
+    // Hiện dần khi cuộn tới; so le theo vị trí trong lưới
+    var targets = document.querySelectorAll('main h2, .grid > .card, .features li, .thumbs li, .video-poster, details, .table-wrap, .share-url');
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      Array.prototype.forEach.call(targets, function (el) {
+        var sib = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
+        el.style.setProperty('--i', Math.min(sib, 6));
+        el.classList.add('rv'); io.observe(el);
+      });
+    }
+
+    // Ánh sáng nền theo con trỏ + card nghiêng/đèn rọi (chỉ chuột, không cảm ứng)
+    var cosmos = document.querySelector('.cosmos');
+    if (finePointer) {
+      document.addEventListener('pointermove', function (e) {
+        if (cosmos) { cosmos.style.setProperty('--px', e.clientX + 'px'); cosmos.style.setProperty('--py', e.clientY + 'px'); }
+        var c = e.target.closest && e.target.closest('.card');
+        if (!c) return;
+        var r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        c.style.setProperty('--mx', (x * 100).toFixed(1) + '%'); c.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+        var k = Math.min(1, 420 / r.width); // card lớn nghiêng ít hơn
+        c.style.setProperty('--rx', ((0.5 - y) * 7 * k).toFixed(2) + 'deg'); c.style.setProperty('--ry', ((x - 0.5) * 9 * k).toFixed(2) + 'deg');
+      }, { passive: true });
+      document.addEventListener('pointerout', function (e) {
+        var c = e.target.closest && e.target.closest('.card');
+        if (c && !c.contains(e.relatedTarget)) { c.style.setProperty('--rx', '0deg'); c.style.setProperty('--ry', '0deg'); }
+      });
+    }
+
+    // Trường sao: 3 lớp độ sâu, trôi chậm + lấp lánh + thỉnh thoảng sao băng. Dừng khi tab ẩn.
+    // Dựng khi trình duyệt rảnh sau "load": trang trí không tranh tài nguyên với nội dung/đo lường.
+    var startStars = function () {
+    if (cosmos && document.createElement('canvas').getContext) {
+      var cv = document.createElement('canvas'), g = cv.getContext('2d');
+      cosmos.insertBefore(cv, cosmos.firstChild);
+      var stars = [], W = 0, H = 0, dpr = 1, meteor = null, last = 0, run = true, looping = true;
+      var resize = function () {
+        dpr = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+        cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var n = Math.min(260, Math.round(W * H / 6500)); stars = [];
+        for (var i = 0; i < n; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random() * 0.8 + 0.2, t: Math.random() * 6.28, s: Math.random() * 0.02 + 0.005 });
+      };
+      var frame = function (now) {
+        if (!run) { looping = false; return; }
+        var dt = Math.min(64, now - (last || now)); last = now;
+        g.clearRect(0, 0, W, H);
+        var sy = root.scrollTop;
+        for (var i = 0; i < stars.length; i++) {
+          var s = stars[i];
+          s.x -= s.z * dt * 0.006; if (s.x < -2) s.x = W + 2;
+          s.t += s.s * dt * 0.06;
+          var y = ((s.y - sy * s.z * 0.15) % H + H) % H;
+          var a = 0.35 + 0.65 * Math.abs(Math.sin(s.t)) * s.z;
+          g.fillStyle = s.z > 0.75 ? 'rgba(185,155,240,' + a + ')' : 'rgba(205,217,229,' + a + ')';
+          g.beginPath(); g.arc(s.x, y, s.z * 1.3, 0, 6.283); g.fill();
+        }
+        if (!meteor && Math.random() < 0.002) meteor = { x: Math.random() * W * 0.8 + W * 0.2, y: Math.random() * H * 0.4, l: 0 };
+        if (meteor) {
+          meteor.l += dt * 0.9; var mx = meteor.x - meteor.l, my = meteor.y + meteor.l * 0.45;
+          var gr = g.createLinearGradient(mx, my, mx + 120, my - 54);
+          gr.addColorStop(0, 'rgba(143,188,249,.9)'); gr.addColorStop(1, 'rgba(143,188,249,0)');
+          g.strokeStyle = gr; g.lineWidth = 1.6; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + 120, my - 54); g.stroke();
+          if (meteor.l > W * 0.7) meteor = null;
+        }
+        requestAnimationFrame(frame);
+      };
+      resize(); window.addEventListener('resize', resize, { passive: true });
+      document.addEventListener('visibilitychange', function () {
+        run = !document.hidden; if (run && !looping) { looping = true; last = 0; requestAnimationFrame(frame); }
+      });
+      requestAnimationFrame(frame);
+    }
+    };
+    var idle = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 200); })(startStars, { timeout: 1500 }); };
+    if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
+  }
 
   var share = document.querySelector('.share-btn');
   if (share) {

@@ -24,6 +24,13 @@ export function publicCsp(mediaHosts = [], connectOrigins = []) {
     ...(connectOrigins.length ? ['connect-src ' + connectOrigins.join(' ')] : [])].join('; ');
 }
 
+// Logo trang trí (aria-hidden): lõi gradient + vệ tinh quay trên quỹ đạo nghiêng.
+const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><defs><linearGradient id="og" x1="0" y1="0" x2="1" y2="1">'
+  + '<stop offset="0" stop-color="#8fbcf9"/><stop offset="1" stop-color="#986ee2"/></linearGradient></defs>'
+  + '<g transform="rotate(-25 16 16)"><ellipse class="ring" cx="16" cy="16" rx="14" ry="6"/></g><circle class="core" cx="16" cy="16" r="6"/>'
+  + '<g transform="rotate(-25 16 16)"><g class="orbit"><circle class="moon" cx="30" cy="16" r="2.2"/></g></g></svg>';
+const ORBITS = '<div class="orbits" aria-hidden="true"><span></span><span></span><span></span></div>';
+
 function shell({ title, desc, canonical, base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null }) {
   const meta = [
     `<title>${h(title)}</title>`,
@@ -43,17 +50,18 @@ function shell({ title, desc, canonical, base, image, jsonLd, body, robots = 'in
 ${meta}
 <link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/public.js'))}" defer></script></head>
 <body${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}><a class="skip" href="#main">Bỏ qua tới nội dung</a>
+<div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
-<header class="site"><a class="brand" href="${h(abs(base, '/'))}">◉ DevOrbit</a></header>
+<header class="site"><div class="bar"><a class="brand" href="${h(abs(base, '/'))}">${LOGO}<span>DevOrbit</span></a></div></header>
 <main id="main">${body}</main>
 <footer class="site"><small>Trang chỉ hiển thị nội dung đã được chủ sở hữu duyệt.</small></footer></body></html>`;
 }
 
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
 function card(p, base) {
-  return `<li class="card"><a href="${h(abs(base, '/p/' + p.slug))}">
-    ${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}
-    <h3>${h(p.name)}</h3></a>
+  // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
+  return `<li class="card"><div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
+    <h3><a href="${h(abs(base, '/p/' + p.slug))}">${h(p.name)}</a></h3>
     <p>${h(p.summary)}</p>
     <p>${badge(PLATFORM_LABEL[p.platform])} ${badge(STATUS_LABEL[p.status], 'st-' + p.status)}</p></li>`;
 }
@@ -72,7 +80,10 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
     const href = abs(base, catPath(k)) + (q && !staticSite ? '?' + new URLSearchParams({ q }).toString() : '');
     return `<li><a href="${h(href)}"${k === cat ? ' aria-current="page"' : ''}>${h(label)}</a></li>`;
   }).join('');
-  const body = `<section class="hero"><h1>${h(author || 'Sản phẩm')}</h1><p>Các sản phẩm đã phát hành và đang phát triển.</p></section>
+  // Số liệu đếm thẳng từ danh sách đã duyệt — không số ước đoán.
+  const released = items.filter(p => p.status === 'released').length;
+  const stats = items.length ? `<ul class="stats" aria-label="Tổng quan"><li><b>${items.length}</b>sản phẩm</li><li><b>${present.size}</b>nền tảng</li>${released ? `<li><b>${released}</b>đã phát hành</li>` : ''}</ul>` : '';
+  const body = `<section class="hero">${ORBITS}<p class="eyebrow">DevOrbit · Showcase</p><h1 class="glow-title">${h(author || 'Sản phẩm')}</h1><p>Các sản phẩm đã phát hành và đang phát triển.</p>${stats}</section>
   ${featured && !cat && !q ? `<section aria-labelledby="noi-bat"><h2 id="noi-bat">Nổi bật</h2><ul class="grid one">${card(featured, base)}</ul></section>` : ''}
   <section aria-labelledby="danh-muc"><h2 id="danh-muc">Danh mục</h2>
   <nav aria-label="Lọc theo nền tảng"><ul class="filters">${filters}</ul></nav>
@@ -188,5 +199,5 @@ export function renderDetail({ pub, downloads = [], related = [], base, author, 
 
 export function render404(base) {
   return shell({ title: 'Không tìm thấy · DevOrbit', desc: 'Trang không tồn tại hoặc đã bị gỡ.', canonical: abs(base, '/'), base, robots: 'noindex',
-    body: `<section class="hero"><h1>404</h1><p>Trang không tồn tại hoặc đã bị gỡ.</p><p><a class="btn" href="${h(abs(base, '/'))}">Về trang chủ</a></p></section>` });
+    body: `<section class="hero">${ORBITS}<p class="eyebrow">Lạc quỹ đạo</p><h1 class="glow-title">404</h1><p>Trang không tồn tại hoặc đã bị gỡ.</p><p><a class="btn" href="${h(abs(base, '/'))}">Về trang chủ</a></p></section>` });
 }
