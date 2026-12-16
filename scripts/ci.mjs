@@ -49,7 +49,7 @@ let ok = await step('lint (cú pháp + quy tắc)', () => {
 });
 await step('types', () => ({ status: 'skip', detail: 'JS thuần, không TypeScript — kiểm bằng node --check + test' }));
 ok = await step('unit + integration (node --test)', () => {
-  const p = run(process.execPath, ['--test', 'tests/']);
+  const p = run(process.execPath, ['--test', 'tests/*.test.js']); // glob: Node 24 không nhận thư mục
   const m = (k) => (p.stdout.match(new RegExp('ℹ ' + k + ' (\\d+)')) || [])[1];
   return { status: p.status === 0 ? 'pass' : 'fail', detail: `${m('pass')}/${m('tests')} đạt` };
 }) && ok;
