@@ -164,6 +164,14 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     assert.equal((await app.api('GET', '/public.css')).status, 200);
     assert.match((await app.api('GET', '/public.js')).headers.get('content-type'), /javascript/);
   });
+  test('HEAD trả cùng mã như GET, không body (uptime monitor/link checker)', async () => {
+    for (const [path, code] of [['/', 200], ['/admin', 200], ['/public.css', 200], ['/robots.txt', 200], ['/p/desktop-pet', 200], ['/p/khong-co', 404]]) {
+      const r = await app.api('HEAD', path);
+      assert.equal(r.status, code, 'HEAD ' + path);
+      assert.equal(r.text, '', 'HEAD ' + path + ' không có body');
+    }
+    assert.equal((await app.api('HEAD', '/api/admin/overview')).status, 401);
+  });
   test('API public trả bản tải đã lọc', async () => {
     const p = (await app.api('GET', '/api/public/projects')).json.projects.find(x => x.slug === 'desktop-pet');
     assert.equal(p.downloads.length, 2);

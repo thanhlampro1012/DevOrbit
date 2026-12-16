@@ -1,11 +1,14 @@
+import os
 from playwright.sync_api import sync_playwright
+URL=os.environ.get('DEMO_URL','http://127.0.0.1:4173')  # npm run demo
 with sync_playwright() as pw:
- b=pw.chromium.launch(headless=True)
+ CH=os.environ.get('PW_CHANNEL','msedge')  # giống tests/browser/site_check.py
+ b=pw.chromium.launch(channel=None if CH=='chromium' else CH,headless=True)
  for w in [360,390,768,1440]:
   p=b.new_page(viewport={'width':w,'height':860})
   errs=[]
   p.on('pageerror',lambda e:errs.append(str(e)))
-  p.goto('http://127.0.0.1:4173')
+  p.goto(URL)
   p.wait_for_selector('.tile',timeout=3000)
   def check():
    assert p.evaluate('document.body.scrollWidth<=innerWidth')

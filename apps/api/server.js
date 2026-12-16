@@ -1055,8 +1055,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
         }
         let rawBody = '';
         if (['POST', 'PATCH', 'PUT'].includes(req.method)) rawBody = await readBody(req, bodyLimit(path));
+        // HEAD = GET không body (RFC 9110); Node tự bỏ body. Uptime monitor/link checker hay dùng HEAD.
+        const method = req.method === 'HEAD' ? 'GET' : req.method;
         for (const r of routes) {
-          if (r.method !== req.method) continue;
+          if (r.method !== method) continue;
           const m = path.match(r.re);
           if (!m) continue;
           const params = {};
@@ -1077,7 +1079,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
           '/app.js': [ADMIN_DIR, 'app.js'], '/app.css': [ADMIN_DIR, 'app.css'],
           '/public.js': [PUBLIC_DIR, 'public.js'], '/public.css': [PUBLIC_DIR, 'public.css']
         };
-        if (req.method === 'GET' && STATIC[path]) {
+        if (method === 'GET' && STATIC[path]) {
           const [dir, file] = STATIC[path];
           const full = join(dir, file);
           const f = staticFile(full);

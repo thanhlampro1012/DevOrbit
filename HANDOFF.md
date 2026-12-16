@@ -40,18 +40,15 @@ Xây DevOrbit theo `prompts/START.md`, gồm hai phần chính:
 
 ## 3. Vấn đề còn mở
 
-- **Google: đã xác minh thật (2026-12-16).** Client ID thật trong `.env` (không commit), đăng nhập bằng Chrome tại `http://localhost:4173/admin`, phiên có UID Google thật. Nếu Google báo `no registered origin`: thêm `http://localhost` và `http://localhost:4173` vào *Authorized JavaScript origins*, đợi vài phút. Issue #1 chưa đóng (chờ chủ cho phép).
+- **Google: đã xác minh thật (2026-12-16).** Client ID thật trong `.env` (không commit), đăng nhập bằng Chrome tại `http://localhost:4173/admin`, phiên có UID Google thật. Nếu Google báo `no registered origin`: thêm `http://localhost` và `http://localhost:4173` vào *Authorized JavaScript origins*, đợi vài phút. Issue #1 đã đóng.
 - **Pages chưa bật:** đợi đến khi có sản phẩm thật đã duyệt. Lệnh dùng: `npm run pages`, rồi `npm run pages -- --push`, rồi bật Pages cho nhánh `gh-pages`.
 - **GitHub App:** mới test luồng JWT bằng khóa tự sinh, chưa chạy với một App thật. Cách dùng token đã xác minh.
 - **Chưa kiểm trên thiết bị thật:** quét QR bằng điện thoại, Safari thật, trình đọc màn hình.
-- **Rác trong `dist/preview/`:** `d-lkrfvcdl`, `d-8hwdt07y`. Chờ chủ dự án cho phép xóa.
-- **`tests/browser.py`:** test cũ của bản mẫu legacy, chưa chạy lại.
-- **Issue mở trên GitHub:** #1 (Google), #2 (QR), #3 (Pages). Đây là việc thật, đồng thời là dữ liệu kiểm đồng bộ.
+- **Issue trên GitHub:** #1 (Google) đã đóng; còn mở #2 (QR), #3 (Pages). Đây là việc thật, đồng thời là dữ liệu kiểm đồng bộ.
 
 ## 4. Bước tiếp theo
 
 Chờ chỉ thị của chủ dự án. Ưu tiên:
 
-1. Đóng issue #1 (Google đã xác minh) khi chủ cho phép.
-2. Nhập sản phẩm thật, duyệt, rồi `npm run pages -- --push`.
-3. Kiểm trên điện thoại thật.
+1. Nhập sản phẩm thật, duyệt, rồi `npm run pages -- --push`.
+2. Kiểm trên điện thoại thật.
