@@ -9,10 +9,12 @@
 //   deploy   --dir ARTIFACT [--target DIR] [--db F]  đưa artifact đã duyệt lên staging cục bộ
 //   rollback [--to ID] [--target DIR] [--db FILE]    quay về bản trước (chặn nếu chứa sản phẩm đã gỡ)
 //   smoke    [--target DIR] [--db FILE]              crawl bản live: tệp, sitemap, link, 404, bản đã gỡ
-// PUBLIC_BASE_URL quyết định URL tuyệt đối trong artifact. Không lệnh nào đẩy lên Internet.
+//   pages    [--remote URL] [--push] [--target DIR]  GitHub Pages: kiểm lại bản staging + smoke, chuẩn bị dist/pages/<id>;
+//                                                    CHỈ khi có --push mới đẩy nhánh gh-pages (công khai lên Internet)
+// PUBLIC_BASE_URL quyết định URL tuyệt đối trong artifact. Chỉ lệnh pages --push đẩy lên Internet.
 import { loadConfig } from '../../packages/domain/config.js';
 import {
-  OpsError, backupDb, verifyBackup, listBackups, restoreDb, migrateDb, buildArtifact, approveArtifact, deployArtifact, rollback, smoke
+  OpsError, backupDb, verifyBackup, listBackups, restoreDb, migrateDb, buildArtifact, approveArtifact, deployArtifact, rollback, smoke, publishPages
 } from './ops.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -35,8 +37,15 @@ try {
     case 'deploy': print(deployArtifact({ dir: opt.dir, target: opt.target, dbFile: db() })); break;
     case 'rollback': print(rollback({ target: opt.target, to: opt.to, dbFile: db() })); break;
     case 'smoke': { const r = await smoke({ target: opt.target, dbFile: db() }); print(r); if (!r.ok) process.exitCode = 1; break; }
+    case 'pages': {
+      let remote = opt.remote && opt.remote !== true ? opt.remote : null;
+      if (!remote) { const { spawnSync } = await import('node:child_process'); remote = spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout.trim() || null; }
+      print(await publishPages({ target: opt.target, dbFile: db(), remote, push: opt.push === true, expectBase: opt.base }));
+      if (opt.push !== true) console.error('Chạy thử: chưa đẩy gì. Thêm --push để đăng lên nhánh gh-pages.');
+      break;
+    }
     default:
-      console.error('Lệnh: backup | verify | list | restore | migrate | artifact | approve | deploy | rollback | smoke (xem đầu tệp apps/ops/cli.js)');
+      console.error('Lệnh: backup | verify | list | restore | migrate | artifact | approve | deploy | rollback | smoke | pages (xem đầu tệp apps/ops/cli.js)');
       process.exitCode = 2;
   }
 } catch (e) {

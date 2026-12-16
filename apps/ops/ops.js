@@ -378,3 +378,49 @@ function withdrawnSlugs(dbFile) {
       AND NOT EXISTS (SELECT 1 FROM public_revision pr WHERE pr.draft_id = pd.id AND pr.state = 'published')`).all().map(r => r.slug);
   } finally { db.close(); }
 }
+
+// ---------- GitHub Pages (M8) ----------
+// Chỉ đăng bản ĐANG CHẠY ở staging (đã duyệt + đã deploy), sau khi kiểm lại: digest phê duyệt, không chứa sản phẩm đã gỡ,
+// base là HTTPS khớp URL Pages, smoke đạt. Mặc định chỉ chuẩn bị thư mục (dry run); cần push=true mới đẩy nhánh gh-pages.
+// Nhánh gh-pages chỉ chứa site tĩnh (một commit, ghi đè) — không có mã nguồn, DB hay nhật ký.
+export function pagesUrlFor(remoteUrl) {
+  const m = /github\.com[:/]([^/]+)\/([^/]+?)(?:\.git)?\/?$/i.exec(String(remoteUrl || ''));
+  if (!m) return null;
+  const [, owner, repo] = m;
+  return repo.toLowerCase() === `${owner.toLowerCase()}.github.io` ? `https://${owner.toLowerCase()}.github.io/` : `https://${owner.toLowerCase()}.github.io/${repo}/`;
+}
+
+export async function publishPages({ target = 'dist/staging', dbFile, remote, branch = 'gh-pages', push = false, outDir = 'dist/pages', expectBase, git = 'git' }) {
+  const id = currentRelease(target);
+  if (!id) fail('Chưa có bản nào ở staging — chạy approve + deploy + smoke trước');
+  const rel = join(target, 'releases', id);
+  const { meta, approval } = assertApproved(rel);
+  const bad = withdrawnInArtifact(meta, dbFile);
+  if (bad.length) fail('Bản staging chứa sản phẩm đã gỡ: ' + bad.join(', '));
+  if (!meta.products.length) fail('Artifact không có sản phẩm nào đã duyệt — không đăng trang rỗng');
+  const base = String(meta.base || '');
+  if (!base.startsWith('https://')) fail('PUBLIC_BASE_URL của artifact phải là HTTPS (hiện: ' + base + ') — build lại với URL Pages');
+  const want = expectBase || pagesUrlFor(remote);
+  if (want && base.replace(/\/?$/, '/') !== want.replace(/\/?$/, '/')) fail(`Base của artifact (${base}) khác URL Pages (${want}) — build lại với PUBLIC_BASE_URL=${want}`);
+  const sm = await smoke({ target, dbFile });
+  if (!sm.ok) fail('Smoke staging thất bại: ' + sm.failed.map(f => f.name).join(', '));
+  const dir = join(outDir, id);
+  rmSync(dir, { recursive: true, force: true });
+  cpSync(join(rel, 'site'), dir, { recursive: true });
+  writeFileSync(join(dir, '.nojekyll'), ''); // Pages phục vụ nguyên trạng, không qua Jekyll
+  const result = { id, base, approvedBy: approval.by, dir, files: meta.files.length + 1, pushed: false, branch, remote: remote ? remote.replace(/\/\/[^@/]+@/, '//***@') : null };
+  if (push) {
+    if (!remote) fail('Cần --remote (URL repo GitHub) để đẩy');
+    const { spawnSync } = await import('node:child_process');
+    const run = (...a) => { const p = spawnSync(git, a, { cwd: dir, encoding: 'utf8' }); if (p.status !== 0) fail('git ' + a[0] + ' lỗi: ' + (p.stderr || p.stdout).trim().split('\n').pop()); return p.stdout.trim(); };
+    run('init', '-q', '-b', branch);
+    run('add', '-A');
+    run('-c', 'user.name=DevOrbit ops', '-c', 'user.email=ops@devorbit.invalid', 'commit', '-q', '-m', `Đăng ${id} (duyệt bởi ${approval.by})`);
+    run('push', '-q', '--force', remote, `${branch}:${branch}`);
+    result.commit = run('rev-parse', 'HEAD');
+    result.pushed = true;
+    rmSync(join(dir, '.git'), { recursive: true, force: true });
+  }
+  log(join(target, 'pages-log.jsonl'), { action: push ? 'pages.push' : 'pages.prepare', id, base, approvedBy: approval.by, commit: result.commit || null });
+  return result;
+}

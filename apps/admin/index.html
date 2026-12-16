@@ -21,14 +21,18 @@
   <section id="loginView" class="view" hidden>
     <h1>Đăng nhập</h1>
     <p>Chỉ chủ sở hữu cấu hình được truy cập dữ liệu riêng (Q02).</p>
+    <div id="gsiBox" hidden>
+      <div id="gsiBtn"></div>
+      <p><small>Đăng nhập bằng tài khoản Google của chủ sở hữu. Máy chủ kiểm token được cấp cho đúng ứng dụng này.</small></p>
+    </div>
     <form id="loginForm">
       <label for="token">Token phiên
-        <input id="token" type="text" autocomplete="off" placeholder="devorbit-owner-token (local) hoặc ID token Google (prod)" required>
+        <input id="token" type="text" autocomplete="off" placeholder="devorbit-owner-token (local)" required>
       </label>
-      <p><small>Local: token giả lập <code>devorbit-owner-token</code>. Prod: Google ID token — chưa xác minh khi thiếu cấu hình.</small></p>
+      <p><small>Local: token giả lập <code>devorbit-owner-token</code>. Không dùng được ở prod.</small></p>
       <button type="submit">Đăng nhập</button>
-      <p id="loginErr" role="alert" class="err"></p>
     </form>
+    <p id="loginErr" role="alert" class="err"></p>
   </section>
 
   <!-- Giao diện chính -->

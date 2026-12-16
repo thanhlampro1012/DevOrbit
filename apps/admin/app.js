@@ -39,7 +39,8 @@ async function req(method, path, body, { idempotencyKey, ifMatch } = {}) {
   }
   let data = null;
   try { data = await r.json(); } catch { /* 204 */ }
-  if (r.status === 401) { logout(); throw new Error('Phiên hết hạn — đăng nhập lại'); }
+  // Lúc đăng nhập, 401 là token sai (không phải hết phiên): hiện đúng lý do từ máy chủ.
+  if (r.status === 401 && path !== '/auth/login') { logout(); throw new Error('Phiên hết hạn — đăng nhập lại'); }
   if (!r.ok) { const err = new Error(data?.error || ('HTTP ' + r.status)); err.status = r.status; throw err; }
   return data;
 }
@@ -99,9 +100,8 @@ addEventListener('popstate', () => { if (!api.token || el.mainView.hidden) retur
 const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 // ---------- auth ----------
-$('#loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const token = $('#token').value.trim();
+$('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); loginWith($('#token').value.trim()); });
+async function loginWith(token) {
   try {
     const s = await req('POST', '/auth/login', { token });
     api.token = s.sessionId;
@@ -111,7 +111,23 @@ $('#loginForm').addEventListener('submit', async (e) => {
   } catch (err) {
     $('#loginErr').textContent = err.message;
   }
-});
+}
+// Google (M8): chỉ hiện nút khi máy chủ có GOOGLE_CLIENT_ID; tải thư viện GIS lúc cần, ID token gửi về máy chủ xác minh.
+async function setupGoogle() {
+  let cfg;
+  try { cfg = await (await fetch('/api/admin/auth/config')).json(); } catch { return; }
+  $('#loginForm').hidden = !cfg.mockLogin;
+  if (!cfg.googleClientId) return;
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onerror = () => { $('#loginErr').textContent = 'Không tải được nút Google (mạng hoặc trình chặn).'; };
+  s.onload = () => {
+    google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: r => loginWith(r.credential), use_fedcm_for_button: true });
+    google.accounts.id.renderButton($('#gsiBtn'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'vi' });
+    $('#gsiBox').hidden = false;
+  };
+  document.head.appendChild(s);
+}
 
 async function enter() {
   el.loginView.hidden = true; el.mainView.hidden = false;
@@ -791,6 +807,7 @@ async function loadQuality() {
 }
 
 // ---------- khởi động ----------
+setupGoogle();
 (async () => {
   if (api.token) {
     try { await req('GET', '/overview'); await enter(); }

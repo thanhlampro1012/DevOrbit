@@ -1,4 +1,4 @@
-# DevOrbit · Runbook vận hành (M7.1)
+# DevOrbit · Runbook vận hành (M7.1, M8)
 
 Dành cho chủ dự án vận hành DevOrbit trên máy Windows. Mọi lệnh dùng PowerShell, chạy từ thư mục gốc repo.
 Không lệnh nào đẩy dữ liệu lên Internet. Deploy ở đây là **staging cục bộ** (`dist/staging/live`).
@@ -90,20 +90,76 @@ Các quy tắc được tự động kiểm:
   - `dist\artifacts\artifact-log.jsonl`;
   - `backups\backup-log.jsonl`.
 
-## 7. Đưa lên Internet (thủ công, chưa xác minh)
+## 7. Đưa lên Internet: GitHub Pages (M8)
 
-DevOrbit **không** tự đẩy lên dịch vụ ngoài. Khi bạn quyết định phát hành:
-1. Deploy và smoke ở staging như mục 6.
-2. Sao chép nội dung `dist\staging\live\` vào nhánh hoặc thư mục Pages của repo công khai **riêng** cho site.
-3. Rollback trên Pages: đẩy lại nội dung `dist\staging\live\` sau khi đã chạy `npm run rollback`. Cache CDN có thể giữ bản cũ vài phút.
-4. Không thể thu hồi bản mà người khác đã lưu về máy.
+DevOrbit chỉ đăng khi bạn chạy lệnh có `--push`. Nhánh `gh-pages` chỉ chứa site tĩnh, không có mã nguồn, DB hay nhật ký.
 
-Phần chưa xác minh: chưa chạy trên GitHub Pages hoặc Firebase thật, vì chưa có quyền xuất bản. `.github/workflows/ci.yml` chưa từng chạy trên GitHub.
+1. Build artifact với đúng URL Pages, rồi duyệt, deploy và smoke ở staging như mục 6:
+
+   ```powershell
+   $env:PUBLIC_BASE_URL = "https://thanhlampro1012.github.io/DevOrbit/"
+   npm run artifact
+   ```
+
+2. Chạy thử. Lệnh kiểm lại phê duyệt, sản phẩm đã gỡ, base URL và smoke, rồi chuẩn bị `dist\pages\<id>\`. Chưa đẩy gì lên mạng:
+
+   ```powershell
+   npm run pages
+   ```
+
+3. Đăng thật, sau khi đã xem `dist\pages\<id>\`:
+
+   ```powershell
+   npm run pages -- --push
+   ```
+
+4. Lần đầu, bật Pages cho nhánh `gh-pages`: vào **Settings → Pages → Branch: gh-pages / (root)**.
+5. Rollback: `npm run rollback`, rồi `npm run pages -- --push`. Cache CDN có thể giữ bản cũ vài phút. Không thu hồi được bản người khác đã lưu về máy.
+
+Lệnh từ chối khi: artifact chưa duyệt hoặc bị sửa sau duyệt, chứa sản phẩm đã gỡ, không có sản phẩm nào, base không phải HTTPS hoặc khác URL Pages, hoặc smoke thất bại.
+
+## 7a. Đăng nhập Google (M8)
+
+1. Vào [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials). Chọn **Create credentials → OAuth client ID**, loại **Web application**.
+   Nếu được hỏi, cấu hình **OAuth consent screen** trước: chọn External, chỉ điền tên app và email hỗ trợ. Không cần scope nào.
+2. Ở **Authorized JavaScript origins**, thêm:
+   - `http://localhost`
+   - `http://localhost:4173`
+   - origin admin ở prod, nếu có (HTTPS)
+3. Chép **Client ID** (dạng `….apps.googleusercontent.com`) vào `.env`. Client ID không phải bí mật. Client secret thì không cần dùng.
+
+   ```dotenv
+   GOOGLE_CLIENT_ID=….apps.googleusercontent.com
+   OWNER_EMAIL=email-google-cua-ban@gmail.com
+   ```
+
+4. Chạy `npm start`, mở `http://localhost:4173/admin` (dùng `localhost`, không dùng `127.0.0.1`) và bấm **Đăng nhập bằng Google**.
+5. Để chặt hơn, đặt `OWNER_UID` (mã `sub` của Google). Thông báo từ chối có hiện UID này: thử đăng nhập bằng một tài khoản khác sẽ thấy cách nó hiển thị. Prod bắt buộc dùng `OWNER_UID` và không nhận `OWNER_EMAIL`.
+
+Máy chủ kiểm: `aud` phải đúng Client ID của bạn (token cấp cho app khác bị từ chối), `iss` phải là Google, token còn hạn, `sub` hoặc email đã xác minh phải khớp chủ sở hữu.
+
+## 7b. GitHub thật (M8)
+
+- **Cách nhanh (local):** tạo fine-grained token tại GitHub → Settings → Developer settings → Fine-grained tokens. Chỉ chọn các repo cần theo dõi, quyền **Read-only**: Metadata, Issues, Checks. Ghi vào `.env` thành `GITHUB_TOKEN=…`. Đây là **bí mật**: không dán vào chat, không commit.
+- **Prod:** dùng GitHub App (`GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY_PATH`) với cùng quyền chỉ đọc.
+- Ánh xạ issue sang việc:
+
+  | Issue trên GitHub | Việc trong DevOrbit |
+  |---|---|
+  | Đang mở, chưa ai nhận | `todo` |
+  | Có người nhận | `doing` |
+  | Có nhãn `blocked` hoặc `bị chặn` | `blocked` |
+  | Đã đóng | `review`, chờ bạn nghiệm thu, **không** tự thành `accepted` |
+  | Đóng với lý do "not planned" | `cancelled` |
+  | Có nhãn `weight:N` | trọng số N |
+
+  Pull request không được tính là việc. Việc bạn đã nghiệm thu sẽ không bị tụt trạng thái khi đồng bộ lại.
+- Ở **Cài đặt** trong admin, dòng GitHub hiện `github-token` hoặc `github-app`, kèm thời điểm gọi API thành công gần nhất.
 
 ## 8. Biến môi trường
 
 Xem `.env.example`. File này ghi rõ phạm vi (local, test hoặc prod), biến nào bắt buộc và giá trị mẫu. Không có bí mật thật trong file.
-Ở prod, bắt buộc có `OWNER_UID`, `PUBLIC_BASE_URL` (HTTPS) và `ADMIN_ORIGIN`. Thiếu một trong ba thì server từ chối khởi động.
+Ở prod, bắt buộc có `OWNER_UID`, `GOOGLE_CLIENT_ID`, `PUBLIC_BASE_URL` (HTTPS) và `ADMIN_ORIGIN`. Thiếu một trong bốn thì server từ chối khởi động. `npm start` tự đọc `.env` nếu có.
 
 ## 9. Sự cố thường gặp
 

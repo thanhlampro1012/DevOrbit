@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node apps/api/main.js",
+    "start": "node --env-file-if-exists=.env apps/api/main.js",
     "test": "node --test \"tests/*.test.js\"",
     "demo": "node src/preview.js",
     "build": "node src/build.js",
@@ -21,6 +21,7 @@
     "deploy": "node apps/ops/cli.js deploy",
     "rollback": "node apps/ops/cli.js rollback",
     "smoke": "node apps/ops/cli.js smoke",
+    "pages": "node apps/ops/cli.js pages",
     "drill": "node scripts/drill.mjs"
   }
 }

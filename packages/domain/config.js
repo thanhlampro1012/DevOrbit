@@ -32,7 +32,7 @@ export function loadConfig(env = process.env) {
     return { mode, port, bind, demo: true, dbFile: ':memory:', publicBaseUrl: env.PUBLIC_BASE_URL || 'http://127.0.0.1:4173', adminOrigin: 'http://127.0.0.1:4173', ...optional(env) };
   }
   if (mode === 'prod') {
-    const required = ['OWNER_UID', 'PUBLIC_BASE_URL', 'ADMIN_ORIGIN'];
+    const required = ['OWNER_UID', 'PUBLIC_BASE_URL', 'ADMIN_ORIGIN', 'GOOGLE_CLIENT_ID'];
     for (const k of required) if (!env[k]) errors.push(`Thiếu ${k} cho APP_MODE=prod`);
     if (env.DEMO === 'true') errors.push('prod không chạy chế độ giả lập');
     const originOk = (o) => o.startsWith('https://');
@@ -64,6 +64,13 @@ function optional(env) {
     syncRetryBaseMs: Math.max(0, Number(env.SYNC_RETRY_BASE_MS ?? 1000) || 0), // backoff gốc khi đồng bộ gặp 429/5xx/timeout
     // Trần sự kiện / phút cho mỗi (slug, loại) — chống bơm số liệu, không cần IP.
     analyticsRatePerMin: Math.max(1, Number(env.ANALYTICS_RATE_PER_MIN) || 300),
-    siteAuthor: env.SITE_AUTHOR || ''
+    siteAuthor: env.SITE_AUTHOR || '',
+    // Đăng nhập Google (M8): Client ID web từ Google Cloud Console. Chủ sở hữu khớp theo OWNER_UID (sub Google);
+    // ở local được dùng OWNER_EMAIL (email đã xác minh) khi chưa biết sub. Không có => chỉ token mock (local).
+    googleClientId: (env.GOOGLE_CLIENT_ID || '').trim(),
+    ownerSub: env.OWNER_UID || '', // chỉ để khớp tài khoản Google; chủ dữ liệu ở prod vẫn là config.ownerUid
+    ownerEmail: (env.OWNER_EMAIL || '').trim().toLowerCase(),
+    // Chỉ cho test: thay endpoint tokeninfo bằng máy giả lập. prod luôn dùng Google.
+    googleTokenInfoUrl: env.APP_MODE === 'prod' ? '' : (env.GOOGLE_TOKENINFO_URL || '')
   };
 }

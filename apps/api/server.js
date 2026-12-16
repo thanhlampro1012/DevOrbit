@@ -36,6 +36,9 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   // Sổ gỡ (M7.1, Q17): ghi NGOÀI DB, chỉ nối thêm. Khôi phục backup cũ đọc sổ này để không làm sản phẩm đã gỡ sống lại.
   const LEDGER = DB_PATH === ':memory:' ? null : withdrawLedgerPath(DB_PATH);
   const db = store.db;
+  // prod (M8): DB không seed => tạo hồ sơ chủ sở hữu theo OWNER_UID một lần (không đổi dữ liệu có sẵn).
+  if (config.mode === 'prod' && config.ownerUid)
+    db.prepare('INSERT OR IGNORE INTO owner(id, display_name) VALUES (?, ?)').run(config.ownerUid, process.env.OWNER_NAME || 'Chủ dự án');
   const auth = createAuthService(store, config);
   const repoSource = adapter?.repos ? adapter : createMockGitHubAdapter();
   const engine = createSyncEngine(store, adapter || createMockGitHubAdapter(), { retryBaseMs: config.syncRetryBaseMs ?? 1000 });
@@ -264,6 +267,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     }
     const info = await auth.verifyGoogleToken(token, process.env);
     json(res, 200, auth.issueSession(info.uid, info.name));
+  });
+  // Công khai (không cần phiên): trang đăng nhập cần biết có nút Google không. Client ID không phải bí mật.
+  route('GET', '/api/admin/auth/config', (req, res) => {
+    json(res, 200, { googleClientId: config.googleClientId || null, mockLogin: !!config.demo });
   });
   route('POST', '/api/admin/auth/logout', (req, res, ctx) => {
     const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
@@ -1041,7 +1048,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
       try {
         // Xác thực trước khi đọc body: khách lạ không đẩy được 1 MB vào route quản trị.
         let principal = null, owner = null;
-        if (path.startsWith('/api/admin') && path !== '/api/admin/auth/login') {
+        if (path.startsWith('/api/admin') && path !== '/api/admin/auth/login' && path !== '/api/admin/auth/config') {
           ({ owner, principal } = principalOf(req));
         } else if (path === '/api/admin/auth/login' && !allowLogin(req.socket.remoteAddress || '?')) {
           throw new HttpError(429, 'Thử đăng nhập quá nhiều, đợi 1 phút');
@@ -1078,12 +1085,17 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
             const ctype = file.endsWith('.html') ? 'text/html; charset=utf-8'
               : file.endsWith('.js') ? 'text/javascript; charset=utf-8'
               : 'text/css; charset=utf-8';
+            // Bật Google (M8): chỉ mở đúng các URL GIS theo tài liệu Google; COOP cho phép popup đăng nhập (khi FedCM tắt).
+            const gis = config.googleClientId && file === 'index.html' && dir === ADMIN_DIR;
             const csp = file === 'index.html'
-              ? "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+              ? (gis
+                ? "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+                : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
               : "default-src 'none'";
             // Admin: luôn hỏi lại (no-cache + ETag) để bản sửa có hiệu lực ngay; public: cache 5 phút.
             const head = { 'Content-Type': ctype, 'Cache-Control': dir === ADMIN_DIR ? 'no-cache' : 'public, max-age=300', ETag: f.etag,
-              'Content-Security-Policy': csp, 'Referrer-Policy': dir === ADMIN_DIR ? 'no-referrer' : 'strict-origin-when-cross-origin', ...SEC };
+              'Content-Security-Policy': csp, 'Referrer-Policy': dir === ADMIN_DIR && !gis ? 'no-referrer' : 'strict-origin-when-cross-origin', ...SEC,
+              ...(gis ? { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' } : {}) };
             if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, head); return res.end(); }
             res.writeHead(200, head);
             res.end(f.body);

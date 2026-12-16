@@ -10,8 +10,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { start, dbLockPath, withdrawLedgerPath } from '../apps/api/server.js';
 import {
   backupDb, verifyBackup, restoreDb, migrateDb, buildArtifact, verifyArtifact, approveArtifact, deployArtifact, rollback, smoke,
-  scanArtifactFiles, listBackups, currentRelease
+  scanArtifactFiles, listBackups, currentRelease, publishPages, pagesUrlFor
 } from '../apps/ops/ops.js';
+import { spawnSync } from 'node:child_process';
 import { migrations } from '../packages/domain/schema.js';
 
 const BASE = 'https://owner.example.io/DevOrbit/';
@@ -209,6 +210,47 @@ describe('Q17 artifact → duyệt → deploy staging → smoke → rollback', (
     assert.equal((await smoke({ target: target(), dbFile })).ok, true);
     const log = readFileSync(join(target(), 'deploy-log.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l).action);
     assert.deepEqual(log, ['deploy', 'deploy', 'deploy', 'rollback']);
+  });
+});
+
+describe('M8 GitHub Pages: chỉ đăng bản staging đã duyệt, mặc định chạy thử', () => {
+  const target = () => join(dir, 'staging');
+  const git = (...a) => spawnSync('git', a, { encoding: 'utf8' });
+  test('URL Pages suy từ remote', () => {
+    assert.equal(pagesUrlFor('https://github.com/Owner/DevOrbit.git'), 'https://owner.github.io/DevOrbit/');
+    assert.equal(pagesUrlFor('git@github.com:owner/owner.github.io.git'), 'https://owner.github.io/');
+    assert.equal(pagesUrlFor('/tmp/bare.git'), null);
+  });
+  test('base artifact khác URL Pages => từ chối (link sẽ hỏng)', async () => {
+    await assert.rejects(publishPages({ target: target(), dbFile, remote: 'https://github.com/owner/DevOrbit.git', outDir: join(dir, 'pages') }), /khác URL Pages/);
+  });
+  test('chạy thử: chuẩn bị thư mục site + .nojekyll, không có artifact.json/approval/DB, không đẩy', async () => {
+    const r = await publishPages({ target: target(), dbFile, expectBase: BASE, outDir: join(dir, 'pages') });
+    assert.equal(r.pushed, false);
+    assert.equal(r.id, currentRelease(target()));
+    const files = readdirSync(r.dir, { recursive: true }).map(String);
+    assert.ok(files.includes('.nojekyll') && files.includes('index.html') && files.includes('sitemap.xml'));
+    assert.ok(!files.some(f => /artifact\.json|approval\.json|\.db$|\.jsonl$/.test(f)), files.join(','));
+    assert.ok(!readFileSync(join(r.dir, 'index.html'), 'utf8').includes('BÍ MẬT CHƯA DUYỆT'));
+  });
+  test('--push: đẩy nhánh gh-pages (1 commit, ghi đè), che token trong remote', async () => {
+    const bare = join(dir, 'remote.git');
+    assert.equal(git('init', '-q', '--bare', bare).status, 0);
+    const r1 = await publishPages({ target: target(), dbFile, expectBase: BASE, remote: bare, push: true, outDir: join(dir, 'pages') });
+    const r2 = await publishPages({ target: target(), dbFile, expectBase: BASE, remote: bare, push: true, outDir: join(dir, 'pages') });
+    assert.ok(r1.pushed && r2.pushed && r2.commit);
+    const tree = git('--git-dir', bare, 'ls-tree', '-r', '--name-only', 'gh-pages').stdout.split('\n');
+    assert.ok(tree.includes('.nojekyll') && tree.includes('index.html'));
+    assert.ok(!tree.some(f => /artifact\.json|approval\.json|\.db$/.test(f)));
+    assert.equal(git('--git-dir', bare, 'rev-list', '--count', 'gh-pages').stdout.trim(), '1', 'ghi đè, không tích lịch sử');
+    assert.ok(!existsSync(join(r2.dir, '.git')), 'không để lại .git trong dist');
+    const masked = await publishPages({ target: target(), dbFile, expectBase: BASE, remote: 'https://x-access-token:SECRET@github.com/o/r.git', outDir: join(dir, 'pages') });
+    assert.ok(!JSON.stringify(masked).includes('SECRET'));
+    const log = readFileSync(join(target(), 'pages-log.jsonl'), 'utf8');
+    assert.ok(log.includes('pages.push') && !log.includes('SECRET'));
+  });
+  test('không có bản staging => từ chối', async () => {
+    await assert.rejects(publishPages({ target: join(dir, 'trong'), dbFile, expectBase: BASE }), /Chưa có bản nào ở staging/);
   });
 });
 

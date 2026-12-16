@@ -1,6 +1,7 @@
 // DevOrbit · apps/api · xác thực
 // local: token mock devorbit-owner-token => phiên chủ sở hữu (demo).
-// prod: xác minh ID token Google bằng thư viện admin (chưa xác minh khi thiếu GOOGLE_APPLICATION_CREDENTIALS).
+// Google (M8): ID token từ nút "Đăng nhập bằng Google" (GIS) => tokeninfo; kiểm aud = GOOGLE_CLIENT_ID, iss, exp,
+// rồi khớp chủ sở hữu theo sub (OWNER_UID) hoặc — chỉ khi chưa đặt OWNER_UID — email đã xác minh (OWNER_EMAIL).
 // Luôn đối chiếu UID chủ sở hữu phía server, mặc định từ chối. Không tin email/role do client khai.
 import { HttpError, audit, nowIso } from './store.js';
 
@@ -25,16 +26,24 @@ export function createAuthService(store, config) {
   async function verifyGoogleToken(token, env = process.env) {
     if (config.demo && token === MOCK_OWNER_TOKEN)
       return { uid: 'owner-local-mock', name: env.OWNER_NAME || 'Chủ dự án (mock)' };
-    // prod: đổi token lấy profile qua tokeninfo. Chưa xác minh — cần cấu hình Google.
-    const res = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), {
-      signal: AbortSignal.timeout(10000)
-    });
+    if (!config.googleClientId) throw new HttpError(401, 'Chưa cấu hình đăng nhập Google (GOOGLE_CLIENT_ID)');
+    if (typeof token !== 'string' || token.split('.').length !== 3 || token.length > 4096) throw new HttpError(401, 'ID token không hợp lệ');
+    const endpoint = config.googleTokenInfoUrl || 'https://oauth2.googleapis.com/tokeninfo';
+    let res;
+    try { res = await fetch(endpoint + '?id_token=' + encodeURIComponent(token), { signal: AbortSignal.timeout(10000) }); }
+    catch { throw new HttpError(503, 'Không kết nối được Google để xác minh, thử lại sau'); }
     if (!res.ok) throw new HttpError(401, 'ID token không hợp lệ hoặc hết hạn');
     const info = await res.json();
-    const owner = ownerRow();
-    if (!owner || info.sub !== owner.id || (config.ownerUid && info.sub !== config.ownerUid))
-      throw new HttpError(403, 'Không phải chủ sở hữu được cấu hình');
-    return { uid: info.sub, name: info.name || info.email || info.sub };
+    // Token cấp cho app KHÁC (aud khác) thì không được nhận, kể cả cùng tài khoản Google.
+    if (info.aud !== config.googleClientId) throw new HttpError(401, 'ID token không cấp cho ứng dụng này');
+    if (!['accounts.google.com', 'https://accounts.google.com'].includes(info.iss)) throw new HttpError(401, 'Nơi cấp token không phải Google');
+    if (!(Number(info.exp) * 1000 > Date.now())) throw new HttpError(401, 'ID token đã hết hạn');
+    const verified = info.email_verified === true || info.email_verified === 'true';
+    const email = String(info.email || '').toLowerCase();
+    const isOwner = config.ownerSub ? info.sub === config.ownerSub
+      : !!(config.mode !== 'prod' && config.ownerEmail && verified && email === config.ownerEmail);
+    if (!isOwner) throw new HttpError(403, `Tài khoản ${email || info.sub} không phải chủ sở hữu được cấu hình (UID Google: ${info.sub})`);
+    return { uid: info.sub, name: info.name || email || info.sub, email };
   }
 
   function requireSession(store2 = store, header) {

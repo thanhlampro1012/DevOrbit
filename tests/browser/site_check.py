@@ -79,8 +79,8 @@ def page_checks(page, label, scheme):
     c = page.evaluate(CONTRAST)
     check(f'{label} [{scheme}] tương phản AA', not c, '; '.join(c))
 
-def start_server():
-    p = subprocess.Popen(['node', os.path.join(ROOT, 'tests', 'browser', 'serve.mjs'), str(PORT)], cwd=ROOT,
+def start_server(script='serve.mjs', port=None):
+    p = subprocess.Popen(['node', os.path.join(ROOT, 'tests', 'browser', script), str(port or PORT)], cwd=ROOT,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8')
     deadline = time.time() + 20
     while time.time() < deadline:
@@ -354,6 +354,56 @@ def run_two_sessions(browser):
     g.goto(BASE + '/'); check('Q20 gỡ => biến khỏi danh mục', 'Sẽ bị gỡ' not in g.content())
     owner.close(); guest.close()
 
+# M8: nút "Đăng nhập bằng Google". Thư viện GIS thay bằng bản giả (cùng API initialize/renderButton);
+# CSP do trình duyệt thật áp dụng: GIS được phép tải, script lạ bị chặn. tokeninfo giả ở serve-google.mjs.
+FAKE_GIS = """window.google = { accounts: { id: {
+  initialize(o) { this.o = o; },
+  renderButton(el) { const b = document.createElement('button'); b.type = 'button'; b.id = 'fakeGsi';
+    b.textContent = 'Đăng nhập bằng Google (giả lập)'; b.onclick = () => this.o.callback({ credential: window.__cred }); el.appendChild(b); } } } };"""
+
+def gtoken(**over):
+    c = {'aud': 'test-client.apps.googleusercontent.com', 'iss': 'https://accounts.google.com', 'sub': 'sub-chu',
+         'email': 'chu@example.com', 'email_verified': 'true', 'name': 'Chủ Google', 'exp': str(int(time.time()) + 600), **over}
+    return 'h.' + base64.urlsafe_b64encode(json.dumps(c).encode()).decode().rstrip('=') + '.s'
+
+def run_google_login(browser):
+    gport = PORT + 1; gbase = f'http://127.0.0.1:{gport}'
+    srv = start_server('serve-google.mjs', gport)
+    try:
+        ctx = browser.new_context(viewport={'width': 390, 'height': 800})
+        ext = []
+        def route(r):
+            ext.append(r.request.url)
+            if r.request.url.startswith('https://accounts.google.com/gsi/client'): r.fulfill(status=200, content_type='text/javascript', body=FAKE_GIS)
+            else: r.fulfill(status=404, body='')
+        ctx.route(lambda u: not u.startswith(gbase), route)
+        page = ctx.new_page(); errs = []; blocked = []
+        page.on('pageerror', lambda e: errs.append(str(e)))
+        page.goto(gbase + '/admin')
+        page.wait_for_selector('#fakeGsi', timeout=5000)
+        check('Google: CSP cho tải GIS, nút hiện', page.locator('#gsiBox').is_visible() and any('accounts.google.com/gsi/client' in u for u in ext))
+        check('Google: nút có tên truy cập được', page.locator('#fakeGsi').inner_text().strip() != '')
+        page.evaluate("""() => { document.addEventListener('securitypolicyviolation', e => (window.__csp = window.__csp || []).push(e.blockedURI));
+          const s = document.createElement('script'); s.src = 'https://evil.example/x.js'; document.head.appendChild(s); }""")
+        page.wait_for_timeout(300)
+        check('Google: CSP vẫn chặn script lạ', 'evil.example' in str(page.evaluate('window.__csp || []')) and not any('evil.example' in u for u in ext))
+        # Sai app (aud khác): ở lại trang đăng nhập, báo lỗi
+        page.evaluate('t => window.__cred = t', gtoken(aud='app-khac.apps.googleusercontent.com'))
+        page.click('#fakeGsi'); page.wait_for_timeout(400)
+        check('Google: token app khác bị từ chối', 'không cấp cho ứng dụng này' in page.locator('#loginErr').inner_text() and not page.locator('#mainView').is_visible())
+        page.evaluate('t => window.__cred = t', gtoken(sub='nguoi-la', email='la@example.com'))
+        page.click('#fakeGsi'); page.wait_for_timeout(400)
+        check('Google: người lạ bị từ chối (403)', 'không phải chủ sở hữu' in page.locator('#loginErr').inner_text() and not page.locator('#mainView').is_visible())
+        # Đúng chủ: vào giao diện chính
+        page.evaluate('t => window.__cred = t', gtoken())
+        page.click('#fakeGsi')
+        page.wait_for_selector('#mainView:not([hidden])', timeout=5000)
+        check('Google: đúng chủ => vào giao diện chính', page.locator('#mainView').is_visible() and page.locator('#loginErr').inner_text().strip() == '')
+        check('Google: không lỗi JS', not errs, str(errs))
+        ctx.close()
+    finally:
+        srv.stdin.close(); srv.wait(timeout=10)
+
 if __name__ == '__main__':
     srv = start_server()
     try:
@@ -361,7 +411,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_lightbox_video, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions]:
+            for step in [run_public, run_lightbox_video, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions, run_google_login]:
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])
             b.close()

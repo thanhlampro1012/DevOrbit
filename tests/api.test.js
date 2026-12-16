@@ -79,8 +79,11 @@ describe('Q02 chỉ chủ sở hữu truy cập dữ liệu riêng', () => {
       ? new Response(JSON.stringify({ sub: 'nguoi-la', email: 'x@example.com' }), { status: 200 })
       : realFetch(url, opts);
     try {
+      // M8: chưa cấu hình GOOGLE_CLIENT_ID + token không phải JWT => 401 trước khi gọi Google.
+      // Trường hợp 403 (đúng app, sai người) kiểm chi tiết trong tests/google.test.js.
       const r = await app.api('POST', '/api/admin/auth/login', { body: { token: 'google-id-token-khac' } });
-      assert.equal(r.status, 403);
+      assert.ok([401, 403].includes(r.status), String(r.status));
+      assert.equal(r.json.sessionId, undefined);
     } finally { globalThis.fetch = realFetch; }
   });
   test('phiên hết hạn bị 401 và bị xóa', async () => {
