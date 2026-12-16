@@ -1,0 +1,7 @@
+[
+ ["Ví dụ Web","example-web","Web","Ứng dụng web mẫu để thử bản xem trước.","Tính năng A","Tính năng B","Kiểm tra C"],
+ ["Ví dụ Desktop","example-desktop","Windows","Ứng dụng desktop mẫu.","Cài đặt","Chạy nền","Đo bộ nhớ"],
+ ["Ví dụ Game","ExampleGame","Game","Trò chơi mẫu đang phát triển.","Điều khiển","Màn chơi đầu","Thử camera"],
+ ["Ví dụ riêng tư","example-private","Cá nhân","Dự án riêng tư mẫu: không được hiện ra ngoài.","Mục 1","Mục 2","Rà soát quyền xem"],
+ ["Ý tưởng mẫu",null,"Ứng dụng","Ý tưởng chưa có repo.","Phác thảo","Màn hình đầu","Xác minh phạm vi"]
+]

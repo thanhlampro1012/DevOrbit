@@ -1,0 +1,14 @@
+# DevOrbit — không commit dữ liệu chạy, bản sao lưu, bản build hay biến môi trường thật
+node_modules/
+.local/
+backups/
+dist/
+.env
+*.db-wal
+*.db-shm
+__pycache__/
+# Danh sách dự án thật của chủ — chỉ để trên máy (bản clone dùng samples/private.example.json)
+samples/private.json
+# Khóa GitHub App và mọi file khóa
+*.pem
+*.key

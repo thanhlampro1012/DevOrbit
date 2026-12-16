@@ -1,0 +1,1 @@
+Đọc CLAUDE.md, planning/STATUS.md, backlog và git diff nếu có. Xác minh bằng lệnh các kết quả quan trọng gần nhất, tiếp tục từ công việc chưa đạt đầu tiên. Nếu thiếu thiết lập bên ngoài, tách phần bị chặn và làm tiếp các phần độc lập. Giữ nguyên dữ liệu và thay đổi của tôi. Tiếp tục tới khi đạt bộ nghiệm thu và cập nhật bàn giao.

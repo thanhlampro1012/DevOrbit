@@ -1,0 +1,31 @@
+# DevOrbit · CI (M7.1, M8). Chạy trên GitHub Actions mỗi lần push/PR; tương đương `npm run ci` cục bộ.
+# Không dùng secrets; PR từ fork chạy với quyền đọc. Không có job deploy tự động: deploy là lệnh thủ công
+# sau khi chủ dự án phê duyệt artifact (xem docs/05-runbook.md).
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26] # 24 = bản thấp nhất trong package.json "engines"
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ matrix.node }}' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install playwright==1.66.0 && python -m playwright install --with-deps chromium
+      - run: node scripts/ci.mjs
+        env: { PW_CHANNEL: chromium }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'ci-evidence-node${{ matrix.node }}', path: dist/ci/, retention-days: 14 }

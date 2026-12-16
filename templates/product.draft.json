@@ -1,0 +1,15 @@
+{
+  "slug": "ten-san-pham",
+  "state": "draft",
+  "approved": false,
+  "sample": true,
+  "name": "Tên hiển thị",
+  "category": "Ứng dụng",
+  "summary": "Ai sẽ dùng sản phẩm và họ làm được gì?",
+  "body": "Mô tả một tình huống sử dụng thực tế, các bước đầu tiên và giới hạn hiện tại.",
+  "features": ["Lợi ích có thể kiểm chứng"],
+  "demo": "",
+  "videoId": "",
+  "download": "",
+  "downloadLabel": ""
+}

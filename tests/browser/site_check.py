@@ -1,0 +1,371 @@
+# DevOrbit · tests/browser/site_check.py · kiểm trên trình duyệt thật (Q16 Q18 Q20)
+# Chạy: python tests/browser/site_check.py   (cần: pip install --user playwright; dùng Edge có sẵn, hoặc
+#        PW_CHANNEL=chromium sau khi chạy "python -m playwright install chromium")
+# Tự khởi động tests/browser/serve.mjs (DB trong bộ nhớ). Host ảnh/tải giả được chặn và trả dữ liệu cục bộ:
+# không gọi mạng ngoài.
+import base64, json, os, subprocess, sys, time
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PORT = int(os.environ.get('PW_PORT', '4391'))
+BASE = f'http://127.0.0.1:{PORT}'
+CHANNEL = os.environ.get('PW_CHANNEL', 'msedge')
+# PW_BROWSER=firefox|webkit chạy engine khác (sau "python -m playwright install firefox webkit").
+ENGINE = os.environ.get('PW_BROWSER', 'chromium')
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+# 360/390/768/1440 theo Q16; 640 = màn 1280 phóng to 200%.
+WIDTHS = [360, 390, 640, 768, 1440]
+fails, oks = [], 0
+
+def check(name, cond, detail=''):
+    global oks
+    if cond: oks += 1
+    else: fails.append(f'{name} {detail}'.strip()); print('FAIL', name, detail)
+
+# --- đo trong trang ---
+OVERFLOW = 'document.documentElement.scrollWidth - document.documentElement.clientWidth'
+CONTRAST = r'''() => {
+  const parse = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; };
+  const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const blend = (top, bot) => { const a = top[3]; return [0, 1, 2].map(i => top[i] * a + bot[i] * (1 - a)).concat(1); };
+  const bgOf = el => { const stack = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { stack.push(c); if (c[3] >= 1) break; } }
+    let bg = [255, 255, 255, 1]; for (let i = stack.length - 1; i >= 0; i--) bg = blend(stack[i], bg); return bg; };
+  const bad = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (!['A','P','SPAN','LI','H1','H2','H3','H4','LABEL','BUTTON','TD','TH','SMALL','STRONG','SUMMARY','DT','DD','FIGCAPTION','CODE','LEGEND','EM','B'].includes(el.tagName)) continue;
+    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    if (!r.width || !r.height || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    if (el.closest('.lightbox') && !el.closest('.lightbox:target')) continue;
+    const fg = parse(cs.color); if (!fg) continue;
+    const bg = bgOf(el), f = blend(fg, bg);
+    const L1 = lum(f), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const size = parseFloat(cs.fontSize), large = size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700);
+    if (ratio < (large ? 3 : 4.5)) bad.push(`${el.tagName}.${el.className}「${el.textContent.trim().slice(0, 24)}」 ${ratio.toFixed(2)}`);
+  }
+  return bad.slice(0, 8);
+}'''
+NAMES = r'''() => {
+  const bad = [];
+  for (const img of document.querySelectorAll('img')) if (!img.hasAttribute('alt')) bad.push('img thiếu alt ' + img.src);
+  for (const el of document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea')) {
+    const r = el.getBoundingClientRect(); if (!r.width && !r.height) continue;
+    const id = el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+    const name = (el.getAttribute('aria-label') || (id && id.textContent) || (el.closest('label') && el.closest('label').textContent) ||
+      (['A', 'BUTTON'].includes(el.tagName) ? el.textContent || [...el.querySelectorAll('img')].map(i => i.alt).join('') : '') || el.title || '').trim();
+    if (!name) bad.push(`${el.tagName}#${el.id}.${el.className} không có tên truy cập`);
+  }
+  return bad.slice(0, 8);
+}'''
+TARGETS = r'''() => [...document.querySelectorAll('a.btn, button, .tabs button, .lb-nav a')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && (r.height < 44 || r.width < 44) && !e.closest('table'); })
+  .map(e => `${e.tagName}.${e.className}「${e.textContent.trim().slice(0, 16)}」 ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`).slice(0, 6)'''
+
+def focus_walk(page, steps=30):
+    """Tab qua trang; mỗi phần tử nhận focus phải có viền focus nhìn thấy."""
+    page.locator('body').click(position={'x': 1, 'y': 1})
+    bad, seen = [], 0
+    for _ in range(steps):
+        page.keyboard.press('Tab')
+        info = page.evaluate('''() => { const e = document.activeElement; if (!e || e === document.body) return null;
+          const s = getComputedStyle(e); return { tag: e.tagName + '.' + e.className, ok: (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none' }; }''')
+        if not info: continue
+        seen += 1
+        if not info['ok']: bad.append(info['tag'])
+    return seen, bad[:5]
+
+def page_checks(page, label, scheme):
+    o = page.evaluate(OVERFLOW)
+    check(f'{label} [{scheme}] không tràn ngang', o <= 1, f'tràn {o}px')
+    c = page.evaluate(CONTRAST)
+    check(f'{label} [{scheme}] tương phản AA', not c, '; '.join(c))
+
+def start_server():
+    p = subprocess.Popen(['node', os.path.join(ROOT, 'tests', 'browser', 'serve.mjs'), str(PORT)], cwd=ROOT,
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8')
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        line = p.stdout.readline()
+        if 'READY' in line: return p
+        if p.poll() is not None: break
+    raise SystemExit('Server không khởi động: ' + (p.stdout.read() or ''))
+
+def new_ctx(browser, **kw):
+    ctx = browser.new_context(**kw)
+    ext = []
+    def fake(route):
+        ext.append(route.request.url)
+        u = route.request.url
+        if u.endswith('.png'): route.fulfill(status=200, content_type='image/png', body=PNG)
+        else: route.fulfill(status=200, content_type='text/html', body='<!doctype html><title>ngoài</title><p>trang ngoài giả lập</p>')
+    ctx.route(lambda u: not u.startswith(BASE), fake)  # không request nào ra mạng thật
+    ctx.ext = ext
+    return ctx
+
+def run_public(browser):
+    for scheme in ['light', 'dark']:
+        for w in WIDTHS:
+            ctx = new_ctx(browser, viewport={'width': w, 'height': 800}, color_scheme=scheme, device_scale_factor=2 if w == 640 else 1)
+            page = ctx.new_page(); errs = []
+            page.on('pageerror', lambda e: errs.append(str(e)))
+            page.on('console', lambda m: m.type == 'error' and 'status of 404' not in m.text and errs.append(m.text))
+            page.on('response', lambda r: r.status >= 400 and r.request.resource_type != 'document' and errs.append(f'{r.status} {r.url}'))
+            for path in ['/', '/c/web/', '/p/happy-meal', '/p/desktop-pet', '/khong-co']:
+                page.goto(BASE + path); page.wait_for_load_state('load')
+                page_checks(page, f'{path} @{w}', scheme)
+                if w == 360 and scheme == 'light':
+                    n = page.evaluate(NAMES); check(f'{path} tên truy cập/alt', not n, '; '.join(n))
+                    t = page.evaluate(TARGETS); check(f'{path} vùng chạm ≥ 44px', not t, '; '.join(t))
+            check(f'không lỗi JS/CSP @{w} [{scheme}]', not errs, '; '.join(errs[:3]))
+            if w == 1440 and scheme == 'light':
+                page.goto(BASE + '/p/happy-meal')
+                seen, bad = focus_walk(page)
+                check('focus nhìn thấy trên mọi phần tử (Tab)', seen >= 8 and not bad, f'{seen} phần tử; thiếu: {bad}')
+            ctx.close()
+
+def run_lightbox_video(browser):
+    ctx = new_ctx(browser, viewport={'width': 390, 'height': 800}, reduced_motion='reduce')
+    # WebKit không lộ thân của sendBeacon cho Playwright: ghi lại nội dung ngay tại lời gọi (vẫn gửi thật).
+    ctx.add_init_script('''window.__ev = []; const sb = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
+      if (sb) navigator.sendBeacon = (u, d) => { if (d instanceof Blob) d.text().then(t => window.__ev.push(JSON.parse(t).kind)); return sb(u, d); };''')
+    page = ctx.new_page(); beacons = []
+    page.on('request', lambda r: '/api/public/events' in r.url and r.post_data and beacons.append(json.loads(r.post_data).get('kind')))
+    page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
+    # Q18: không tải video/iframe trước khi bấm; ảnh thư viện lazy
+    check('Q18 chưa có iframe/video khi mở trang', page.locator('iframe, video').count() == 0)
+    check('Q18 không request YouTube trước khi bấm', not any('youtube' in u for u in ctx.ext), str(ctx.ext))
+    lazy = page.evaluate("[...document.querySelectorAll('.thumbs img, .lightbox img, .video-poster img')].every(i => i.loading === 'lazy')")
+    check('Q18 ảnh thư viện/poster lazy', lazy)
+    td = page.evaluate("getComputedStyle(document.querySelector('.btn')).transitionDuration")
+    check('giảm chuyển động: không transition', td in ('0s', ''), td)
+    # Lightbox bằng bàn phím
+    page.focus('#thumb-1'); page.keyboard.press('Enter'); page.wait_for_timeout(100)
+    check('lightbox mở bằng Enter', page.evaluate("location.hash") == '#anh-1')
+    check('lightbox hiện', page.locator('#anh-1').is_visible())
+    check('focus vào nút Đóng', page.evaluate("document.activeElement.className") == 'lb-close')
+    trapped = True
+    for _ in range(6):
+        page.keyboard.press('Tab')
+        if not page.evaluate("!!document.activeElement.closest('#anh-1, #anh-2, #anh-3')"): trapped = False
+    check('Tab không thoát khỏi lightbox (không lạc ra sau modal)', trapped)
+    page.keyboard.press('ArrowRight'); page.wait_for_timeout(100)
+    check('→ sang ảnh 2', page.evaluate("location.hash") == '#anh-2')
+    page.keyboard.press('Escape'); page.wait_for_timeout(100)
+    check('Esc đóng, focus về ảnh nhỏ 2', page.evaluate("document.activeElement.id") == 'thumb-2' and not page.locator('#anh-2').is_visible())
+    # Video: bấm mới tải, chỉ youtube-nocookie
+    page.click('a.video-poster'); page.wait_for_timeout(300)
+    src = page.locator('iframe').first.get_attribute('src') if page.locator('iframe').count() else ''
+    check('bấm poster => iframe youtube-nocookie', src.startswith('https://www.youtube-nocookie.com/embed/abcdefghijk'), src)
+    check('không gọi youtube.com (có cookie)', not any('://www.youtube.com' in u for u in ctx.ext))
+    page.wait_for_timeout(300)
+    beacons += page.evaluate('window.__ev')
+    check('đo lường: gửi page_view + video_start', 'page_view' in beacons and 'video_start' in beacons, str(beacons))
+    ctx.close()
+    # Tôn trọng GPC: không gửi gì
+    ctx = new_ctx(browser); ctx.add_init_script('Object.defineProperty(navigator, "globalPrivacyControl", { get: () => true })')
+    page = ctx.new_page(); sent = []
+    page.on('request', lambda r: '/api/public/events' in r.url and sent.append(r.url))
+    page.goto(BASE + '/p/happy-meal'); page.wait_for_timeout(300)
+    check('GPC bật => không gửi sự kiện', not sent)
+    ctx.close()
+
+def run_slow_and_nojs(browser):
+    # Q18 mạng chậm (~3G): CTA vẫn là link thật, dùng được trước khi JS tải xong.
+    ctx = new_ctx(browser, viewport={'width': 360, 'height': 740})
+    page = ctx.new_page()
+    if ENGINE == 'chromium':  # CDP chỉ có ở Chromium; engine khác vẫn bị làm chậm public.js bên dưới
+        cdp = ctx.new_cdp_session(page)
+        cdp.send('Network.enable')
+        cdp.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 400, 'downloadThroughput': 50 * 1024, 'uploadThroughput': 20 * 1024})
+    ctx.route(BASE + '/public.js', lambda r: (time.sleep(1.5), r.continue_()))
+    t0 = time.time(); page.goto(BASE + '/p/desktop-pet', wait_until='domcontentloaded')
+    href = page.locator('.btn.primary').get_attribute('href')
+    check('Q18 CTA có trước khi JS tải', href == 'https://dl.example.org/pet-1.0.exe', str(href))
+    size = page.evaluate("document.documentElement.outerHTML.length")
+    check('Q18 HTML trang chi tiết gọn (< 40 KB)', size < 40_000, f'{size} B')
+    ctx.close()
+    # Tắt JS: lightbox :target và CTA vẫn dùng được
+    ctx = new_ctx(browser, java_script_enabled=False, viewport={'width': 390, 'height': 800})
+    page = ctx.new_page(); page.goto(BASE + '/p/happy-meal')
+    page.click('#thumb-1'); check('tắt JS: lightbox mở bằng :target', page.locator('#anh-1').is_visible())
+    page.click('#anh-1 .lb-close'); check('tắt JS: đóng lightbox', not page.locator('#anh-1').is_visible())
+    check('tắt JS: video là link tới nguồn', page.locator('a.video-poster').get_attribute('href').startswith('https://www.youtube.com/watch?v='))
+    ctx.close()
+
+def run_admin(browser):
+    for scheme in ['light', 'dark']:
+        for w in [360, 768, 1440]:
+            ctx = new_ctx(browser, viewport={'width': w, 'height': 800}, color_scheme=scheme)
+            page = ctx.new_page(); errs = []
+            page.on('pageerror', lambda e: errs.append(str(e)))
+            page.goto(BASE + '/admin')
+            page.fill('#token', 'devorbit-owner-token'); page.press('#token', 'Enter')
+            page.wait_for_selector('#mainView:not([hidden])')
+            if scheme == 'dark' and page.evaluate("document.documentElement.dataset.theme") != 'dark':
+                page.click('#themeBtn')
+            for tab in ['overview', 'kanban', 'repos', 'studio', 'quality']:
+                page.click(f'[data-tab={tab}]'); page.wait_for_timeout(250)
+                page_checks(page, f'admin/{tab} @{w}', scheme)
+                if w == 360 and scheme == 'light':
+                    n = page.evaluate(NAMES); check(f'admin/{tab} tên truy cập', not n, '; '.join(n))
+            check(f'admin không lỗi JS @{w} [{scheme}]', not errs, '; '.join(errs[:3]))
+            if w == 1440 and scheme == 'light':
+                seen, bad = focus_walk(page, 25)
+                check('admin focus nhìn thấy', seen >= 8 and not bad, f'{seen}; thiếu {bad}')
+            ctx.close()
+
+def admin_page(browser):
+    ctx = new_ctx(browser, viewport={'width': 1280, 'height': 900})
+    page = ctx.new_page(); page.goto(BASE + '/admin')
+    page.fill('#token', 'devorbit-owner-token'); page.press('#token', 'Enter')
+    page.wait_for_selector('#mainView:not([hidden])')
+    page.click('[data-tab=studio]'); page.wait_for_selector('#draftPick')
+    return ctx, page
+
+def pick(page, did):
+    # như người dùng: gõ/chọn rồi rời ô => đúng một sự kiện change
+    page.fill('#draftPick', ''); page.press('#draftPick', 'Tab')  # ô đang giữ đúng id => phải xóa trước, nếu không sẽ không có change
+    with page.expect_response(lambda r: r.url.endswith('/api/admin/drafts/' + did) and r.request.method == 'GET'):
+        page.fill('#draftPick', did); page.press('#draftPick', 'Tab')
+    page.wait_for_selector('#editor:not([hidden])'); page.wait_for_timeout(150)
+
+def flash_text(page):
+    page.wait_for_selector('#flash:not([hidden])', timeout=5000); t = page.inner_text('#flash')
+    page.evaluate("document.getElementById('flash').hidden = true"); return t
+
+def run_admin_conflict_offline(browser):
+    # Q09: hai máy sửa cùng bản nháp + mất mạng lúc lưu => trạng thái rõ, khôi phục được, không ghi đè âm thầm.
+    (ca, a), (cb, b) = admin_page(browser), admin_page(browser)
+    tok = ca.request.post(BASE + '/api/admin/auth/login', data={'token': 'devorbit-owner-token'}).json()['sessionId']
+    H = {'authorization': 'Bearer ' + tok}
+    did = next(d['id'] for d in ca.request.get(BASE + '/api/admin/drafts', headers=H).json() if d['slug'] == 'desktop-pet')
+    summary = lambda: ca.request.get(f'{BASE}/api/admin/drafts/{did}', headers=H).json()['content']['summary']
+    pick(a, did); pick(b, did)
+    a.fill('#eSummary', 'Từ máy A'); a.click('#saveDraft')
+    check('Q09 máy A lưu được', 'Đã lưu' in flash_text(a))
+    b.fill('#eSummary', 'Từ máy B'); b.click('#saveDraft')
+    t = flash_text(b)
+    check('Q09 máy B (bản cũ) bị chặn, báo rõ', 'sửa ở nơi khác' in t, t)
+    check('Q09 máy chủ giữ bản A (không ghi đè âm thầm)', summary() == 'Từ máy A', summary())
+    b.click('#approveDraft'); t = flash_text(b)
+    check('Q09 máy B không duyệt nhầm bản chưa xem (409)', 'Revision' not in t, t)
+    pick(b, did)
+    check('Q09 máy B thấy bản A + thanh khôi phục', b.input_value('#eSummary') == 'Từ máy A' and b.locator('#restoreBar').is_visible())
+    b.click('#doRestore')
+    check('Q09 khôi phục nội dung máy B vào ô sửa', b.input_value('#eSummary') == 'Từ máy B')
+    # Mất mạng lúc lưu
+    pick(a, did)
+    ca.set_offline(True); a.evaluate("dispatchEvent(new Event('offline'))")
+    check('Q09 banner mất mạng hiện', a.locator('#netStatus').is_visible())
+    a.fill('#eSummary', 'Sửa lúc mất mạng'); a.click('#saveDraft'); t = flash_text(a)
+    check('Q09 lưu khi mất mạng: báo CHƯA lưu', 'CHƯA lưu' in t, t)
+    check('Q09 nội dung vẫn còn trong ô', a.input_value('#eSummary') == 'Sửa lúc mất mạng')
+    ca.set_offline(False); a.evaluate("dispatchEvent(new Event('online'))")
+    check('Q09 có mạng lại: banner ẩn', not a.locator('#netStatus').is_visible())
+    a.click('#saveDraft'); t = flash_text(a)
+    check('Q09 bấm lại khi có mạng: lưu được', 'Đã lưu' in t and summary() == 'Sửa lúc mất mạng', t)
+    check('Q09 lưu xong xóa bản sao lưu', a.evaluate(f"localStorage.getItem('devorbit:draft:{did}')") is None)
+    b.click('#logoutBtn'); b.wait_for_selector('#loginView:not([hidden])')
+    check('đăng xuất xóa bản sao lưu cục bộ', b.evaluate("Object.keys(localStorage).filter(k => k.startsWith('devorbit:')).length") == 0)
+    ca.close(); cb.close()
+
+def run_kanban_nav(browser):
+    # Q06: bàn phím + cảm ứng, lọc lỗi, chuyển ý tưởng, giữ trạng thái qua tải lại. Q19: link sâu, refresh, Back, số khớp.
+    ctx = new_ctx(browser, viewport={'width': 1280, 'height': 900})
+    tok = ctx.request.post(BASE + '/api/admin/auth/login', data={'token': 'devorbit-owner-token'}).json()['sessionId']
+    H = {'authorization': 'Bearer ' + tok}
+    for t, labels in [('Lỗi lọc khu vực', ['bug']), ('Việc thường kiểm bàn phím', []), ('Việc chạm cảm ứng', [])]:
+        r = ctx.request.post(BASE + '/api/admin/projects/p-happy/items', headers=H, data={'title': t, 'weight': 1, 'labels': labels})
+        check(f'tạo việc mẫu {t}', r.ok, str(r.status))
+    items = lambda: {i['title']: i for col in ctx.request.get(BASE + '/api/admin/projects/p-happy/items', headers=H).json()['board'] for i in col['items']}
+    page = ctx.new_page()
+    page.goto(BASE + '/admin#/kanban?p=p-happy')
+    page.fill('#token', 'devorbit-owner-token'); page.press('#token', 'Enter')
+    page.wait_for_selector('#board')
+    check('Q19 link sâu sau đăng nhập mở đúng tab Kanban', page.get_attribute('[data-tab=kanban]', 'aria-selected') == 'true')
+    total = page.locator('.card-item').count()
+    page.fill('#kFilter', 'loc khu vuc'); page.press('#kFilter', 'Enter'); page.wait_for_timeout(400)
+    titles = page.locator('.card-item b').all_inner_texts()
+    check('Q06 lọc không dấu "loc khu vuc" ra "Lỗi lọc khu vực"', titles == ['Lỗi lọc khu vực'], str(titles))
+    check('Q19 số hiện khớp danh sách lọc', f'Đang hiện 1/{total}' in page.inner_text('#tab-kanban'))
+    check('Q19 bộ lọc nằm trên URL', 'q=loc' in page.url, page.url)
+    page.reload(); page.wait_for_selector('#board'); page.wait_for_timeout(300)
+    check('Q06/Q19 tải lại giữ tab + dự án + bộ lọc', page.locator('.card-item').count() == 1 and page.input_value('#kFilter') == 'loc khu vuc')
+    page.fill('#kFilter', ''); page.press('#kFilter', 'Enter'); page.wait_for_timeout(300)
+    page.check('#kBugs'); page.wait_for_timeout(400)
+    bugs = page.locator('.card-item b').all_inner_texts()
+    check('Q06 "Chỉ lỗi" chỉ còn việc gắn nhãn bug', 'Lỗi lọc khu vực' in bugs and 'Việc thường kiểm bàn phím' not in bugs, str(bugs))
+    page.uncheck('#kBugs'); page.wait_for_timeout(400)
+    # Bàn phím: Shift+→ chuyển cột, focus ở lại thẻ
+    card = page.locator('.card-item', has_text='Việc thường kiểm bàn phím')
+    card.focus(); page.keyboard.press('Shift+ArrowRight'); page.wait_for_timeout(600)
+    check('Q06 Shift+→ chuyển todo → doing', items()['Việc thường kiểm bàn phím']['state'] == 'doing', items()['Việc thường kiểm bàn phím']['state'])
+    check('Q06 focus vẫn ở thẻ vừa chuyển', 'Việc thường kiểm bàn phím' in page.evaluate("document.activeElement.textContent"))
+    # Ý tưởng → backlog (nút nằm ngoài board — trước đây vô tác dụng)
+    page.fill('#ideaTitle', 'Ý tưởng chuyển backlog'); page.click('#ideaAdd'); page.wait_for_timeout(400)
+    page.locator('li', has_text='Ý tưởng chuyển backlog').locator('button').click(); page.wait_for_timeout(500)
+    check('Q06 ý tưởng vào backlog thành 1 việc todo', items().get('Ý tưởng chuyển backlog', {}).get('state') == 'todo')
+    check('Q06 nút "Vào backlog" ẩn sau khi chuyển', page.locator('li', has_text='Ý tưởng chuyển backlog').locator('button').count() == 0)
+    # Back/Forward giữa các tab
+    page.click('[data-tab=studio]'); page.wait_for_timeout(300)
+    page.go_back(); page.wait_for_timeout(400)
+    check('Q19 Back quay về Kanban', page.get_attribute('[data-tab=kanban]', 'aria-selected') == 'true' and 'p=p-happy' in page.url, page.url)
+    # Q19: số trên dashboard khớp danh sách
+    ov = ctx.request.get(BASE + '/api/admin/overview', headers=H).json()
+    blocked = 0
+    for pr in ctx.request.get(BASE + '/api/admin/projects', headers=H).json()['projects']:
+        blocked += sum(len(c['items']) for c in ctx.request.get(f"{BASE}/api/admin/projects/{pr['id']}/items", headers=H).json()['board'] if c['state'] == 'blocked')
+    check('Q19 KPI "Bị chặn" = tổng cột blocked', ov['counts']['blocked'] == blocked, f"{ov['counts']['blocked']} vs {blocked}")
+    page.click('[data-tab=overview]'); page.wait_for_timeout(400)
+    check('Q19 KPI hiển thị đúng số', page.locator('.kpi', has_text='Bị chặn').locator('b').inner_text() == str(blocked))
+    # Cảm ứng: ô "Chuyển sang" trên thẻ
+    m = new_ctx(browser, viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
+    pg = m.new_page(); pg.goto(BASE + '/admin#/kanban?p=p-happy')
+    pg.fill('#token', 'devorbit-owner-token'); pg.press('#token', 'Enter'); pg.wait_for_selector('#board')
+    pg.locator('.card-item', has_text='Việc chạm cảm ứng').locator('select.move').select_option('review'); pg.wait_for_timeout(600)
+    check('Q06 cảm ứng: chuyển sang review bằng ô chọn', items()['Việc chạm cảm ứng']['state'] == 'review', items()['Việc chạm cảm ứng']['state'])
+    check('Q06 Kanban mobile không tràn trang', pg.evaluate(OVERFLOW) <= 1, str(pg.evaluate(OVERFLOW)))
+    m.close()
+    ctx.close()
+
+def run_two_sessions(browser):
+    # Q20: chủ (phiên A) và khách (phiên B) độc lập.
+    owner, guest = new_ctx(browser), new_ctx(browser)
+    tok = owner.request.post(BASE + '/api/admin/auth/login', data={'token': 'devorbit-owner-token'}).json()['sessionId']
+    H = {'authorization': 'Bearer ' + tok}
+    g = guest.new_page()
+    check('Q20 khách không vào API quản trị', guest.request.get(BASE + '/api/admin/drafts').status == 401)
+    g.goto(BASE + '/'); check('Q20 khách không thấy bản chưa duyệt', 'Bí mật chưa duyệt' not in g.content())
+    drafts = owner.request.get(BASE + '/api/admin/drafts', headers=H).json()
+    did = next(d['id'] for d in drafts if d['slug'] == 'happy-meal')
+    d = owner.request.get(f'{BASE}/api/admin/drafts/{did}', headers=H).json()
+    content = dict(d['content']); content['summary'] = 'Tóm tắt MỚI chưa duyệt'
+    r = owner.request.patch(f'{BASE}/api/admin/drafts/{did}', headers={**H, 'if-match': str(d['revision'])}, data={'content': content})
+    check('Q20 chủ sửa nháp', r.ok, str(r.status))
+    g.goto(BASE + '/p/happy-meal'); check('Q20 khách vẫn thấy bản đã duyệt', 'Tóm tắt MỚI' not in g.content() and 'Chọn món ăn nhanh' in g.content())
+    stale = owner.request.patch(f'{BASE}/api/admin/drafts/{did}', headers={**H, 'if-match': str(d['revision'])}, data={'content': content})
+    check('Q20 sửa bằng revision cũ => 409', stale.status == 409, str(stale.status))
+    rev = owner.request.get(f'{BASE}/api/admin/drafts/{did}', headers=H).json()['revision']
+    owner.request.post(f'{BASE}/api/admin/drafts/{did}/approve', headers={**H, 'if-match': str(rev)}, data={})
+    g.goto(BASE + '/p/happy-meal'); check('Q20 duyệt xong khách thấy bản mới', 'Tóm tắt MỚI chưa duyệt' in g.content())
+    hid = next(x['id'] for x in drafts if x['slug'] == 'ban-nhap-an')
+    live = next(x for x in owner.request.get(f'{BASE}/api/admin/drafts/{hid}', headers=H).json()['revisions'] if x['state'] == 'published')
+    owner.request.post(f"{BASE}/api/admin/revisions/{live['id']}/withdraw", headers=H, data={})
+    check('Q20 gỡ => khách nhận 404', g.goto(BASE + '/p/ban-nhap-an').status == 404)
+    g.goto(BASE + '/'); check('Q20 gỡ => biến khỏi danh mục', 'Sẽ bị gỡ' not in g.content())
+    owner.close(); guest.close()
+
+if __name__ == '__main__':
+    srv = start_server()
+    try:
+        with sync_playwright() as pw:
+            if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
+            else: b = getattr(pw, ENGINE).launch(headless=True)
+            print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
+            for step in [run_public, run_lightbox_video, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions]:
+                try: step(b)
+                except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])
+            b.close()
+    finally:
+        srv.stdin.close(); srv.wait(timeout=10)
+    print(f'\nKết quả: {oks} đạt, {len(fails)} lỗi')
+    sys.exit(1 if fails else 0)

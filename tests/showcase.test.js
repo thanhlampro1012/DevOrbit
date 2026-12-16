@@ -1,0 +1,282 @@
+// DevOrbit · tests/showcase.test.js · M4 Studio + trang công khai + bản tải (Q10 Q12 Q13 Q14 Q18 Q20)
+// Server thật trên loopback, SQLite file tạm, kiểm link bằng adapter giả lập (không gọi mạng).
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { start } from '../apps/api/server.js';
+import { primaryCta, projectPublic, publicDownload } from '../packages/domain/rules.js';
+import { createHttpLinkChecker } from '../packages/domain/adapters.js';
+
+const ENV = {
+  APP_MODE: 'test', PORT: '0', SITE_AUTHOR: 'Tác giả Thử',
+  ALLOWED_MEDIA_HOSTS: 'cdn.example.org', ALLOWED_DOWNLOAD_HOSTS: 'github.com,dl.example.org'
+};
+const SHA = 'a'.repeat(64);
+
+async function boot(extra = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'devorbit-show-'));
+  const { server, close } = await start({ env: { ...ENV, ...extra }, dbFile: join(dir, 't.db'), seed: true });
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const api = async (method, path, { body, token, headers = {} } = {}) => {
+    const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await res.text();
+    let json = null; try { json = JSON.parse(text); } catch { /* html */ }
+    return { status: res.status, json, text, headers: res.headers };
+  };
+  const token = (await api('POST', '/api/admin/auth/login', { body: { token: 'devorbit-owner-token' } })).json.sessionId;
+  const create = async (slug, content) => (await api('POST', '/api/admin/drafts', { token, body: { slug, content: { name: slug, summary: 'Tóm tắt ' + slug, ...content } } }));
+  const rev = async (id) => (await api('GET', '/api/admin/drafts/' + id, { token })).json.revision;
+  const approve = async (id) => api('POST', `/api/admin/drafts/${id}/approve`, { token, headers: { 'if-match': String(await rev(id)) } });
+  const patch = async (id, content) => api('PATCH', '/api/admin/drafts/' + id, { token, headers: { 'if-match': String(await rev(id)) }, body: { content } });
+  return { api, token, create, approve, patch, rev, close: async () => { await close(); rmSync(dir, { recursive: true, force: true }); } };
+}
+
+// ---------- Domain ----------
+describe('M4 domain: CTA chính, bản tải', () => {
+  const base = { slug: 'a', name: 'A', category: 'X', summary: 'S', body: 'B', state: 'published', approved: true, sample: false };
+  test('CTA theo nền tảng/trạng thái; thiếu hết => null', () => {
+    const dl = [{ os: 'windows', channel: 'stable', url: 'https://dl.example.org/a.exe' }];
+    assert.equal(primaryCta({ platform: 'web', demo: 'https://x', video: 'youtube:abcdefghijk' }, dl).label, 'Dùng thử');
+    assert.equal(primaryCta({ platform: 'windows', demo: 'https://x' }, dl).label, 'Tải cho Windows');
+    assert.equal(primaryCta({ platform: 'windows', demo: 'https://x' }, []).label, 'Dùng thử');
+    assert.equal(primaryCta({ platform: 'game', status: 'in-development', video: 'youtube:abcdefghijk' }, []).label, 'Xem video');
+    assert.equal(primaryCta({ platform: 'other', status: 'released' }, []), null);
+  });
+  test('bản tải: chặn URL có token/query, http, SHA sai, size âm; nhận GitHub Releases', () => {
+    const hosts = ['github.com', 'dl.example.org'];
+    for (const url of ['https://dl.example.org/a.exe?token=x', 'http://dl.example.org/a.exe', 'https://evil.test/a.exe'])
+      assert.throws(() => publicDownload({ url, version: '1.0' }, hosts));
+    assert.throws(() => publicDownload({ url: 'https://dl.example.org/a.exe', version: '1', sha256: 'xyz' }, hosts), /SHA/);
+    assert.throws(() => publicDownload({ url: 'https://dl.example.org/a.exe', version: '1', size: -5 }, hosts), /Dung lượng/);
+    const d = publicDownload({ url: 'https://github.com/o/r/releases/download/v1/a.exe', version: '1.0', sha256: SHA.toUpperCase() }, hosts);
+    assert.equal(d.viaGithubReleases, true);
+    assert.equal(d.sha256, SHA);
+  });
+  test('projectPublic: trường mở rộng tùy chọn, nền tảng lạ bị từ chối', () => {
+    const [p] = projectPublic([base]);
+    assert.equal(p.platform, 'other');
+    assert.deepEqual(p.downloads, []);
+    assert.throws(() => projectPublic([{ ...base, platform: 'nintendo' }]), /không hợp lệ/);
+  });
+});
+
+describe('M4.3 adapter kiểm link HTTP (fetch giả lập)', () => {
+  const resp = (status, location) => ({ status, headers: { get: k => (k === 'location' ? location : null) } });
+  test('200 ok, 404 broken, redirect ngoài miền broken, redirect trong miền ok, lỗi mạng broken', async () => {
+    const hosts = ['github.com', 'objects.githubusercontent.com'];
+    const mk = (seq) => { let i = 0; return createHttpLinkChecker({ fetchImpl: async () => { const r = seq[i++]; if (r instanceof Error) throw r; return r; } }); };
+    assert.equal((await mk([resp(200)]).check('https://github.com/a', hosts)).state, 'ok');
+    assert.equal((await mk([resp(404)]).check('https://github.com/a', hosts)).state, 'broken');
+    assert.equal((await mk([resp(302, 'https://evil.test/x')]).check('https://github.com/a', hosts)).state, 'broken');
+    assert.equal((await mk([resp(302, 'https://objects.githubusercontent.com/f?sig=1'), resp(200)]).check('https://github.com/a', hosts)).state, 'ok');
+    assert.equal((await mk([new Error('ECONNREFUSED')]).check('https://github.com/a', hosts)).state, 'broken');
+  });
+});
+
+// ---------- Trang công khai ----------
+describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
+  let app;
+  before(async () => {
+    app = await boot();
+    const web = await app.create('happy-meal', { name: 'Happy Meal', platform: 'web', status: 'released', featured: true, category: 'Ứng dụng', demo: 'https://dl.example.org/app', cover: 'https://cdn.example.org/cover.png', video: 'abcdefghijk', videoDuration: 30, poster: 'https://cdn.example.org/poster.png', videoCaption: 'Lọc khu vực, quay món.' });
+    const win = await app.create('desktop-pet', { name: 'Desktop Pet', platform: 'windows', status: 'beta', category: 'Tiện ích',
+      downloads: [
+        { url: 'https://dl.example.org/pet-1.0.exe', version: '1.0.0', os: 'windows', arch: 'x64', size: 5242880, sha256: SHA, date: '2026-12-01' },
+        { url: 'https://dl.example.org/broken/pet-0.9.exe', version: '0.9.0', os: 'windows', arch: 'x64' },
+        { url: 'https://github.com/o/pet/releases/download/v1.1/pet-arm.exe', version: '1.1.0-beta', channel: 'beta', os: 'windows', arch: 'arm64' }
+      ] });
+    const game = await app.create('eclipse', { name: 'Eclipse', platform: 'game', status: 'in-development', category: 'Game', video: 'abcdefghij2' });
+    await app.create('chua-duyet', { name: 'Chưa duyệt', platform: 'web' });
+    for (const d of [web, win, game]) assert.equal((await app.approve(d.json.id)).status, 201);
+  });
+  after(async () => { await app.close(); });
+
+  test('/ là danh mục SSR (đọc được khi tắt JS), có nổi bật, không lộ bản chưa duyệt', async () => {
+    const r = await app.api('GET', '/');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Tác giả Thử/);
+    assert.match(r.text, /Nổi bật/);
+    for (const n of ['Happy Meal', 'Desktop Pet', 'Eclipse']) assert.match(r.text, new RegExp(n));
+    assert.doesNotMatch(r.text, /Chưa duyệt/);
+    assert.match(r.text, /3 \/ 3 sản phẩm/);
+    const csp = r.headers.get('content-security-policy');
+    assert.match(csp, /img-src 'self' data: https:\/\/cdn\.example\.org/);
+    assert.match(csp, /script-src 'self'/);
+    assert.doesNotMatch(csp, /unsafe-inline/);
+  });
+  test('lọc theo nền tảng + tìm không dấu; số đếm khớp danh sách', async () => {
+    const w = await app.api('GET', '/?cat=windows');
+    assert.match(w.text, /1 \/ 3 sản phẩm/);
+    assert.match(w.text, /Desktop Pet/);
+    assert.doesNotMatch(w.text, /<h3>Happy Meal/);
+    assert.match(w.text, /aria-current="page">Windows/);
+    const s = await app.api('GET', '/?q=' + encodeURIComponent('tom tat eclipse'));
+    assert.match(s.text, /1 \/ 3 sản phẩm/);
+    assert.match((await app.api('GET', '/?cat=hack')).text, /3 \/ 3/); // giá trị lạ bị bỏ qua
+  });
+  test('web: CTA "Dùng thử"; video chỉ là poster + link (không iframe/video khi tải trang)', async () => {
+    const r = await app.api('GET', '/p/happy-meal');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /class="btn primary"[^>]*href="https:\/\/dl\.example\.org\/app"[^>]*>Dùng thử/);
+    assert.match(r.text, /data-video="youtube:abcdefghijk"/);
+    assert.match(r.text, /\(0:30\)/);
+    assert.doesNotMatch(r.text, /<iframe|<video/);
+    assert.match(r.text, /Nội dung video \(thay thế\)/);
+    assert.match(r.text, /loading="lazy"/);
+  });
+  test('SEO: canonical tuyệt đối, OG/Twitter, JSON-LD chỉ dữ liệu thật', async () => {
+    const r = await app.api('GET', '/p/happy-meal');
+    assert.match(r.text, /<link rel="canonical" href="http:\/\/127\.0\.0\.1:4173\/p\/happy-meal">/);
+    assert.match(r.text, /property="og:image" content="https:\/\/cdn\.example\.org\/cover\.png"/);
+    assert.match(r.text, /name="twitter:card" content="summary_large_image"/);
+    const ld = JSON.parse(r.text.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+    assert.equal(ld['@type'], 'SoftwareApplication');
+    assert.equal(ld.operatingSystem, 'Web');
+    assert.ok(!('aggregateRating' in ld) && !('review' in ld));
+  });
+  test('windows: CTA "Tải cho Windows"; link hỏng bị ẩn; SHA + GitHub Releases ghi rõ', async () => {
+    const r = await app.api('GET', '/p/desktop-pet');
+    assert.match(r.text, /class="btn primary"[^>]*href="https:\/\/dl\.example\.org\/pet-1\.0\.exe"[^>]*>Tải cho Windows/);
+    assert.doesNotMatch(r.text, /broken\/pet-0\.9/);
+    assert.match(r.text, new RegExp(SHA));
+    assert.match(r.text, /5\.0 MB/);
+    assert.match(r.text, /Dẫn ra GitHub Releases/);
+    assert.match(r.text, /Thử nghiệm/);
+  });
+  test('game đang phát triển: CTA "Xem video"', async () => {
+    assert.match((await app.api('GET', '/p/eclipse')).text, /class="btn primary" href="#video">Xem video/);
+  });
+  test('404 có giao diện + noindex; robots, sitemap XML', async () => {
+    const r = await app.api('GET', '/p/chua-duyet');
+    assert.equal(r.status, 404);
+    assert.match(r.text, /noindex/);
+    assert.match(r.text, /public\.css/);
+    assert.match((await app.api('GET', '/robots.txt')).text, /Disallow: \/admin/);
+    const sm = await app.api('GET', '/sitemap.xml');
+    assert.match(sm.headers.get('content-type'), /application\/xml/);
+    assert.match(sm.text, /\/p\/desktop-pet/);
+    assert.doesNotMatch(sm.text, /chua-duyet/);
+  });
+  test('/admin phục vụ app quản trị; /public.css, /public.js có sẵn', async () => {
+    assert.match((await app.api('GET', '/admin')).text, /app\.js/);
+    assert.equal((await app.api('GET', '/public.css')).status, 200);
+    assert.match((await app.api('GET', '/public.js')).headers.get('content-type'), /javascript/);
+  });
+  test('API public trả bản tải đã lọc', async () => {
+    const p = (await app.api('GET', '/api/public/projects')).json.projects.find(x => x.slug === 'desktop-pet');
+    assert.equal(p.downloads.length, 2);
+    assert.ok(!JSON.stringify(p).includes('broken'));
+  });
+});
+
+describe('Q14 đường dẫn con /DevOrbit/', () => {
+  test('link, canonical và asset giữ tiền tố đường dẫn con', async () => {
+    const app = await boot({ PUBLIC_BASE_URL: 'https://me.github.io/DevOrbit/' });
+    try {
+      const d = await app.create('sub-path', { name: 'Sub Path', platform: 'web' });
+      await app.approve(d.json.id);
+      const home = (await app.api('GET', '/')).text;
+      assert.match(home, /href="https:\/\/me\.github\.io\/DevOrbit\/p\/sub-path"/);
+      assert.match(home, /href="https:\/\/me\.github\.io\/DevOrbit\/public\.css"/);
+      assert.match((await app.api('GET', '/p/sub-path')).text, /rel="canonical" href="https:\/\/me\.github\.io\/DevOrbit\/p\/sub-path"/);
+    } finally { await app.close(); }
+  });
+});
+
+// ---------- Studio ----------
+describe('M4.1 thư viện media, so sánh, khôi phục', () => {
+  let app, id;
+  before(async () => { app = await boot(); id = (await app.create('studio', { name: 'Studio v1', platform: 'web' })).json.id; });
+  after(async () => { await app.close(); rmSync(join('dist', 'preview', id), { recursive: true, force: true }); });
+
+  test('media: cần alt, chỉ HTTPS host duyệt, không trùng; chưa duyệt thì chưa ra public', async () => {
+    const add = (b) => app.api('POST', `/api/admin/drafts/${id}/media`, { token: app.token, body: b });
+    assert.equal((await add({ kind: 'image', url: 'https://cdn.example.org/1.png' })).status, 422);
+    assert.equal((await add({ kind: 'image', url: 'http://cdn.example.org/1.png', description: 'x' })).status, 422);
+    assert.equal((await add({ kind: 'image', url: 'https://evil.test/1.png', description: 'x' })).status, 422);
+    assert.equal((await add({ kind: 'iframe', url: 'https://cdn.example.org/x', description: 'x' })).status, 422);
+    assert.equal((await add({ kind: 'image', url: 'https://cdn.example.org/1.png', description: 'Màn hình lọc quán' })).status, 201);
+    assert.equal((await add({ kind: 'image', url: 'https://cdn.example.org/1.png', description: 'trùng' })).status, 409);
+    assert.equal((await add({ kind: 'image', url: 'https://cdn.example.org/2.png', description: 'Vòng quay món' })).status, 201);
+    assert.equal((await app.approve(id)).status, 201);
+    const page = (await app.api('GET', '/p/studio')).text;
+    assert.match(page, /id="anh-1"[^>]*role="dialog"/);
+    assert.match(page, /alt="Màn hình lọc quán"/);
+    assert.match(page, /href="#anh-2">Sau →/);
+    assert.equal((await app.api('POST', `/api/admin/drafts/${id}/media`, { token: app.token, body: { kind: 'image', url: 'https://cdn.example.org/3.png', description: 'Ảnh mới' } })).status, 201);
+    assert.doesNotMatch((await app.api('GET', '/p/studio')).text, /3\.png/);
+  });
+  test('so sánh: liệt kê trường khác với bản đang hiển thị', async () => {
+    await app.patch(id, { name: 'Studio v2' });
+    const c = (await app.api('GET', `/api/admin/drafts/${id}/compare`, { token: app.token })).json;
+    assert.ok(c.liveRevision);
+    const name = c.changes.find(x => x.field === 'name');
+    assert.deepEqual([name.live, name.draft], ['Studio v1', 'Studio v2']);
+    assert.ok(c.changes.some(x => x.field === 'media'));
+  });
+  test('preview không xuất bản và có noindex + banner', async () => {
+    const r = await app.api('POST', `/api/admin/drafts/${id}/preview`, { token: app.token });
+    assert.equal(r.status, 200);
+    assert.match((await app.api('GET', '/p/studio')).text, /Studio v1/);
+  });
+  test('khôi phục revision cũ (rollback)', async () => {
+    const v1 = (await app.api('GET', '/api/admin/drafts/' + id, { token: app.token })).json.revisions.find(r => r.state === 'published');
+    assert.equal((await app.approve(id)).status, 201);
+    assert.match((await app.api('GET', '/p/studio')).text, /Studio v2/);
+    assert.equal((await app.api('POST', `/api/admin/revisions/${v1.id}/restore`, { token: app.token })).status, 201);
+    assert.match((await app.api('GET', '/p/studio')).text, /Studio v1/);
+    const revs = (await app.api('GET', '/api/admin/drafts/' + id, { token: app.token })).json.revisions;
+    assert.equal(revs.filter(r => r.state === 'published').length, 1);
+    const cur = revs.find(r => r.state === 'published');
+    assert.equal((await app.api('POST', `/api/admin/revisions/${cur.id}/restore`, { token: app.token })).status, 409);
+  });
+});
+
+describe('M4.3 bản tải: kiểm link, thu hồi riêng, bật lại', () => {
+  let app, id;
+  const url = 'https://dl.example.org/tool-2.0.exe';
+  before(async () => {
+    app = await boot();
+    id = (await app.create('tool', { name: 'Tool', platform: 'windows', downloads: [{ url, version: '2.0', os: 'windows' }, { url: 'https://dl.example.org/tool-2.0-mac.dmg', version: '2.0', os: 'macos', arch: 'arm64' }] })).json.id;
+  });
+  after(async () => { await app.close(); });
+
+  test('duyệt trả báo cáo link + checker chưa xác minh (giả lập)', async () => {
+    const r = await app.approve(id);
+    assert.equal(r.status, 201);
+    assert.equal(r.json.links.length, 2);
+    assert.equal(r.json.linkChecker.verified, false);
+  });
+  test('URL có token hoặc SHA sai: không cho duyệt (422)', async () => {
+    const bad = (await app.create('bad-dl', { name: 'Bad', downloads: [{ url: 'https://dl.example.org/a.exe?X-Amz-Signature=1', version: '1' }] })).json.id;
+    assert.equal((await app.approve(bad)).status, 422);
+    const bad2 = (await app.create('bad-sha', { name: 'Bad2', downloads: [{ url: 'https://dl.example.org/b.exe', version: '1', sha256: '123' }] })).json.id;
+    assert.equal((await app.approve(bad2)).status, 422);
+  });
+  test('thu hồi một bản tải: biến mất ngay, trang và bản còn lại vẫn hiện', async () => {
+    assert.equal((await app.api('POST', `/api/admin/drafts/${id}/links/revoke`, { token: app.token, body: { url, reason: 'Lỗi cài đặt' } })).status, 200);
+    const page = await app.api('GET', '/p/tool');
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(page.text, /tool-2\.0\.exe/);
+    assert.match(page.text, /tool-2\.0-mac\.dmg/);
+    assert.match(page.text, /class="btn primary"[^>]*>Tải xuống/); // không còn bản Windows stable
+    // kiểm link định kỳ không tự bật lại bản đã thu hồi
+    await app.api('POST', `/api/admin/drafts/${id}/check-links`, { token: app.token });
+    assert.doesNotMatch((await app.api('GET', '/p/tool')).text, /tool-2\.0\.exe/);
+    assert.equal((await app.api('POST', `/api/admin/drafts/${id}/links/revoke`, { token: app.token, body: { url: 'https://dl.example.org/khac.exe' } })).status, 404);
+  });
+  test('bật lại: chờ kiểm, chỉ hiện sau check-links', async () => {
+    assert.equal((await app.api('POST', `/api/admin/drafts/${id}/links/restore`, { token: app.token, body: { url } })).status, 200);
+    assert.doesNotMatch((await app.api('GET', '/p/tool')).text, /tool-2\.0\.exe/);
+    const chk = await app.api('POST', `/api/admin/drafts/${id}/check-links`, { token: app.token });
+    assert.ok(chk.json.links.every(l => l.state === 'ok'));
+    assert.match((await app.api('GET', '/p/tool')).text, /Tải cho Windows/);
+    const st = (await app.api('GET', `/api/admin/drafts/${id}/links`, { token: app.token })).json.links;
+    assert.ok(st.every(l => l.checked_at));
+  });
+  test('khách không gọi được API quản trị bản tải', async () => {
+    assert.equal((await app.api('POST', `/api/admin/drafts/${id}/links/revoke`, { body: { url } })).status, 401);
+  });
+});

@@ -1,0 +1,45 @@
+// DevOrbit · apps/ops/cli.js · lệnh vận hành (M7.1). Chạy: node apps/ops/cli.js <lệnh> [tùy chọn]
+//   backup   [--db FILE] [--out DIR]                 sao lưu DB (mặc định DB_FILE hoặc .local/devorbit.db → backups/)
+//   verify   --file BACKUP.db                        kiểm SHA-256 + integrity + schema
+//   list     [--out DIR]                             liệt kê backup
+//   restore  --file BACKUP.db [--db FILE]            khôi phục (dừng server trước; tự backup bản hiện tại)
+//   migrate  [--db FILE] [--to N]                    nâng/hạ schema (backup trước)
+//   artifact [--db FILE] [--out DIR]                 build site tĩnh từ bản đã duyệt + quét
+//   approve  --dir ARTIFACT --by "Tên"               CHỦ DỰ ÁN phê duyệt artifact
+//   deploy   --dir ARTIFACT [--target DIR] [--db F]  đưa artifact đã duyệt lên staging cục bộ
+//   rollback [--to ID] [--target DIR] [--db FILE]    quay về bản trước (chặn nếu chứa sản phẩm đã gỡ)
+//   smoke    [--target DIR] [--db FILE]              crawl bản live: tệp, sitemap, link, 404, bản đã gỡ
+// PUBLIC_BASE_URL quyết định URL tuyệt đối trong artifact. Không lệnh nào đẩy lên Internet.
+import { loadConfig } from '../../packages/domain/config.js';
+import {
+  OpsError, backupDb, verifyBackup, listBackups, restoreDb, migrateDb, buildArtifact, approveArtifact, deployArtifact, rollback, smoke
+} from './ops.js';
+
+const [cmd, ...rest] = process.argv.slice(2);
+const opt = {};
+for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) opt[rest[i].slice(2)] = rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[++i] : true;
+const defaultDb = () => process.env.DB_FILE || loadConfig({ APP_MODE: 'local' }).dbFile;
+const db = () => opt.db || defaultDb();
+const out = () => opt.out || 'backups';
+const print = x => console.log(JSON.stringify(x, null, 1));
+
+try {
+  switch (cmd) {
+    case 'backup': { const r = await backupDb({ dbFile: db(), outDir: out(), label: opt.label || 'manual' }); print({ file: r.file, sha256: r.manifest.sha256, schema: r.manifest.schema, counts: r.manifest.counts }); break; }
+    case 'verify': print(verifyBackup(opt.file)); break;
+    case 'list': print(listBackups(out()).map(b => ({ file: b.file, createdAt: b.createdAt, label: b.label, schema: b.schema, counts: b.counts }))); break;
+    case 'restore': print(await restoreDb({ backupFile: opt.file, dbFile: db(), backupDir: opt.out })); break;
+    case 'migrate': print(await migrateDb({ dbFile: db(), to: opt.to === undefined ? undefined : Number(opt.to), backupDir: out() })); break;
+    case 'artifact': print(buildArtifact({ dbFile: db(), env: process.env, outDir: opt.out || 'dist/artifacts' })); break;
+    case 'approve': print(approveArtifact(opt.dir, opt.by)); break;
+    case 'deploy': print(deployArtifact({ dir: opt.dir, target: opt.target, dbFile: db() })); break;
+    case 'rollback': print(rollback({ target: opt.target, to: opt.to, dbFile: db() })); break;
+    case 'smoke': { const r = await smoke({ target: opt.target, dbFile: db() }); print(r); if (!r.ok) process.exitCode = 1; break; }
+    default:
+      console.error('Lệnh: backup | verify | list | restore | migrate | artifact | approve | deploy | rollback | smoke (xem đầu tệp apps/ops/cli.js)');
+      process.exitCode = 2;
+  }
+} catch (e) {
+  if (e instanceof OpsError) { console.error('Từ chối: ' + e.message); process.exitCode = 1; }
+  else throw e;
+}

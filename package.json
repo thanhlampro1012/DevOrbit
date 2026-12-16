@@ -1,0 +1,26 @@
+{
+  "name": "devorbit-claude-kit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node apps/api/main.js",
+    "test": "node --test tests/",
+    "demo": "node src/preview.js",
+    "build": "node src/build.js",
+    "test:browser": "python tests/browser/site_check.py",
+    "ci": "node scripts/ci.mjs",
+    "ops": "node apps/ops/cli.js",
+    "backup": "node apps/ops/cli.js backup",
+    "restore": "node apps/ops/cli.js restore",
+    "migrate": "node apps/ops/cli.js migrate",
+    "artifact": "node apps/ops/cli.js artifact",
+    "deploy": "node apps/ops/cli.js deploy",
+    "rollback": "node apps/ops/cli.js rollback",
+    "smoke": "node apps/ops/cli.js smoke",
+    "drill": "node scripts/drill.mjs"
+  }
+}

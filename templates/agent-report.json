@@ -1,0 +1,18 @@
+{
+ "schemaVersion":1,
+ "reportId":"sample-report-001",
+ "projectId":"sample-project",
+ "assignmentId":"sample-task",
+ "agent":"Claude Code",
+ "role":"developer",
+ "branch":"feature/example",
+ "worktree":"example-local",
+ "commit":null,
+ "reportedAt":"2026-01-01T00:00:00Z",
+ "status":"blocked",
+ "summary":"Ví dụ định dạng. Chưa thực hiện công việc.",
+ "checks":[{"command":"npm test","result":"NOT RUN","evidence":null}],
+ "blockers":["Chưa có commit ứng viên"],
+ "next":["Chạy bộ kiểm thử và gắn bằng chứng"],
+ "requiresOwnerReview":true
+}

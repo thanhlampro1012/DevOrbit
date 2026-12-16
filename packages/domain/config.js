@@ -1,0 +1,69 @@
+// DevOrbit · packages/domain · cấu hình theo môi trường
+// local: chạy 1 lệnh, loopback, demo. test: fixture + rules. prod: thiếu cấu hình => từ chối khởi động.
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_DB = () => fileURLToPath(new URL('../../.local/devorbit.db', import.meta.url));
+
+export function loadConfig(env = process.env) {
+  const mode = env.APP_MODE || 'local';
+  const port = Number(env.PORT || 4173);
+  const bind = env.BIND_HOST || '127.0.0.1';
+  const errors = [];
+  const fail = () => {
+    const e = new Error(`${mode} từ chối khởi động: ` + errors.join('; '));
+    e.configErrors = errors;
+    throw e;
+  };
+
+  if (mode === 'local') {
+    // Chế độ demo có đăng nhập mock => tuyệt đối không mở ra ngoài máy.
+    if (bind !== '127.0.0.1' && bind !== 'localhost') errors.push('APP_MODE=local chỉ bind loopback (127.0.0.1)');
+    if (errors.length) fail();
+    return {
+      mode, port, bind, demo: true,
+      publicBaseUrl: env.PUBLIC_BASE_URL || `http://127.0.0.1:${port}`,
+      adminOrigin: env.ADMIN_ORIGIN || `http://127.0.0.1:${port}`,
+      dbFile: env.DB_FILE || DEFAULT_DB(),
+      ...optional(env),
+      demoLabel: 'Bản mẫu cục bộ · Dữ liệu giả lập · Chưa kết nối GitHub'
+    };
+  }
+  if (mode === 'test') {
+    return { mode, port, bind, demo: true, dbFile: ':memory:', publicBaseUrl: env.PUBLIC_BASE_URL || 'http://127.0.0.1:4173', adminOrigin: 'http://127.0.0.1:4173', ...optional(env) };
+  }
+  if (mode === 'prod') {
+    const required = ['OWNER_UID', 'PUBLIC_BASE_URL', 'ADMIN_ORIGIN'];
+    for (const k of required) if (!env[k]) errors.push(`Thiếu ${k} cho APP_MODE=prod`);
+    if (env.DEMO === 'true') errors.push('prod không chạy chế độ giả lập');
+    const originOk = (o) => o.startsWith('https://');
+    if (env.ADMIN_ORIGIN && !originOk(env.ADMIN_ORIGIN)) errors.push('ADMIN_ORIGIN phải HTTPS trong prod');
+    if (env.PUBLIC_BASE_URL && !originOk(env.PUBLIC_BASE_URL)) errors.push('PUBLIC_BASE_URL phải HTTPS trong prod');
+    if (env.ANALYTICS_ENDPOINT && !originOk(env.ANALYTICS_ENDPOINT)) errors.push('ANALYTICS_ENDPOINT phải HTTPS trong prod');
+    if (errors.length) fail();
+    return {
+      mode, port, bind: '0.0.0.0', demo: false,
+      publicBaseUrl: env.PUBLIC_BASE_URL, adminOrigin: env.ADMIN_ORIGIN,
+      dbFile: env.DB_FILE || DEFAULT_DB(),
+      ownerUid: env.OWNER_UID,
+      ...optional(env)
+    };
+  }
+  throw new Error('APP_MODE chưa hợp lệ: ' + mode);
+}
+
+// Tùy chọn chung mọi chế độ.
+// - Host được duyệt cho media/bản tải (rỗng => mọi URL ngoài bị từ chối, trang chỉ hiện giới thiệu).
+// - Đo lường mặc định TẮT; ANALYTICS_ENDPOINT dùng khi site tĩnh nằm ở miền khác máy chủ đếm.
+function optional(env) {
+  const list = v => (v || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  return {
+    allowedMediaHosts: list(env.ALLOWED_MEDIA_HOSTS),
+    allowedDownloadHosts: list(env.ALLOWED_DOWNLOAD_HOSTS),
+    analyticsEnabled: env.ANALYTICS_ENABLED === 'true',
+    analyticsEndpoint: env.ANALYTICS_ENDPOINT || '',
+    syncRetryBaseMs: Math.max(0, Number(env.SYNC_RETRY_BASE_MS ?? 1000) || 0), // backoff gốc khi đồng bộ gặp 429/5xx/timeout
+    // Trần sự kiện / phút cho mỗi (slug, loại) — chống bơm số liệu, không cần IP.
+    analyticsRatePerMin: Math.max(1, Number(env.ANALYTICS_RATE_PER_MIN) || 300),
+    siteAuthor: env.SITE_AUTHOR || ''
+  };
+}

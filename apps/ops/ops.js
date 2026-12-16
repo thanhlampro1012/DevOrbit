@@ -1,0 +1,380 @@
+// DevOrbit · apps/ops · vận hành (M7.1, Q17) — Node thuần, 0 dependency
+// - backup / verify / restore SQLite (online backup, SHA-256, integrity_check, tự sao lưu trước khi đè)
+// - restore KHÔNG làm sống lại sản phẩm đã gỡ sau thời điểm backup (đọc DB hiện tại + sổ gỡ ngoài DB)
+// - migrate lên/xuống có backup trước
+// - artifact site tĩnh: build → quét → phê duyệt (người) → deploy staging → smoke → rollback (chặn nếu chứa bản đã gỡ)
+// Mọi thao tác ghi nhật ký JSONL để làm bằng chứng.
+import { DatabaseSync, backup as sqliteBackup } from 'node:sqlite';
+import { createHash, randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import {
+  existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync, rmSync, readdirSync, cpSync, statSync, copyFileSync
+} from 'node:fs';
+import { join, dirname, basename, resolve, relative, sep } from 'node:path';
+import { migrations, migrate } from '../../packages/domain/schema.js';
+import { scanSecrets } from '../../packages/domain/rules.js';
+import { createApp, dbLockPath, withdrawLedgerPath } from '../api/server.js';
+import { loadConfig } from '../../packages/domain/config.js';
+
+export class OpsError extends Error {}
+const fail = msg => { throw new OpsError(msg); };
+const sha256 = buf => createHash('sha256').update(buf).digest('hex');
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
+const rid = () => randomBytes(3).toString('hex');
+const log = (file, entry) => { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n'); };
+const readJsonl = file => existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
+
+// ---------- DB lock ----------
+export function assertDbFree(dbFile) {
+  const lock = dbLockPath(dbFile);
+  if (!existsSync(lock)) return;
+  let pid = 0; try { pid = JSON.parse(readFileSync(lock, 'utf8')).pid; } catch { /* hỏng => coi như cũ */ }
+  let alive = false; if (pid) { try { process.kill(pid, 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; } }
+  if (alive) fail(`Server (pid ${pid}) đang mở ${basename(dbFile)} — dừng server trước khi khôi phục/migrate`);
+  rmSync(lock, { force: true }); // khóa mồ côi sau khi server chết
+}
+
+function dbInfo(file) {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const integrity = db.prepare('PRAGMA integrity_check').get().integrity_check;
+    const schema = Number(db.prepare('PRAGMA user_version').get().user_version);
+    const has = t => db.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+    const n = (sql) => { try { return db.prepare(sql).get().n; } catch { return null; } };
+    const counts = {
+      drafts: has('product_draft') ? n('SELECT COUNT(*) n FROM product_draft') : 0,
+      published: has('public_revision') ? n("SELECT COUNT(*) n FROM public_revision WHERE state = 'published'") : 0,
+      withdrawn: has('public_revision') ? n("SELECT COUNT(*) n FROM public_revision WHERE state = 'withdrawn'") : 0,
+      workItems: has('work_item') ? n('SELECT COUNT(*) n FROM work_item') : 0,
+      audit: has('audit_event') ? n('SELECT COUNT(*) n FROM audit_event') : 0
+    };
+    return { integrity, schema, counts };
+  } finally { db.close(); }
+}
+
+// ---------- backup ----------
+export async function backupDb({ dbFile, outDir, label = 'manual' }) {
+  if (!existsSync(dbFile)) fail('Không thấy DB: ' + dbFile);
+  mkdirSync(outDir, { recursive: true });
+  const name = `devorbit-${stamp()}-${rid()}`;
+  const tmp = join(outDir, name + '.db.tmp');
+  const src = new DatabaseSync(dbFile, { readOnly: true });
+  const createdAt = new Date().toISOString(); // mốc dữ liệu: mọi thay đổi sau thời điểm này không có trong backup
+  try { await sqliteBackup(src, tmp); } finally { src.close(); }
+  const info = dbInfo(tmp);
+  if (info.integrity !== 'ok') { rmSync(tmp, { force: true }); fail('Backup hỏng (integrity_check): ' + info.integrity); }
+  const file = join(outDir, name + '.db');
+  renameSync(tmp, file);
+  const ledger = withdrawLedgerPath(dbFile);
+  if (existsSync(ledger)) copyFileSync(ledger, file + '.withdrawn.jsonl');
+  const manifest = { kind: 'devorbit-backup', file: basename(file), createdAt, label, source: resolve(dbFile), bytes: statSync(file).size, sha256: sha256(readFileSync(file)), ...info };
+  writeFileSync(file + '.json', JSON.stringify(manifest, null, 1) + '\n');
+  log(join(outDir, 'backup-log.jsonl'), { action: 'backup', file: basename(file), sha256: manifest.sha256, schema: info.schema, counts: info.counts, label });
+  return { file, manifest };
+}
+
+export function verifyBackup(file) {
+  if (!existsSync(file)) fail('Không thấy file backup: ' + file);
+  if (!existsSync(file + '.json')) fail('Thiếu manifest ' + basename(file) + '.json — không khôi phục file không rõ nguồn');
+  const m = JSON.parse(readFileSync(file + '.json', 'utf8'));
+  if (m.kind !== 'devorbit-backup') fail('Manifest không phải backup DevOrbit');
+  const got = sha256(readFileSync(file));
+  if (got !== m.sha256) fail(`SHA-256 không khớp (file bị sửa/hỏng): ${got.slice(0, 12)}… ≠ ${m.sha256.slice(0, 12)}…`);
+  const info = dbInfo(file);
+  if (info.integrity !== 'ok') fail('integrity_check thất bại: ' + info.integrity);
+  if (info.schema > migrations.length) fail(`Backup dùng schema v${info.schema} mới hơn mã hiện tại (v${migrations.length}) — cập nhật mã trước`);
+  return { ok: true, manifest: m, info };
+}
+
+export function listBackups(outDir) {
+  if (!existsSync(outDir)) return [];
+  return readdirSync(outDir).filter(f => f.endsWith('.db') && existsSync(join(outDir, f + '.json')))
+    .map(f => JSON.parse(readFileSync(join(outDir, f + '.json'), 'utf8'))).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+// Bản nháp phải giữ trạng thái đã gỡ sau khi khôi phục:
+//  (1) DB hiện tại: bản nháp có bản đã gỡ và KHÔNG có bản đang công khai;
+//  (2) sổ gỡ (ngoài DB): gỡ sau thời điểm backup — trừ khi DB hiện tại cho thấy đã công khai lại.
+export function withdrawnSinceBackup({ dbFile, backupCreatedAt, extraLedgers = [] }) {
+  const keep = new Map(); // draftId -> {at, slug, source}
+  const republished = new Set();
+  if (existsSync(dbFile)) {
+    const db = new DatabaseSync(dbFile, { readOnly: true });
+    try {
+      const pub = new Set(db.prepare("SELECT DISTINCT draft_id d FROM public_revision WHERE state = 'published'").all().map(r => r.d));
+      pub.forEach(d => republished.add(d));
+      for (const r of db.prepare(`SELECT pr.draft_id d, MAX(pr.withdrawn_at) at, pd.slug FROM public_revision pr LEFT JOIN product_draft pd ON pd.id = pr.draft_id
+        WHERE pr.state = 'withdrawn' GROUP BY pr.draft_id`).all())
+        if (!pub.has(r.d)) keep.set(r.d, { at: r.at, slug: r.slug, source: 'db' });
+    } finally { db.close(); }
+  }
+  for (const file of [withdrawLedgerPath(dbFile), ...extraLedgers])
+    for (const e of readJsonl(file))
+      if (e.at > backupCreatedAt && !republished.has(e.draftId) && !keep.has(e.draftId)) keep.set(e.draftId, { at: e.at, slug: e.slug, source: 'ledger' });
+  return keep;
+}
+
+export async function restoreDb({ backupFile, dbFile, backupDir }) {
+  const { manifest } = verifyBackup(backupFile);
+  assertDbFree(dbFile);
+  const keep = withdrawnSinceBackup({ dbFile, backupCreatedAt: manifest.createdAt, extraLedgers: [backupFile + '.withdrawn.jsonl'] });
+  // An toàn: sao lưu DB hiện tại trước khi đè (đường lui nếu chọn nhầm bản).
+  let safety = null;
+  if (existsSync(dbFile)) safety = (await backupDb({ dbFile, outDir: backupDir || join(dirname(backupFile)), label: 'pre-restore' })).file;
+  const tmp = dbFile + '.restore-tmp';
+  rmSync(tmp, { force: true });
+  copyFileSync(backupFile, tmp);
+  const db = new DatabaseSync(tmp);
+  const kept = [];
+  let lostPublished = [];
+  try {
+    const from = migrate(db); // backup schema cũ => nâng lên schema hiện tại
+    db.exec('BEGIN IMMEDIATE');
+    const upd = db.prepare("UPDATE public_revision SET state = 'withdrawn', withdrawn_at = ? WHERE draft_id = ? AND state = 'published'");
+    for (const [draftId, k] of keep) { const r = upd.run(k.at, draftId); if (r.changes) kept.push({ draftId, slug: k.slug, withdrawnAt: k.at, source: k.source }); }
+    const owner = db.prepare('SELECT id FROM owner LIMIT 1').get()?.id || 'owner-local';
+    db.prepare('INSERT INTO audit_event(owner_id,id,actor,action,subject,at,detail) VALUES (?,?,?,?,?,?,?)')
+      .run(owner, 'ev-' + rid() + rid(), 'ops', 'db.restore', manifest.file, new Date().toISOString(),
+        JSON.stringify({ sha256: manifest.sha256, schemaFrom: from, keptWithdrawn: kept.map(k => k.slug) }));
+    db.exec('COMMIT');
+    // Báo những sản phẩm đang công khai hiện nay nhưng không còn sau khi khôi phục (duyệt sau thời điểm backup).
+    if (existsSync(dbFile)) {
+      const PUB = "SELECT DISTINCT pr.draft_id d, pd.slug FROM public_revision pr JOIN product_draft pd ON pd.id = pr.draft_id WHERE pr.state = 'published'";
+      const after = new Set(db.prepare(PUB).all().map(r => r.d));
+      const cur = new DatabaseSync(dbFile, { readOnly: true });
+      try { lostPublished = cur.prepare(PUB).all().filter(r => !after.has(r.d)).map(r => r.slug); } finally { cur.close(); }
+    }
+    const check = db.prepare('PRAGMA integrity_check').get().integrity_check;
+    if (check !== 'ok') fail('DB sau khôi phục hỏng: ' + check);
+  } catch (e) { try { db.exec('ROLLBACK'); } catch { /* chưa mở giao dịch */ } db.close(); rmSync(tmp, { force: true }); throw e; }
+  db.close();
+  for (const x of ['-wal', '-shm']) rmSync(dbFile + x, { force: true });
+  renameSync(tmp, dbFile);
+  // Sổ gỡ phải giữ đầy đủ: gộp sổ trong backup với sổ hiện tại.
+  const ledger = withdrawLedgerPath(dbFile), lines = new Set(readJsonl(ledger).map(e => JSON.stringify(e)));
+  for (const e of readJsonl(backupFile + '.withdrawn.jsonl')) if (!lines.has(JSON.stringify(e))) appendFileSync(ledger, JSON.stringify(e) + '\n');
+  const report = { restoredFrom: basename(backupFile), backupCreatedAt: manifest.createdAt, safetyBackup: safety && basename(safety), keptWithdrawn: kept, lostPublished };
+  log(join(dirname(backupFile), 'backup-log.jsonl'), { action: 'restore', ...report });
+  return report;
+}
+
+// ---------- migrate ----------
+export async function migrateDb({ dbFile, to = migrations.length, backupDir }) {
+  if (!Number.isInteger(to) || to < 0 || to > migrations.length) fail(`Phiên bản đích phải 0…${migrations.length}`);
+  assertDbFree(dbFile);
+  const pre = existsSync(dbFile) && backupDir ? (await backupDb({ dbFile, outDir: backupDir, label: 'pre-migrate' })).file : null;
+  mkdirSync(dirname(resolve(dbFile)), { recursive: true });
+  const db = new DatabaseSync(dbFile);
+  try {
+    const from = Number(db.prepare('PRAGMA user_version').get().user_version);
+    if (to >= from) migrate(db);
+    else {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const m of [...migrations].reverse()) if (m.version <= from && m.version > to) { m.down(db); db.exec(`PRAGMA user_version = ${m.version - 1}`); }
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+    }
+    return { from, to: Number(db.prepare('PRAGMA user_version').get().user_version), preBackup: pre };
+  } finally { db.close(); }
+}
+
+// ---------- artifact ----------
+const FORBIDDEN = [/sourceMappingURL/, /data-preview|PREVIEW · chưa công bố/i, /\/api\/admin/];
+export function scanArtifactFiles(files) {
+  const problems = [];
+  for (const [path, content] of files) {
+    if (/\.map$/.test(path)) problems.push(`${path}: source map`);
+    for (const s of scanSecrets(content)) problems.push(`${path}: ${s}`);
+    for (const re of FORBIDDEN) if (re.test(content)) problems.push(`${path}: chứa ${re}`);
+  }
+  return problems;
+}
+
+export function buildArtifact({ dbFile, env = {}, outDir = 'dist/artifacts' }) {
+  if (!existsSync(dbFile)) fail('Không thấy DB: ' + dbFile);
+  const config = loadConfig({ APP_MODE: 'test', ...env });
+  const app = createApp(config, { dbFile, seed: false });
+  let out;
+  try { out = app.buildStaticSite(); } finally { app.closeStore(); }
+  const problems = scanArtifactFiles(out.files);
+  if (problems.length) fail('Quét artifact thất bại: ' + problems.slice(0, 5).join('; '));
+  const id = `site-${stamp()}-${rid()}`;
+  const dir = join(outDir, id), tmp = dir + '.tmp';
+  try {
+    for (const [p, c] of out.files) { const full = join(tmp, 'site', p); mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, c); }
+    const meta = { kind: 'devorbit-artifact', id, createdAt: new Date().toISOString(), base: out.manifest.base, products: out.manifest.products,
+      files: out.manifest.files.concat([{ path: 'manifest.json', bytes: Buffer.byteLength(out.files.get('manifest.json')), sha256: sha256(out.files.get('manifest.json')) }]),
+      scan: { ok: true, rules: ['secrets/bait', 'source map', 'preview', 'admin API'] }, approved: false };
+    writeFileSync(join(tmp, 'artifact.json'), JSON.stringify(meta, null, 1) + '\n');
+    renameSync(tmp, dir);
+  } catch (e) { rmSync(tmp, { recursive: true, force: true }); throw e; }
+  log(join(outDir, 'artifact-log.jsonl'), { action: 'build', id, products: out.manifest.products.map(p => p.slug), files: out.manifest.files.length + 1 });
+  return { id, dir };
+}
+
+export function verifyArtifact(dir) {
+  const metaFile = join(dir, 'artifact.json');
+  if (!existsSync(metaFile)) fail('Không phải artifact DevOrbit: ' + dir);
+  const meta = JSON.parse(readFileSync(metaFile, 'utf8'));
+  const site = join(dir, 'site');
+  for (const f of meta.files) {
+    const full = join(site, f.path);
+    if (!existsSync(full)) fail('Artifact thiếu tệp: ' + f.path);
+    if (sha256(readFileSync(full)) !== f.sha256) fail('Artifact bị sửa sau khi build: ' + f.path);
+  }
+  const listed = new Set(meta.files.map(f => f.path));
+  const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [relative(site, join(d, e.name)).split(sep).join('/')]);
+  const extra = walk(site).filter(p => !listed.has(p));
+  if (extra.length) fail('Artifact có tệp lạ không trong manifest: ' + extra.join(', '));
+  const problems = scanArtifactFiles(walk(site).map(p => [p, readFileSync(join(site, p), 'utf8')]));
+  if (problems.length) fail('Quét lại thất bại: ' + problems.join('; '));
+  return { meta, digest: sha256(readFileSync(metaFile)) };
+}
+
+// Phê duyệt là hành động của CHỦ DỰ ÁN (chạy lệnh có tên người duyệt). Ghi digest để artifact sửa sau duyệt bị từ chối.
+export function approveArtifact(dir, by) {
+  if (!by || !String(by).trim()) fail('Cần tên người duyệt (--by)');
+  const { meta, digest } = verifyArtifact(dir);
+  const approval = { id: meta.id, by: String(by).trim(), approvedAt: new Date().toISOString(), artifactDigest: digest };
+  writeFileSync(join(dir, 'approval.json'), JSON.stringify(approval, null, 1) + '\n');
+  log(join(dirname(dir), 'artifact-log.jsonl'), { action: 'approve', id: meta.id, by: approval.by });
+  return approval;
+}
+
+function assertApproved(dir) {
+  const { meta, digest } = verifyArtifact(dir);
+  const f = join(dir, 'approval.json');
+  if (!existsSync(f)) fail(`Artifact ${meta.id} chưa được chủ dự án phê duyệt — deploy chỉ nhận artifact đã duyệt`);
+  const a = JSON.parse(readFileSync(f, 'utf8'));
+  if (a.artifactDigest !== digest || a.id !== meta.id) fail('Phê duyệt không khớp artifact hiện tại (đã sửa sau duyệt)');
+  return { meta, approval: a };
+}
+
+// Sản phẩm trong artifact mà DB cho biết đã gỡ (không còn bản công khai) => không được đưa lên lại.
+export function withdrawnInArtifact(meta, dbFile) {
+  if (!dbFile || !existsSync(dbFile)) return [];
+  const db = new DatabaseSync(dbFile, { readOnly: true });
+  try {
+    const bad = [];
+    for (const p of meta.products) {
+      const rev = db.prepare('SELECT draft_id, state FROM public_revision WHERE id = ?').get(p.revision);
+      if (!rev) continue;
+      const live = db.prepare("SELECT 1 x FROM public_revision WHERE draft_id = ? AND state = 'published'").get(rev.draft_id);
+      if (!live) bad.push(p.slug);
+    }
+    return bad;
+  } finally { db.close(); }
+}
+
+// Thay TOÀN BỘ thư mục live (không trộn tệp cũ/mới) — gỡ sản phẩm = artifact mới không còn tệp đó.
+function switchLive(target, dir) {
+  const live = join(target, 'live'), next = join(target, 'live.next'), old = join(target, 'live.old');
+  rmSync(next, { recursive: true, force: true }); rmSync(old, { recursive: true, force: true });
+  cpSync(join(dir, 'site'), next, { recursive: true });
+  if (existsSync(live)) renameSync(live, old);
+  renameSync(next, live);
+  rmSync(old, { recursive: true, force: true });
+}
+
+export function deployArtifact({ dir, target = 'dist/staging', dbFile }) {
+  const { meta, approval } = assertApproved(dir);
+  const bad = withdrawnInArtifact(meta, dbFile);
+  if (bad.length) fail('Artifact chứa sản phẩm đã gỡ: ' + bad.join(', ') + ' — build artifact mới');
+  mkdirSync(join(target, 'releases'), { recursive: true });
+  const rel = join(target, 'releases', meta.id);
+  if (!existsSync(rel)) cpSync(dir, rel, { recursive: true });
+  const prev = currentRelease(target);
+  switchLive(target, rel);
+  writeFileSync(join(target, 'current.json'), JSON.stringify({ id: meta.id, deployedAt: new Date().toISOString(), approvedBy: approval.by }, null, 1) + '\n');
+  log(join(target, 'deploy-log.jsonl'), { action: 'deploy', id: meta.id, from: prev, approvedBy: approval.by });
+  return { id: meta.id, from: prev };
+}
+
+export function currentRelease(target) {
+  const f = join(target, 'current.json');
+  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).id : null;
+}
+
+export function rollback({ target = 'dist/staging', to, dbFile }) {
+  const cur = currentRelease(target);
+  if (!cur) fail('Chưa có bản nào đang chạy ở ' + target);
+  const history = readJsonl(join(target, 'deploy-log.jsonl')).filter(e => e.action === 'deploy' || e.action === 'rollback');
+  // Mặc định: bản đã chạy ngay trước bản hiện tại.
+  const chain = history.map(e => e.id);
+  const want = to || [...chain].reverse().find(id => id !== cur);
+  if (!want) fail('Không có bản trước để rollback');
+  const rel = join(target, 'releases', want);
+  if (!existsSync(rel)) fail('Không thấy bản ' + want + ' trong releases/');
+  const { meta } = assertApproved(rel);
+  const bad = withdrawnInArtifact(meta, dbFile);
+  if (bad.length) fail(`Rollback bị chặn: bản ${want} chứa sản phẩm đã gỡ (${bad.join(', ')}). Không khôi phục sản phẩm đã gỡ — build artifact mới từ DB hiện tại.`);
+  switchLive(target, rel);
+  writeFileSync(join(target, 'current.json'), JSON.stringify({ id: want, deployedAt: new Date().toISOString(), rollbackFrom: cur }, null, 1) + '\n');
+  log(join(target, 'deploy-log.jsonl'), { action: 'rollback', id: want, from: cur });
+  return { id: want, from: cur };
+}
+
+// ---------- smoke ----------
+// Phục vụ thư mục live dưới đường dẫn con của PUBLIC_BASE_URL và crawl: mọi tệp trong manifest 200 + đúng SHA,
+// mọi URL trong sitemap và link nội bộ tồn tại, 404 đúng, sản phẩm đã gỡ không còn.
+export async function smoke({ target = 'dist/staging', dbFile } = {}) {
+  const live = join(target, 'live');
+  if (!existsSync(join(live, 'manifest.json'))) fail('Chưa có bản live ở ' + target);
+  const man = JSON.parse(readFileSync(join(live, 'manifest.json'), 'utf8'));
+  const basePath = new URL(man.base).pathname.replace(/\/?$/, '/');
+  const server = createServer((req, res) => {
+    const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (!u.startsWith(basePath)) { res.writeHead(404); return res.end(); }
+    let p = u.slice(basePath.length); if (p === '' || p.endsWith('/')) p += 'index.html';
+    let full = join(live, p);
+    if (!resolve(full).startsWith(resolve(live))) { res.writeHead(400); return res.end(); }
+    if (existsSync(full) && statSync(full).isDirectory()) full = join(full, 'index.html'); // như GitHub Pages: /p/slug → /p/slug/index.html
+    if (!existsSync(full) || statSync(full).isDirectory()) { res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }); return res.end(existsSync(join(live, '404.html')) ? readFileSync(join(live, '404.html')) : ''); }
+    res.writeHead(200); res.end(readFileSync(full));
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const local = url => { const u = new URL(url, man.base); return u.origin === new URL(man.base).origin ? origin + u.pathname : null; };
+  const checks = [];
+  const ok = (name, cond, detail = '') => checks.push({ name, ok: !!cond, detail });
+  try {
+    for (const f of man.files) {
+      const r = await fetch(origin + basePath + f.path);
+      const body = Buffer.from(await r.arrayBuffer());
+      ok('tệp ' + f.path, r.status === 200 && sha256(body) === f.sha256, r.status);
+    }
+    const sitemap = await (await fetch(origin + basePath + 'sitemap.xml')).text();
+    const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+    ok('sitemap có URL', locs.length > 0, locs.length);
+    const seen = new Set();
+    const queue = [...locs];
+    while (queue.length) {
+      const url = queue.shift(), l = local(url);
+      if (!l || seen.has(l)) continue;
+      seen.add(l);
+      const r = await fetch(l, { redirect: 'manual' });
+      ok('link ' + new URL(l).pathname, r.status === 200, r.status);
+      const html = await r.text();
+      for (const m of html.matchAll(/(?:href|src)="([^"#]+)"/g)) { const n = local(m[1]); if (n && !seen.has(n)) queue.push(m[1]); }
+    }
+    const nf = await fetch(origin + basePath + 'p/khong-ton-tai-' + rid() + '/');
+    ok('404 cho trang không có', nf.status === 404);
+    for (const slug of withdrawnSlugs(dbFile)) {
+      const r = await fetch(origin + basePath + 'p/' + slug + '/');
+      ok('đã gỡ không còn: ' + slug, r.status === 404, r.status);
+    }
+  } finally { await new Promise(r => server.close(r)); }
+  const failed = checks.filter(c => !c.ok);
+  log(join(target, 'smoke-log.jsonl'), { action: 'smoke', id: currentRelease(target), checks: checks.length, failed: failed.map(f => f.name) });
+  return { ok: !failed.length, checks: checks.length, failed };
+}
+
+function withdrawnSlugs(dbFile) {
+  if (!dbFile || !existsSync(dbFile)) return [];
+  const db = new DatabaseSync(dbFile, { readOnly: true });
+  try {
+    return db.prepare(`SELECT pd.slug FROM product_draft pd WHERE EXISTS (SELECT 1 FROM public_revision pr WHERE pr.draft_id = pd.id AND pr.state = 'withdrawn')
+      AND NOT EXISTS (SELECT 1 FROM public_revision pr WHERE pr.draft_id = pd.id AND pr.state = 'published')`).all().map(r => r.slug);
+  } finally { db.close(); }
+}
