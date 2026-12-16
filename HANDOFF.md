@@ -40,12 +40,7 @@ Xây DevOrbit theo `prompts/START.md`, gồm hai phần chính:
 
 ## 3. Vấn đề còn mở
 
-- **Google chờ chủ dự án:**
-  1. Tạo OAuth Client ID loại Web theo runbook 7a.
-  2. Điền `GOOGLE_CLIENT_ID` và `OWNER_EMAIL` vào `.env`.
-  3. Mở `http://localhost:4173/admin` và đăng nhập thử.
-
-  Code và test (có cả tokeninfo giả, trên 3 trình duyệt) đã đạt. Còn thiếu lần đăng nhập bằng Client ID thật.
+- **Google: đã xác minh thật (2026-12-16).** Client ID thật trong `.env` (không commit), đăng nhập bằng Chrome tại `http://localhost:4173/admin`, phiên có UID Google thật. Nếu Google báo `no registered origin`: thêm `http://localhost` và `http://localhost:4173` vào *Authorized JavaScript origins*, đợi vài phút. Issue #1 chưa đóng (chờ chủ cho phép).
 - **Pages chưa bật:** đợi đến khi có sản phẩm thật đã duyệt. Lệnh dùng: `npm run pages`, rồi `npm run pages -- --push`, rồi bật Pages cho nhánh `gh-pages`.
 - **GitHub App:** mới test luồng JWT bằng khóa tự sinh, chưa chạy với một App thật. Cách dùng token đã xác minh.
 - **Chưa kiểm trên thiết bị thật:** quét QR bằng điện thoại, Safari thật, trình đọc màn hình.
@@ -57,6 +52,6 @@ Xây DevOrbit theo `prompts/START.md`, gồm hai phần chính:
 
 Chờ chỉ thị của chủ dự án. Ưu tiên:
 
-1. Chủ dự án tạo Google Client ID, rồi đăng nhập thử và đóng issue #1.
+1. Đóng issue #1 (Google đã xác minh) khi chủ cho phép.
 2. Nhập sản phẩm thật, duyệt, rồi `npm run pages -- --push`.
 3. Kiểm trên điện thoại thật.

@@ -138,6 +138,10 @@ Lệnh từ chối khi: artifact chưa duyệt hoặc bị sửa sau duyệt, ch
 
 Máy chủ kiểm: `aud` phải đúng Client ID của bạn (token cấp cho app khác bị từ chối), `iss` phải là Google, token còn hạn, `sub` hoặc email đã xác minh phải khớp chủ sở hữu.
 
+Lỗi hay gặp:
+- Popup Google báo `no registered origin` / `401 invalid_client`: chưa thêm origin vào mục **Authorized JavaScript origins** (không phải *redirect URIs*). Thêm `http://localhost` và `http://localhost:4173`, lưu, đợi vài phút rồi tải lại trang bằng Ctrl+Shift+R.
+- Trình duyệt hiện 404 ở `/admin` dù máy chủ chạy: tab mở trước khi máy chủ khởi động, tải lại bằng Ctrl+Shift+R hoặc mở cửa sổ ẩn danh.
+
 ## 7b. GitHub thật (M8)
 
 - **Cách nhanh (local):** tạo fine-grained token tại GitHub → Settings → Developer settings → Fine-grained tokens. Chỉ chọn các repo cần theo dõi, quyền **Read-only**: Metadata, Issues, Checks. Ghi vào `.env` thành `GITHUB_TOKEN=…`. Đây là **bí mật**: không dán vào chat, không commit.
