@@ -130,9 +130,12 @@
 
     // Ánh sáng nền theo con trỏ + card nghiêng/đèn rọi (chỉ chuột, không cảm ứng)
     var cosmos = document.querySelector('.cosmos');
+    var hero = document.querySelector('.hero');
     if (finePointer) {
       document.addEventListener('pointermove', function (e) {
         if (cosmos) { cosmos.style.setProperty('--px', e.clientX + 'px'); cosmos.style.setProperty('--py', e.clientY + 'px'); }
+        // Hành tinh trong hero lệch nhẹ ngược chiều chuột: cảm giác chiều sâu (parallax)
+        if (hero) { hero.style.setProperty('--hx', (e.clientX / innerWidth - 0.5).toFixed(3)); hero.style.setProperty('--hy', (e.clientY / innerHeight - 0.5).toFixed(3)); }
         var c = e.target.closest && e.target.closest('.card');
         if (!c) return;
         var r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;

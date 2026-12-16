@@ -298,9 +298,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   // ==================== REPOS (M1.2, Q03 Q04) ====================
   route('GET', '/api/admin/repos', (req, res, ctx) => {
     const o = ctx.principal.id;
-    const repos = db.prepare(`SELECT r.*, pr.project_id AS linkedProject, pr.label AS repoLabel
+    // Một repo gắn nhiều dự án vẫn chỉ là MỘT dòng (trước đây JOIN nhân bản dòng).
+    const repos = db.prepare(`SELECT r.*, MIN(pr.project_id) AS linkedProject, MIN(pr.label) AS repoLabel
       FROM repository r LEFT JOIN project_repo pr ON pr.repo_id = r.id AND pr.owner_id = r.owner_id
-      WHERE r.owner_id = ?`).all(o);
+      WHERE r.owner_id = ? GROUP BY r.id`).all(o);
     json(res, 200, repos);
   });
   route('POST', '/api/admin/repos/import', async (req, res, ctx, body) => {

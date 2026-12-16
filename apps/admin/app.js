@@ -133,7 +133,11 @@ async function enter() {
   el.loginView.hidden = true; el.mainView.hidden = false;
   $('#logoutBtn').hidden = false;
   const settings = await req('GET', '/settings');
-  if (settings.demo) el.demoLabel.hidden = false;
+  if (settings.demo) {
+    // Có token/GitHub App thì repo là thật — không ghi "Chưa kết nối GitHub" sai sự thật.
+    if (settings.github && settings.github.name !== 'mock') el.demoLabel.textContent = 'Bản cục bộ · GitHub thật (chỉ đọc) · ' + settings.github.name;
+    el.demoLabel.hidden = false;
+  }
   tabHandlers.overview = loadOverview;
   tabHandlers.kanban = loadKanban;
   tabHandlers.repos = loadRepos;

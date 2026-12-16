@@ -29,7 +29,7 @@ const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable
   + '<stop offset="0" stop-color="#8fbcf9"/><stop offset="1" stop-color="#986ee2"/></linearGradient></defs>'
   + '<g transform="rotate(-25 16 16)"><ellipse class="ring" cx="16" cy="16" rx="14" ry="6"/></g><circle class="core" cx="16" cy="16" r="6"/>'
   + '<g transform="rotate(-25 16 16)"><g class="orbit"><circle class="moon" cx="30" cy="16" r="2.2"/></g></g></svg>';
-const ORBITS = '<div class="orbits" aria-hidden="true"><span></span><span></span><span></span></div>';
+const ORBITS = '<div class="orbits" aria-hidden="true"><span></span><span></span><span></span><b class="planet"></b></div>';
 
 function shell({ title, desc, canonical, base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null }) {
   const meta = [
@@ -83,7 +83,7 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
   // Số liệu đếm thẳng từ danh sách đã duyệt — không số ước đoán.
   const released = items.filter(p => p.status === 'released').length;
   const stats = items.length ? `<ul class="stats" aria-label="Tổng quan"><li><b>${items.length}</b>sản phẩm</li><li><b>${present.size}</b>nền tảng</li>${released ? `<li><b>${released}</b>đã phát hành</li>` : ''}</ul>` : '';
-  const body = `<section class="hero">${ORBITS}<p class="eyebrow">DevOrbit · Showcase</p><h1 class="glow-title">${h(author || 'Sản phẩm')}</h1><p>Các sản phẩm đã phát hành và đang phát triển.</p>${stats}</section>
+  const body = `<section class="hero">${ORBITS}<p class="eyebrow">DevOrbit · Showcase</p><h1 class="glow-title">${h(author || 'Sản phẩm')}</h1><p>Các sản phẩm đã phát hành và đang phát triển.</p>${stats}<span class="cue" aria-hidden="true"></span></section>
   ${featured && !cat && !q ? `<section aria-labelledby="noi-bat"><h2 id="noi-bat">Nổi bật</h2><ul class="grid one">${card(featured, base)}</ul></section>` : ''}
   <section aria-labelledby="danh-muc"><h2 id="danh-muc">Danh mục</h2>
   <nav aria-label="Lọc theo nền tảng"><ul class="filters">${filters}</ul></nav>
