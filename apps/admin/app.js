@@ -462,6 +462,7 @@ async function loadStudio() {
         <div class="row">
           <label>Nền tảng <select id="ePlatform"><option value="web">Web</option><option value="windows">Windows</option><option value="game">Game</option><option value="other">Khác</option></select></label>
           <label>Trạng thái <select id="eStatus"><option value="released">Đã phát hành</option><option value="beta">Thử nghiệm</option><option value="in-development">Đang phát triển</option></select></label>
+          <label>Tông màu <select id="eTone"><option value="blue">Xanh dương</option><option value="green">Xanh lá</option><option value="gold">Vàng cam</option><option value="purple">Tím</option><option value="rose">Hồng</option><option value="teal">Xanh ngọc</option></select></label>
           <label style="width:auto"><input type="checkbox" id="eFeatured" style="width:auto"> Nổi bật</label>
         </div>
         <div class="row"><input id="eVideo" aria-label="Video" placeholder="Video: ID YouTube 11 ký tự hoặc MP4/WebM HTTPS"><input id="eCover" aria-label="Ảnh bìa" placeholder="Ảnh bìa 1600×900 (https host cho phép)"></div>
@@ -509,6 +510,7 @@ async function loadStudio() {
     $('#ePlatform').value = d.content?.platform || 'other';
     $('#eStatus').value = d.content?.status || 'released';
     $('#eFeatured').checked = d.content?.featured === true;
+    $('#eTone').value = d.content?.tone || 'blue';
     $('#eVideo').value = d.content?.video || d.content?.videoId || '';
     $('#eCover').value = d.content?.cover || '';
     $('#eDownloads').value = (d.content?.downloads || []).map(x => [x.os, x.arch, x.version, x.channel || 'stable', x.url, x.sha256 || ''].join(', ')).join('\n');
@@ -564,7 +566,7 @@ async function loadStudio() {
       summary: $('#eSummary').value.trim(), body: $('#eBody').value.trim(),
       demo: $('#eDemo').value.trim(), download: $('#eDownload').value.trim(),
       features: $('#eFeatures').value.split(';').map(s => s.trim()).filter(Boolean),
-      platform: $('#ePlatform').value, status: $('#eStatus').value, featured: $('#eFeatured').checked,
+      platform: $('#ePlatform').value, status: $('#eStatus').value, featured: $('#eFeatured').checked, tone: $('#eTone').value,
       video: $('#eVideo').value.trim(), cover: $('#eCover').value.trim(),
       downloads: $('#eDownloads').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
         const [os, arch, version, channel, url, sha256] = l.split(',').map(s => s.trim());
@@ -658,7 +660,7 @@ async function loadStudio() {
   });
 }
 let editing = null;
-const EDITOR_FIELDS = ['eName', 'eCat', 'eSummary', 'eBody', 'eDemo', 'eDownload', 'eFeatures', 'ePlatform', 'eStatus', 'eFeatured', 'eVideo', 'eCover', 'eDownloads'];
+const EDITOR_FIELDS = ['eName', 'eCat', 'eSummary', 'eBody', 'eDemo', 'eDownload', 'eFeatures', 'ePlatform', 'eStatus', 'eTone', 'eFeatured', 'eVideo', 'eCover', 'eDownloads'];
 function backupEditor() {
   if (!editing) return;
   const v = {}; for (const k of EDITOR_FIELDS) { const x = $('#' + k); if (x) v[k] = x.type === 'checkbox' ? x.checked : x.value; }

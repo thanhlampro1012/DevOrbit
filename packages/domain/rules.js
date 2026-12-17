@@ -115,6 +115,8 @@ export function projectPublic(rows, hosts = []) {
       platform: oneOf(p.platform, PLATFORMS, 'other'),
       status: oneOf(p.status, STATUSES, 'released'),
       featured: p.featured === true,
+      // Tông màu trang (chọn theo màu chủ đạo ảnh bìa) — chỉ giá trị trong danh sách, CSS có class sẵn (CSP chặn style inline).
+      tone: oneOf(p.tone, TONES, 'blue'),
       order: Number.isInteger(p.order) ? p.order : 1000,
       cover: cleanUrl(p.cover, hosts),
       videoDuration: Number.isInteger(p.videoDuration) && p.videoDuration > 0 ? p.videoDuration : null,
@@ -132,6 +134,7 @@ export function projectPublic(rows, hosts = []) {
 
 export const PLATFORMS = ['web', 'windows', 'game', 'other'];
 export const STATUSES = ['released', 'beta', 'in-development'];
+export const TONES = ['blue', 'green', 'gold', 'purple', 'rose', 'teal'];
 const OSES = ['windows', 'macos', 'linux', 'android', 'ios'];
 const ARCHES = ['x64', 'arm64', 'x86', 'universal'];
 function oneOf(v, list, dflt) {

@@ -318,6 +318,14 @@ export function rollback({ target = 'dist/staging', to, dbFile }) {
 // ---------- smoke ----------
 // Phục vụ thư mục live dưới đường dẫn con của PUBLIC_BASE_URL và crawl: mọi tệp trong manifest 200 + đúng SHA,
 // mọi URL trong sitemap và link nội bộ tồn tại, 404 đúng, sản phẩm đã gỡ không còn.
+// Link nội bộ của site = cùng origin VÀ nằm dưới base path; trả pathname, ngoài site trả null.
+// Trang Pages khác của chủ cùng host (vd. https://owner.github.io/Meal-Happy/ khi base là /DevOrbit/) là link ngoài.
+export function internalPath(url, base) {
+  const b = new URL(base), u = new URL(url, b);
+  const basePath = b.pathname.replace(/\/?$/, '/');
+  return u.origin === b.origin && u.pathname.startsWith(basePath) ? u.pathname : null;
+}
+
 export async function smoke({ target = 'dist/staging', dbFile } = {}) {
   const live = join(target, 'live');
   if (!existsSync(join(live, 'manifest.json'))) fail('Chưa có bản live ở ' + target);
@@ -335,8 +343,7 @@ export async function smoke({ target = 'dist/staging', dbFile } = {}) {
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const origin = 'http://127.0.0.1:' + server.address().port;
-  // Nội bộ = cùng origin VÀ nằm dưới base path. Trang Pages khác của chủ (vd. /Meal-Happy/ cùng host github.io) là link ngoài.
-  const local = url => { const u = new URL(url, man.base); return u.origin === new URL(man.base).origin && u.pathname.startsWith(basePath) ? origin + u.pathname : null; };
+  const local = url => { const p = internalPath(url, man.base); return p === null ? null : origin + p; };
   const checks = [];
   const ok = (name, cond, detail = '') => checks.push({ name, ok: !!cond, detail });
   try {

@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { start, dbLockPath, withdrawLedgerPath } from '../apps/api/server.js';
 import {
   backupDb, verifyBackup, restoreDb, migrateDb, buildArtifact, verifyArtifact, approveArtifact, deployArtifact, rollback, smoke,
-  scanArtifactFiles, listBackups, currentRelease, publishPages, pagesUrlFor
+  scanArtifactFiles, listBackups, currentRelease, publishPages, pagesUrlFor, internalPath
 } from '../apps/ops/ops.js';
 import { spawnSync } from 'node:child_process';
 import { migrations } from '../packages/domain/schema.js';
@@ -143,6 +143,18 @@ describe('Q17 sao lưu & khôi phục', () => {
     await assert.rejects(migrateDb({ dbFile, to: 99 }), /Phiên bản đích/);
     assert.deepEqual(published(dbFile), ['giu-lai']); // dữ liệu còn nguyên
   });
+});
+
+test('smoke: link nội bộ = cùng origin VÀ dưới base path (trang Pages khác cùng host là link ngoài)', () => {
+  const b = 'https://owner.github.io/DevOrbit/';
+  assert.equal(internalPath('https://owner.github.io/DevOrbit/p/x/', b), '/DevOrbit/p/x/');
+  assert.equal(internalPath('/DevOrbit/public.css', b), '/DevOrbit/public.css');
+  assert.equal(internalPath('p/x/', b), '/DevOrbit/p/x/');
+  // Hồi quy 2026-12-17: link "Dùng thử" tới web app khác của chủ cùng host github.io bị coi là nội bộ => smoke báo 404 sai.
+  assert.equal(internalPath('https://owner.github.io/Meal-Happy/', b), null);
+  assert.equal(internalPath('https://owner.github.io/DevOrbitX/', b), null);
+  assert.equal(internalPath('https://github.com/owner/DevOrbit', b), null);
+  assert.equal(internalPath('data:image/svg+xml,<svg/>', b), null);
 });
 
 describe('Q17 artifact → duyệt → deploy staging → smoke → rollback', () => {

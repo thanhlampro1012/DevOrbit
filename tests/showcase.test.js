@@ -36,6 +36,11 @@ async function boot(extra = {}) {
 // ---------- Domain ----------
 describe('M4 domain: CTA chính, bản tải', () => {
   const base = { slug: 'a', name: 'A', category: 'X', summary: 'S', body: 'B', state: 'published', approved: true, sample: false };
+  test('tông màu: mặc định blue, chỉ nhận giá trị trong danh sách (không chèn CSS/class lạ)', () => {
+    assert.equal(projectPublic([base])[0].tone, 'blue');
+    assert.equal(projectPublic([{ ...base, tone: 'gold' }])[0].tone, 'gold');
+    assert.throws(() => projectPublic([{ ...base, tone: 'x" onmouseover="a' }]), /Giá trị không hợp lệ/);
+  });
   test('CTA theo nền tảng/trạng thái; thiếu hết => null', () => {
     const dl = [{ os: 'windows', channel: 'stable', url: 'https://dl.example.org/a.exe' }];
     assert.equal(primaryCta({ platform: 'web', demo: 'https://x', video: 'youtube:abcdefghijk' }, dl).label, 'Dùng thử');

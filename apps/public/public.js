@@ -197,6 +197,46 @@
     if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
   }
 
+  // ---- Chuyển trang điện ảnh (View Transitions giữa 2 trang; CSS bật trong prefers-reduced-motion: no-preference) ----
+  // Ảnh bìa của ĐÚNG thẻ được bấm mang tên "cover" => bay/phóng thành ảnh bìa trang chi tiết.
+  // Tên phải duy nhất trên trang (thẻ nổi bật và thẻ trong lưới cùng sản phẩm), nên chỉ gán lúc bấm.
+  function coverOf(card) { return card && card.querySelector('.media img'); }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('.card h3 a');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var hero = document.querySelector('.p-hero > .cover'); // từ trang chi tiết sang sản phẩm liên quan
+    if (hero) hero.style.viewTransitionName = 'none';
+    var img = coverOf(a.closest('.card'));
+    if (img) img.style.viewTransitionName = 'cover';
+  });
+  // Chuyển cảnh bị trình duyệt bỏ qua (tab ẩn…) => cả 3 promise reject; đánh dấu đã xử lý để không thành lỗi console.
+  function quiet(vt) { [vt.ready, vt.updateCallbackDone, vt.finished].forEach(function (p) { if (p) p.catch(function () {}); }); }
+  window.addEventListener('pageswap', function (e) { if (e.viewTransition) quiet(e.viewTransition); });
+  // Quay lại (Back): ảnh bìa trang chi tiết bay về đúng thẻ của sản phẩm đó.
+  window.addEventListener('pagereveal', function (e) {
+    if (!e.viewTransition) return;
+    quiet(e.viewTransition);
+    root.classList.add('vt');
+    // then(f, f) chứ không finally: chuyển cảnh bị bỏ qua (tab ẩn…) thì finished reject — không để thành lỗi chưa xử lý.
+    var vtDone = function (f) { e.viewTransition.finished.then(f, f); };
+    vtDone(function () { root.classList.remove('vt'); });
+    var from = window.navigation && navigation.activation && navigation.activation.from;
+    if (!from || !from.url || document.querySelector('.p-hero > .cover')) return;
+    var path = new URL(from.url).pathname.replace(/\/?$/, '');
+    var link = Array.prototype.find.call(document.querySelectorAll('.grid:not(.one) .card h3 a'), function (l) {
+      return new URL(l.href).pathname.replace(/\/?$/, '') === path;
+    });
+    var img = link && coverOf(link.closest('.card'));
+    if (!img) return;
+    img.style.viewTransitionName = 'cover';
+    vtDone(function () { img.style.viewTransitionName = ''; });
+  });
+  // Khi trang được khôi phục từ bfcache: xóa tên đã gán lúc bấm (tránh trùng ở lần bấm sau).
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.card .media img'), function (i) { i.style.viewTransitionName = ''; });
+  });
+
   var share = document.querySelector('.share-btn');
   if (share) {
     share.hidden = false;

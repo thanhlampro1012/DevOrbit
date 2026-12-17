@@ -30,8 +30,13 @@ const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable
   + '<g transform="rotate(-25 16 16)"><ellipse class="ring" cx="16" cy="16" rx="14" ry="6"/></g><circle class="core" cx="16" cy="16" r="6"/>'
   + '<g transform="rotate(-25 16 16)"><g class="orbit"><circle class="moon" cx="30" cy="16" r="2.2"/></g></g></svg>';
 const ORBITS = '<div class="orbits" aria-hidden="true"><span></span><span></span><span></span><b class="planet"></b></div>';
+// Favicon nhúng (data: — CSP img-src cho phép), không thêm tệp/không request /favicon.ico 404.
+const FAVICON = `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>`
+  + `<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%238fbcf9'/><stop offset='1' stop-color='%23986ee2'/></linearGradient></defs>`
+  + `<ellipse cx='16' cy='16' rx='14.5' ry='5.5' fill='none' stroke='%238fbcf9' stroke-width='2.2' transform='rotate(-25 16 16)'/>`
+  + `<circle cx='16' cy='16' r='8.5' fill='url(%23g)'/></svg>">`;
 
-function shell({ title, desc, canonical, base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null }) {
+function shell({ title, desc, canonical, base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null, tone = '' }) {
   const meta = [
     `<title>${h(title)}</title>`,
     `<meta name="description" content="${h(desc)}">`,
@@ -48,8 +53,9 @@ function shell({ title, desc, canonical, base, image, jsonLd, body, robots = 'in
   ].filter(Boolean).join('\n');
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${meta}
+${FAVICON}
 <link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/public.js'))}" defer></script></head>
-<body${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}><a class="skip" href="#main">Bỏ qua tới nội dung</a>
+<body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}><a class="skip" href="#main">Bỏ qua tới nội dung</a>
 <div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
 <header class="site"><div class="bar"><a class="brand" href="${h(abs(base, '/'))}">${LOGO}<span>DevOrbit</span></a></div></header>
@@ -60,7 +66,7 @@ ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công b�
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
 function card(p, base) {
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
-  return `<li class="card"><div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
+  return `<li class="card tone-${h(p.tone || 'blue')}"><div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
     <h3><a href="${h(abs(base, '/p/' + p.slug))}">${h(p.name)}</a></h3>
     <p>${h(p.summary)}</p>
     <p>${badge(PLATFORM_LABEL[p.platform])} ${badge(STATUS_LABEL[p.status], 'st-' + p.status)}</p></li>`;
@@ -170,6 +176,7 @@ export function renderDetail({ pub, downloads = [], related = [], base, author, 
     ...(author ? { author: { '@type': 'Person', name: author } } : {}),
     ...(pub.cover ? { image: pub.cover } : {}) };
   const body = `<article class="product">
+  ${pub.cover ? `<div class="backdrop" aria-hidden="true"><img src="${h(pub.cover)}" alt="" width="1600" height="900"></div>` : ''}
   <header class="p-hero">
     ${pub.cover ? `<img class="cover" src="${h(pub.cover)}" alt="Ảnh bìa ${h(pub.name)}" width="1600" height="900">` : ''}
     <p>${badge(PLATFORM_LABEL[pub.platform])} ${badge(STATUS_LABEL[pub.status], 'st-' + pub.status)} <small>${h(pub.category)}</small></p>
@@ -194,7 +201,7 @@ export function renderDetail({ pub, downloads = [], related = [], base, author, 
   </article>
   ${related.length ? `<section aria-labelledby="lien-quan"><h2 id="lien-quan">Sản phẩm liên quan</h2><ul class="grid">${related.map(p => card(p, base)).join('')}</ul></section>` : ''}`;
   return shell({ title: `${pub.name} · ${author || 'DevOrbit'}`, desc: pub.summary, canonical: url, base, image: pub.cover || '', jsonLd, body, preview,
-    analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null });
+    analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null, tone: pub.tone || 'blue' });
 }
 
 export function render404(base) {
