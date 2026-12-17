@@ -1,4 +1,4 @@
-# DevOrbit · HANDOFF (cập nhật 2026-12-17, sau M10.5)
+# DevOrbit · HANDOFF (cập nhật 2026-12-17, sau Pha 0 — đồng bộ baseline)
 
 > Nguồn sự thật chi tiết theo từng mốc: `planning/STATUS.md`. File này chỉ tóm tắt để người/AI sau bắt nhịp nhanh.
 
@@ -6,27 +6,33 @@
 
 Ứng dụng Node ESM, 0 dependency, gồm hai phần:
 
-- **Phần quản trị** cho chủ sở hữu, chạy trên máy, lưu dữ liệu bằng SQLite ở `.local/`.
-- **Trang trưng bày công khai** trên GitHub Pages. Trang này chỉ hiện bản đã được duyệt.
+- **(a) Website công khai tĩnh** trên GitHub Pages. Trang này chỉ hiện bản đã được duyệt.
+- **(b) Admin + API** cho chủ sở hữu. Phần này **chỉ chạy trên máy** (`127.0.0.1:4173`), lưu dữ liệu bằng SQLite ở `.local/`, chưa đưa lên mạng.
 
-Đã làm xong M0 → M10.5.
+Đã làm xong M0 → M10.6 và Pha 0 (đồng bộ tài liệu). Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`.
 
 ## 2. Trạng thái hiện tại (đã kiểm 2026-12-17)
 
 - **Trang live:** <https://thanhlampro1012.github.io/DevOrbit/>
   - Tiếng Việt ở gốc, tiếng Anh dưới `/en/`.
   - Có 11 sản phẩm thật; Pin 2 sản phẩm nổi bật: PieWheel và our little universe.
-  - Hai giao diện: tối "Deep Space", và sáng dịu mắt. Trang tự theo cài đặt hệ thống; nút ☀/☾ đổi và nhớ lựa chọn.
+  - Hai giao diện: tối "Deep Space", và sáng "Bản đồ sao" (giấy kem, mực xanh). Trang tự theo cài đặt hệ thống; nút ☀/☾ đổi và nhớ lựa chọn.
   - Đếm lượt xem bằng GoatCounter, mã `thanhlam`. Chỉ chủ dự án xem số liệu.
-  - Bản mới nhất: gh-pages `b1d67be`.
+  - Bản mới nhất: gh-pages `aeafbf6`.
 - **Bản tải thử ("Thử nghiệm", file chưa ký số):**
   - `EclipseAscension@v0.1.1-preview`, nằm ở Releases của repo game.
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
-- **Test:**
+- **Test trên máy (Windows, Node v26.14.0):**
+  - `npm test`: 232/232.
   - `npm run ci` đạt: lint 43 tệp, unit 232/232, trình duyệt Edge 288/288, artifact, quét.
   - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 288/288.
+  - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
+- **⚠ CI trên GitHub Actions đang ĐỎ** từ commit `ab12049` (lần xanh cuối: `babaf68`).
+  - Chỉ job `cross-browser (webkit)` trên Linux thất bại; Node 24, Node 26 và Firefox đều xanh.
+  - Các test hỏng là test giao diện phụ thuộc thời gian: lọc/bento, nút dính đáy, mục lục cuối trang, tìm không khớp.
+  - Đây là rủi ro P1; việc sửa thuộc pha sau.
 - **Issue GitHub:** #1 (Google) và #3 (Pages) đã đóng. Còn mở #2: quét QR bằng điện thoại thật.
 
 ## 3. Cách đăng bản mới lên Pages
@@ -55,8 +61,9 @@ Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local P
 
 ## 5. Bước tiếp theo (chờ chủ dự án)
 
-1. Chia sẻ link (CV, LinkedIn). Sau vài ngày, xem GoatCounter.
-2. Tùy chọn:
+1. Sửa job WebKit trên GitHub Actions (P1): thay các chờ cố định bằng chờ điều kiện, tái hiện trên Linux.
+2. Chia sẻ link (CV, LinkedIn). Sau vài ngày, xem GoatCounter.
+3. Tùy chọn:
    - thêm hướng dẫn SmartScreen ("More info → Run anyway") vào mục Bắt đầu của 3 bản tải;
    - làm ảnh xem trước tiếng Anh cho các trang `/en/`.
-3. Khi app ra bản chính thức, đổi trạng thái "Thử nghiệm" thành "Đã phát hành" và cập nhật `downloads`.
+4. Khi app ra bản chính thức, đổi trạng thái "Thử nghiệm" thành "Đã phát hành" và cập nhật `downloads`.

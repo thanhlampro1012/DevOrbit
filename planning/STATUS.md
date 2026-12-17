@@ -1,21 +1,23 @@
 # Trạng thái
 
-Cập nhật: 2026-12-16. Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), 0 dependency.
-Mọi kết quả dưới đây chạy trên **dữ liệu giả lập + GitHub mock + SQLite cục bộ**. Không có mục nào là bằng chứng tích hợp thật.
-Chưa mốc nào được chủ dự án duyệt.
+Cập nhật: 2026-12-17 (Pha 0, SHA `a102942`). Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), Python 3.13, Playwright 1.66, 0 dependency.
+Test tự động chạy trên **dữ liệu giả lập + GitHub mock + SQLite cục bộ**. Tích hợp thật được ghi riêng ở mục "Tích hợp thật" bên dưới.
+Chủ dự án đã xác nhận đăng các mốc M10–M10.6 ("Đăng luôn"). Các mốc M0–M9 chưa được duyệt chính thức.
+
+DevOrbit gồm hai phần: **(a)** website công khai tĩnh trên GitHub Pages (live); **(b)** Admin + API chỉ chạy trên máy (`127.0.0.1`), chưa đưa lên mạng.
 
 ## Lệnh chạy lại
 
-| Việc | Lệnh | Kết quả 2026-12-16 |
+| Việc | Lệnh | Kết quả 2026-12-17 (Pha 0) |
 |---|---|---|
-| Toàn bộ test | `npm test` (= `node --test tests/`) | 166/166 đạt (core + domain + api + showcase + qr + promo + analytics + hardening + sync + ops) |
-| Trình duyệt thật | `npm run test:browser` (Playwright 1.66 Python + Edge 159 có sẵn) | 258/258 đạt trên Edge; `PW_BROWSER=firefox|webkit` cũng 258/258 (CI chạy cả hai). Không gọi mạng ngoài (host giả bị chặn, trả dữ liệu cục bộ) |
-| Pipeline | `npm run ci` | lint → types (n/a, JS thuần) → 197/197 → browser 258/258 → build artifact → quét: **CI ĐẠT**. Nhật ký `dist/ci/<thời điểm>/ci.log` |
-| Diễn tập vận hành | `npm run drill` | 22 lệnh CLI thật trên thư mục tạm (backup, verify, migrate ↓↑, artifact, deploy chưa duyệt bị chặn, duyệt, deploy, smoke, gỡ → artifact mới, rollback bị chặn, rollback hợp lệ, restore giữ bản đã gỡ): **ĐẠT**. Nhật ký `dist/drill/<thời điểm>/drill.log` |
-| Hiệu năng (60 sản phẩm) | script đo trong phiên, không commit | Sau cache `publishedItems` (khóa `total_changes`+`data_version`): `/` 15,2→1,8 ms; `/p/…` 12,4→0,8 ms; share+QR 23,4→3,9 ms; xuất site 121→38 ms |
-| App + trang công khai | `npm start` (= `node apps/api/main.js`) | Bind 127.0.0.1:4173, nhãn DEMO; `/` danh mục 200, `/admin` 200, `/p/khong-co` 404, robots/sitemap 200 |
-| Mẫu legacy | `npm run demo` (= `node src/preview.js`) | `/`, `/app.js`, `/core.js`, `/style.css`, `/samples.json` đều 200 |
-| Build mẫu | `npm run build` | exit 0, `0 sản phẩm · dist/public-<timestamp>` (đúng: chưa có sản phẩm duyệt) |
+| Unit + integration | `npm test` | 232/232 đạt, 45 suite, ~8,5 s |
+| Ảnh WebP | `python scripts/media_variants.py --check` | `variants OK` (exit 0) |
+| Pipeline | `npm run ci` | lint 43 tệp → types (n/a, JS thuần) → unit 232/232 → browser Edge 288/288 → build artifact → quét: **CI ĐẠT** (`dist/ci/<thời điểm>/ci.log`) |
+| Trình duyệt Firefox | `PW_BROWSER=firefox npm run test:browser` | 288/288 |
+| Trình duyệt WebKit (Windows) | `PW_BROWSER=webkit npm run test:browser` | 288/288 |
+| Diễn tập vận hành | `npm run drill` | **ĐẠT**: 6 kịch bản, 22 lệnh CLI thật (backup, migrate ↓↑, artifact, duyệt, deploy, smoke, gỡ, rollback bị chặn, rollback hợp lệ, restore không hồi sinh bản đã gỡ). Tạo 4 tệp backup |
+| CI GitHub Actions (Linux) | workflow `ci` | **ĐỎ** từ `ab12049` (lần xanh cuối `babaf68`). 30/45 lần gần nhất thất bại, đều ở job `cross-browser (webkit)`. Node 24, Node 26 và Firefox xanh. Xem R1 |
+| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> | gh-pages `aeafbf6`: 11 sản phẩm VI/EN, sáng/tối; kiểm live 2026-12-17 (M10.6) |
 
 ## Bảng mốc
 
@@ -61,8 +63,34 @@ Chưa mốc nào được chủ dự án duyệt.
 | M10.4 | Bản tiếng Anh `/en/`, bản tải thử cho 3 app/game, xoá bản nháp mẫu "abc" (chủ dự án yêu cầu 2026-12-17: "làm mục 3 4 5"; chọn "Build cả 3, ghi Thử nghiệm") | `apps/api/public-site.js` (từ điển VI/EN, `localize`, `langPath`, hreflang, nút VI/EN), `apps/api/server.js` (route `/en/…`, bản tĩnh `en/`, sitemap hai ngôn ngữ, `DELETE /api/admin/drafts/:id`), `packages/domain/rules.js` (trường `en` tùy chọn, không đổi hash bản cũ), `packages/domain/config.js` (`en.tagline`/`en.about`), `apps/public/public.js`, `apps/public/public.css` (chip VI/EN, thanh trên không ngắt chữ 320–1440), `site-profile.json`, test api/showcase/promo, `docs/05-runbook.md`. Bản tải: Godot 4.7.2 (thư mục tạm, chế độ self-contained) xuất Eclipse Ascension + HORIZON, `package.ps1` cho Desktop Pet; chạy thử 3 bản 8–12 s không lỗi; prerelease `EclipseAscension@v0.1.1-preview`, `DevOrbit@horizon-v0.1.0-dev`, `DevOrbit@desktop-pet-v1.0.0-rc.1`; tải lại từ GitHub khớp SHA-256. 11 bản nháp thêm `en` + 3 bản thêm `downloads` (kênh beta, trạng thái Thử nghiệm), duyệt qua API (ủy quyền), link kiểm ok. Bản nháp "abc" (`d-todba7fd`, đã gỡ từ trước) xoá qua route mới sau `npm run backup` | `npm run ci` PASS (lint 42 tệp, unit 232/232, Edge 283/283, artifact, quét); Firefox 283/283, WebKit 283/283; xem trước Edge 1440/390: `/en/` không còn chữ Việt ngoài tên riêng, bảng tải đúng, 0 lỗi JS, 0 ảnh hỏng, không tràn; thanh trên 320–1440 không ngắt chữ, vùng bấm ≥ 44px; artifact `site-2026-12-17T13-38-56-891Z-a5d2b4` smoke 69/69; chủ dự án xác nhận "Đăng luôn" → gh-pages `1f30404`, main `68213d0`; kiểm live Edge 1440/390/320: 200 ở `/`, `/en/`, trang sản phẩm hai ngôn ngữ; `/p/abc/` 404; sitemap 15 URL `/en/`; bảng tải 2/1/1 dòng; nút VI/EN về đúng trang; 0 lỗi JS, 0 ảnh hỏng, 0 tràn, 0 phản hồi 4xx | — |
 | M10.5 | Giao diện sáng dịu mắt + nút đổi sáng/tối (chủ dự án yêu cầu 2026-12-17: "làm thêm bản màu sáng nhưng cũng dịu mắt") | `apps/public/theme.js` (mới: đặt `data-theme` trước khi vẽ, lưu lựa chọn > hệ thống), `apps/public/public.css` (khối M10.5: nền #eceff3, chữ #1f2328, nhấn #1f5fbf, không trời sao, lớp phủ poster/backdrop sáng; nút ☀/☾), `apps/public/public.js` (nút đổi, lưu `localStorage`, dừng vẽ sao khi sáng), `apps/api/public-site.js` (nút `hidden` khi tắt JS, nhãn VI/EN, nạp theme.js), `apps/api/server.js` (phục vụ + xuất `theme.js`), test showcase/promo/browser, `docs/05-runbook.md`. Sửa lỗi phát hiện khi test: Firefox/WebKit vẽ tối trước script defer → nút chạy transition màu, đo tương phản lúc chuyển → chuyển việc đặt giao diện sang script chặn trong `<head>` | `npm run ci` PASS (lint 43 tệp, unit 232/232, Edge 288/288, artifact 13 tệp, quét); WebKit 288/288 ×2, Firefox 288/288 (tương phản AA cả hệ thống sáng và tối; nút hiện, đổi sang tối, nhớ sau tải lại, bấm lại về sáng); xem trước Edge 1440/390/320: không tràn, thanh trên không ngắt chữ, giao diện tối không đổi; chủ dự án xác nhận "Đăng luôn" → gh-pages `b1d67be`, main `2815bb2`; kiểm live Edge 1440/390/320 × hệ thống sáng/tối: `/`, `/en/`, trang sản phẩm đúng giao diện theo hệ thống, nút hiện, bấm + tải lại nhớ lựa chọn, 0 lỗi JS, 0 phản hồi 4xx, 0 tràn | — |
 | M10.6 | Giao diện sáng "Bản đồ sao" (chủ dự án: bản sáng đơn điệu, không có hành tinh/sao, chưa dịu mắt; chọn phương án 1) | `apps/public/public.css` (giấy kem #ece5d6, mực #2a2722, nhấn xanh mực #1d4f91; hành tinh nét khắc, vành đai nét tròn, quỹ đạo nét đứt, chấm sản phẩm kiểu ký hiệu bản đồ, tiêu đề mục kẻ đứt), `apps/public/public.js` (canvas `.atlas`: lưới xích vĩ/xích kinh quanh thiên cực ngoài khung, ~250 sao theo cấp sáng, chòm sao nối nét mảnh, quay ~0,34°/s, ~20 khung/s, dừng khi tab ẩn hoặc giao diện tối, vẽ tĩnh khi giảm chuyển động; beacon đo lường gửi chuỗi thay Blob), `tests/browser/site_check.py` (chờ điều kiện thay vì chờ cố định ở bài tìm kiếm; init script nhận beacon chuỗi), `docs/05-runbook.md`. Lỗi phát hiện khi test: WebKit gửi beacon `page_view` với thân rỗng (400) khi chuyển trang lúc Blob chưa đọc xong — có thật trên Safari (mất lượt đếm nội bộ), sửa bằng gửi chuỗi; xác định nguyên nhân bằng log tạm phía server (đã gỡ) | `npm run ci` PASS (lint 43 tệp, unit 232/232, Edge 288/288, artifact, quét); WebKit 288/288 ×2, Firefox 288/288, Edge chạy lại 288/288; xem trước Edge 1440/390: trang chủ, danh mục, trang chi tiết đọc rõ, không tràn, 0 lỗi JS; chủ dự án xác nhận "Đăng luôn" → gh-pages `aeafbf6`, main `524843b`; kiểm live Edge 1440/390/320 × hệ thống sáng/tối: bản đồ sao hiện ở giao diện sáng, ẩn ở tối; nút đổi + nhớ lựa chọn; 0 lỗi JS, 0 phản hồi 4xx, 0 tràn | — |
+| Pha 0 | Đồng bộ baseline, tài liệu, vệ sinh repo (chủ dự án giao 2026-12-17). Không đổi hành vi mã | `README.md` (viết lại: hai phần (a) Pages / (b) Admin local, bảng 14 lệnh, kết quả thật, tích hợp thật, NOT RUN, giới hạn production; bỏ đoạn "bộ khởi động / chưa đưa lên mạng"), `HANDOFF.md`, `planning/STATUS.md` (bảng lệnh chạy lại, tích hợp thật, bảng rủi ro P0/P1/P2, Q16/Q17), `docs/05-runbook.md` (bỏ "Pages là việc thủ công", đủ lệnh ở §2). `.gitignore` đã có `.serena/` (`4a39e17`) | `git status` sạch trên `main` @ `a102942`; `git check-ignore` xác nhận `.env`, `.local/`, `backups/`, `samples/private.json`, `*.pem`, `*.key`, `.serena/` bị ignore; `git ls-files` chỉ theo dõi `.env.example`; `npm test` 232/232; `media_variants.py --check` OK; `npm run ci` ĐẠT (Edge 288/288); Firefox 288/288; WebKit 288/288; `npm run drill` ĐẠT. `gh run list`: CI GitHub đỏ từ `ab12049` ở job WebKit (R1, P1) — chưa sửa vì ngoài phạm vi Pha 0 | Sửa R1 (pha sau); không push trong pha này |
 
-## Đối chiếu Q01–Q20 (2026-12-16, sau vòng sửa cuối)
+## Tích hợp thật (2026-12-17)
+
+| Dịch vụ | Trạng thái | Bằng chứng / ghi chú |
+|---|---|---|
+| GitHub token (chỉ đọc) | PASS | 2026-12-16: đọc 22 repo, đồng bộ issue #1–#3 và check-run thật |
+| GitHub App | NOT RUN | Chỉ test luồng JWT bằng khóa tự sinh |
+| Đăng nhập Google | PASS (localhost) | 2026-12-16: Chrome, `localhost:4173`, ID token thật. Domain công khai: NOT RUN (chưa có Admin trên mạng) |
+| GitHub Pages | PASS | Live, 11 sản phẩm VI/EN; gh-pages `aeafbf6`; issue #3 đã đóng |
+| GoatCounter | PASS (gắn mã) / NOT RUN (số liệu) | `data-gc` có trên trang live; chưa đối chiếu bảng số liệu, cần chủ dự án đăng nhập |
+| GitHub Releases (bản tải thử) | PASS | 3 prerelease, tải lại khớp SHA-256; file chưa ký số |
+| GitHub Actions CI | FAIL | Job WebKit trên Linux (R1) |
+
+## Bảng rủi ro (Pha 0, 2026-12-17)
+
+| ID | Mức | Rủi ro | Tác động | Hướng xử lý |
+|---|---|---|---|---|
+| — | P0 | Không có P0 đã biết | Đã kiểm: không mất dữ liệu, không lộ quyền, không lộ bí mật. Không file bí mật nào bị git theo dõi; `.env`, `.local/`, `backups/`, `samples/private.json`, `*.pem`, `*.key`, `.serena/` đều bị ignore (`git check-ignore`) | — |
+| R1 | P1 | CI GitHub Actions đỏ ở job `cross-browser (webkit)` từ `ab12049`. Các test hỏng: lọc/bento `.flat`, xóa từ khóa, tìm không khớp, nút dính đáy, mục lục cuối trang | Mất tín hiệu CI: lỗi thật có thể lọt. Không đạt điều kiện giao | Thay chờ cố định (`wait_for_timeout`) bằng chờ điều kiện ở các test trên, tái hiện bằng WebKit Linux (container/WSL), rồi xác nhận CI xanh |
+| R2 | P1 | Admin/API chưa chạy trên hạ tầng thật: HTTPS, ổ bền cho SQLite, backup định kỳ, origin Google cho domain, kiểm phân quyền thật | Chưa thể quản trị từ xa; chưa production-ready | Chỉ làm khi chủ dự án chọn hạ tầng. Tới lúc đó Admin chỉ chạy local |
+| R3 | P2 | Thiết bị thật chưa kiểm: QR bằng điện thoại (#2), Safari iOS/macOS, trình đọc màn hình, cảm ứng Kanban, mạng chậm thật | Có thể còn lỗi chỉ thấy trên thiết bị thật | Chủ dự án kiểm theo danh sách NOT RUN trong README |
+| R4 | P2 | Bản tải thử chưa ký số → Windows SmartScreen cảnh báo | Khách có thể ngại chạy | Thêm hướng dẫn "More info → Run anyway", hoặc ký số khi phát hành chính thức |
+| R5 | P2 | GitHub App chưa xác minh với App thật; đang dùng token cá nhân chỉ đọc | Token cá nhân có phạm vi rộng hơn mức cần | Tạo GitHub App quyền đọc tối thiểu khi cần đồng bộ tự động |
+| R6 | P2 | Số liệu GoatCounter chưa được đối chiếu | Chưa chắc bộ đếm ghi nhận đúng | Chủ dự án đăng nhập GoatCounter, so với lượt mở thử |
+| R7 | P2 | Theme sáng dùng nhiều override `[data-theme="light"]` cho màu viết cứng | Thêm màu mới cho nền tối mà quên override thì bản sáng lệch màu | Test tương phản AA ở hai chế độ chặn lỗi chữ khó đọc; quy ước ghi trong runbook §7c |
+
+## Đối chiếu Q01–Q20 (2026-12-16, sau vòng sửa cuối; cập nhật Q16/Q17 2026-12-17)
 
 | ID | Kết quả | Bằng chứng | Còn thiếu / chưa xác minh |
 |---|---|---|---|
@@ -81,13 +109,13 @@ Chưa mốc nào được chủ dự án duyệt.
 | Q13 | Đạt | showcase.test (CTA theo nền tảng, link hỏng ẩn, SHA + GitHub Releases) | — |
 | Q14 | Đạt | qr.test (giải mã QR độc lập), promo.test (UTM, slug, crawl dưới /DevOrbit/, 404), browser tắt JS | Quét QR bằng điện thoại thật: chờ chủ dự án |
 | Q15 | Đạt | analytics.test (17) | Beacon qua mạng thật ngoài localhost |
-| Q16 | Đạt (Edge) | browser: 5 bề rộng × sáng/tối, zoom 200%, tương phản AA, focus, giảm chuyển động, lightbox không kẹt | Firefox/WebKit, trình đọc màn hình |
-| Q17 | Đạt (cục bộ) | ops.test (16), `npm run ci`, `npm run drill` | CI trên GitHub, deploy thật |
+| Q16 | Đạt (Edge, Firefox, WebKit trên Windows) | browser: 5 bề rộng × sáng/tối, zoom 200%, tương phản AA, focus, giảm chuyển động, lightbox không kẹt | Trình đọc màn hình (NOT RUN); WebKit trên Linux CI đỏ (R1) |
+| Q17 | Đạt (cục bộ) + deploy thật lên Pages | ops.test, `npm run ci`, `npm run drill`, `npm run pages -- --push` (M10–M10.6) | CI trên GitHub đang đỏ (R1) |
 | Q18 | Đạt (mô phỏng 3G) | browser run_slow_and_nojs, run_lightbox_video | Mạng chậm thật trên điện thoại |
 | Q19 | Đạt | browser run_kanban_nav (link sâu, refresh, Back, KPI = tổng cột), showcase (tìm không dấu, số khớp), smoke (không link chết) | — |
 | Q20 | Đạt | browser run_two_sessions + run_admin_conflict_offline | — |
 
-Không còn lỗi P0/P1 đã biết. **Không phải production-ready**: Google, GitHub (token) và CI đã xác minh thật; hosting (Pages), GitHub App thật và thiết bị thật chưa xác minh (docs/04-qa.md — điều kiện giao).
+**Không phải production-ready** (docs/04-qa.md, điều kiện giao). Còn P1: R1, CI GitHub đỏ. Đã xác minh thật: Google, GitHub (token), Pages. Chưa xác minh: GitHub App, Admin/API trên mạng, thiết bị thật. Xem bảng rủi ro.
 
 ## Lỗi tìm thấy và đã sửa trong phiên 2026-12-16 (nhờ `tests/api.test.js`)
 
@@ -129,4 +157,4 @@ Phát hiện ở M6 (đều có test chặn tái phát):
 ## Ngoài phạm vi test tự động
 
 - `tests/browser.py` cũ là test của bản mẫu legacy (`npm run demo`). Chạy lại 2026-12-16: `PORT=4180 npm run demo` + `DEMO_URL=http://127.0.0.1:4180 python tests/browser.py` ⇒ đạt 360/390/768/1440 (dùng Edge như bộ chính). Bộ cho app thật: `tests/browser/site_check.py`.
-- Thiết bị thật (điện thoại, trình đọc màn hình), Firefox/WebKit, dịch vụ ngoài thật: chưa kiểm.
+- Thiết bị thật (điện thoại, Safari thật, trình đọc màn hình, SmartScreen): NOT RUN. Firefox/WebKit của Playwright: đã kiểm trên Windows (288/288).

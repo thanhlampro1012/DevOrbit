@@ -1,41 +1,117 @@
-# DevOrbit · Bộ khởi động cho Claude Code
+# DevOrbit
 
-Quản lý các repo cá nhân và tạo trang giới thiệu từng sản phẩm. Bản 1.0.0 là phiên bản của bộ bàn giao. Website hoàn chỉnh là đầu ra Claude Code cần xây.
+Quản lý các repo cá nhân và trưng bày sản phẩm đã duyệt.
 
-## Bắt đầu trên Windows, macOS hoặc Linux
+- Node ≥ 24, **0 dependency npm**.
+- Dữ liệu lưu trong `node:sqlite`.
+- Giao diện viết bằng HTML/CSS/JS thuần.
 
-1. Giải nén toàn bộ ZIP vào một thư mục riêng. Mở thư mục DevOrbit có CLAUDE.md, tránh đặt bên trong repo sẽ công khai.
-2. Mở Terminal ở đây, chạy `claude` nếu đã cài Claude Code CLI, hoặc mở thư mục bằng Claude Code trong trình soạn thảo.
-3. Dán nguyên nội dung prompts/START.md. Nếu đổi phiên, dùng prompts/CONTINUE.md. Khi muốn kiểm tra độc lập, dùng prompts/REVIEW.md.
-4. Khi có yêu cầu cấu hình thật, nhập biến môi trường ở máy/secret store. Đừng dán token vào prompt. Chọn riêng những repo sẽ kết nối và sản phẩm được phép giới thiệu.
+Trạng thái chi tiết theo từng mốc nằm ở `planning/STATUS.md`. Cách vận hành nằm ở `docs/05-runbook.md`.
 
-## Thử bản mẫu ngay
+## Hai phần của DevOrbit
 
-Cần Node.js 22 trở lên, có npm. Các lệnh dưới đây chạy từ thư mục DevOrbit, không cần npm install cho bản mẫu.
+| Phần | Chạy ở đâu | Trạng thái (2026-12-17) |
+|---|---|---|
+| **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live). Xem chi tiết bên dưới. |
+| **(b) Admin + API** (quản lý repo, việc, bản nháp, duyệt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Chưa đưa lên mạng. Điều kiện nếu muốn đưa lên: xem "Giới hạn production". |
 
-- `npm start` chạy app thật (Node ≥24, dữ liệu giả lập, GitHub mock, SQLite ở `.local/`). Trang công khai: <http://127.0.0.1:4173/> (chỉ sản phẩm đã duyệt). App quản trị: <http://127.0.0.1:4173/admin>, đăng nhập mock bằng token `devorbit-owner-token`. Ctrl+C dừng máy chủ.
-- Media, link dùng thử và bản tải chỉ nhận HTTPS trên host được duyệt: đặt `ALLOWED_MEDIA_HOSTS` và `ALLOWED_DOWNLOAD_HOSTS` (phân tách dấu phẩy). `SITE_AUTHOR` đặt tên tác giả trên trang chủ. Ở local, kiểm link là giả lập (không gọi mạng).
-- Đo lường mặc định **tắt**. `ANALYTICS_ENABLED=true` bật đếm sự kiện tổng hợp theo ngày (không IP, UA, referrer, cookie; tôn trọng Do-Not-Track/GPC). `ANALYTICS_RATE_PER_MIN` (mặc định 300) giới hạn mỗi cặp sản phẩm–loại sự kiện. `ANALYTICS_ENDPOINT` (HTTPS ở prod) là nơi bản xuất tĩnh gửi sự kiện; không đặt thì bản tĩnh không gắn mã đo lường.
-- `npm test` chạy toàn bộ test (domain, API, trang công khai).
-- `npm run test:browser` kiểm trên trình duyệt thật (responsive, sáng/tối, tương phản, bàn phím, mạng chậm, tắt JS, 2 phiên, mất mạng). Cần Python + `pip install --user playwright`; mặc định dùng Edge có sẵn (`PW_CHANNEL=chrome` hoặc `chromium` để đổi). Engine khác: `python -m playwright install firefox webkit` rồi đặt `PW_BROWSER=firefox` hoặc `webkit`.
-- `SYNC_RETRY_BASE_MS` (mặc định 1000): thời gian chờ gốc khi đồng bộ repo gặp 429/5xx/timeout (thử lại tối đa 3 lần).
-- `npm run ci` chạy pipeline đầy đủ (lint → test → trình duyệt → build → quét artifact), ghi nhật ký ở `dist/ci/`.
-- Vận hành (chi tiết: `docs/05-runbook.md`): `npm run backup`, `npm run restore -- --file <bản.db>`, `npm run migrate`, `npm run artifact`, `npm run ops -- approve --dir <artifact> --by "Tên"`, `npm run deploy -- --dir <artifact>`, `npm run smoke`, `npm run rollback`. `npm run drill` diễn tập toàn bộ trên thư mục tạm. Biến môi trường mẫu: `.env.example` (chép thành `.env`, `npm start` tự đọc).
-- M8 tích hợp thật: GitHub (`GITHUB_TOKEN` hoặc GitHub App, chỉ đọc), đăng nhập Google (`GOOGLE_CLIENT_ID` + `OWNER_UID`/`OWNER_EMAIL`), GitHub Pages (`npm run pages`, chỉ đẩy khi có `--push`). Cách cài: `docs/05-runbook.md` mục 7, 7a, 7b.
-- Repo: https://github.com/thanhlampro1012/DevOrbit · CI chạy trên GitHub Actions (Node 24 + 26, Chromium/Firefox/WebKit).
-- `npm run demo` mở bản mẫu cũ trong `src/`. `npm run build` tạo một thư mục mới dist/public-… từ samples/catalog.json. Mặc định không có sản phẩm nào được công bố.
-- Kiểm thử giao diện bản mẫu cũ tùy chọn trên máy có Python và Playwright. Trong môi trường ảo chạy `python -m pip install playwright`, `python -m playwright install chromium`. Giữ `npm run demo` đang chạy ở cổng mặc định, mở terminal khác chạy `python tests/browser.py`.
+Chi tiết phần (a):
 
-Hai luồng thử nghiệm độc lập. Bản xem thử dùng samples/private.json, lưu thay đổi trong localStorage theo trình duyệt, khóa devorbit.demo.1. Nó có thể đọc toàn bộ mẫu và chưa có đăng nhập. Không đưa máy chủ này lên mạng hay nhập thông tin bí mật. Bốn thẻ trưng bày minh họa không phải sự chấp thuận xuất bản.
+- Có 11 sản phẩm thật, tiếng Việt ở gốc và tiếng Anh dưới `/en/`.
+- Hai giao diện: tối "Deep Space" và sáng "Bản đồ sao".
+- Đếm lượt xem bằng GoatCounter.
+- Trang chỉ chứa bản đã duyệt. Tắt JS vẫn đọc được.
 
-Bộ xuất tĩnh chỉ nhận projects trong samples/catalog.json. Để thử riêng trên máy, sao chép đối tượng templates/product.draft.json vào mảng, thay nội dung, đặt state thành published, approved thành true và sample thành false cho bản thử đã kiểm tra. allowedHosts là danh sách hostname chính xác cho demo/tải, không gồm giao thức. Mẫu chỉ hỗ trợ URL HTTPS trực tiếp không query/fragment, ID YouTube 11 ký tự và nhãn tải. Để trống trường tùy chọn nếu chưa có tư liệu. Mở index.html trong thư mục vừa tạo. Không gửi cả dist hoặc thư mục nguồn lên host. Các bản xuất cũ vẫn còn trên máy.
+Website công khai chỉ chứa bản sao đã duyệt. Lệnh `npm run artifact` dựng bản tĩnh từ DB cục bộ, và `npm run pages -- --push` đẩy bản đó lên nhánh `gh-pages`. Lệnh đẩy chỉ chạy khi chủ dự án đồng ý.
 
-## Trong gói
+## Yêu cầu
 
-- CLAUDE.md và prompts/ điều khiển việc triển khai, tiếp tục và nghiệm thu.
-- docs/ mô tả luồng sử dụng, kỹ thuật, vận hành và quảng bá.
-- planning/ có công việc theo giai đoạn, tiêu chí kiểm thử và trạng thái ban đầu.
-- templates/ có mẫu nội dung, báo cáo agent, ghi nhận kiểm thử, cấu hình và bàn giao.
-- src/, tests/ và samples/ cung cấp bản chạy thử, quy tắc và dữ liệu kiểm thử.
+| Thành phần | Phiên bản đã kiểm | Dùng cho |
+|---|---|---|
+| Node.js | v26.14.0 (`engines` ≥ 24; CI chạy cả Node 24 và 26) | Mọi lệnh |
+| Python | 3.13 | Chỉ test trình duyệt và `scripts/media_variants.py` |
+| Playwright (Python) | 1.66.0, dùng Edge có sẵn | `npm run test:browser`. Engine khác: `python -m playwright install firefox webkit`, rồi đặt `PW_BROWSER=firefox` hoặc `webkit` |
 
-Chưa kết nối tài khoản, tạo hạ tầng, chạy quảng cáo, phát hành file hay đưa website lên mạng. Tên DevOrbit và cách thiết kế là lựa chọn khởi đầu, có thể đổi trong cấu hình thương hiệu khi triển khai. Không có video, số liệu người dùng hay bộ cài thật đi kèm.
+`npm install` không cài gì: repo không có dependency, lệnh này chỉ kiểm lockfile. Biến môi trường mẫu nằm trong `.env.example`; chép thành `.env` để dùng, và **không commit** file `.env`.
+
+## Lệnh
+
+Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = "https://…"; npm run artifact`.
+
+| Lệnh | Việc |
+|---|---|
+| `npm start` | Chạy Admin + API + trang công khai trên máy: `/admin` và `/`. Không có `.env` thì dùng dữ liệu giả lập và GitHub mock; đăng nhập mock bằng token `devorbit-owner-token`. |
+| `npm test` | Unit + integration (`node --test`) |
+| `npm run test:browser` | Playwright: responsive, sáng/tối, tương phản AA, bàn phím, tắt JS, mạng chậm, 2 phiên, mất mạng |
+| `npm run ci` | lint → test → trình duyệt (Edge) → build artifact → quét artifact. Nhật ký ở `dist/ci/` |
+| `npm run drill` | Diễn tập vận hành trên thư mục tạm: backup, migrate, artifact, deploy, smoke, rollback, restore |
+| `npm run build` | Build mẫu legacy từ `samples/catalog.json` (bản khởi đầu trong `src/`) |
+| `npm run migrate` | Chạy migration SQLite |
+| `npm run backup` / `npm run restore -- --file <bản.db>` | Sao lưu và khôi phục DB, có kiểm SHA-256 |
+| `npm run artifact` | Dựng site tĩnh từ các bản đã duyệt vào `dist/artifacts/` |
+| `npm run ops -- approve --dir <artifact> --by "<tên>"` | Duyệt artifact; phê duyệt gắn với digest của artifact |
+| `npm run deploy -- --dir <artifact>` | Đưa artifact đã duyệt vào staging cục bộ `dist/staging/live` |
+| `npm run smoke` | Crawl staging: tệp và SHA, sitemap, link nội bộ, 404 |
+| `npm run rollback` | Quay staging về bản trước (bị chặn nếu bản cũ chứa sản phẩm đã gỡ) |
+| `npm run pages` / `npm run pages -- --push` | Chuẩn bị bản GitHub Pages (chạy thử) / đẩy lên `gh-pages` |
+| `python scripts/media_variants.py --check` | Kiểm ảnh WebP đi kèm đủ và mới |
+
+## Kết quả kiểm thử thực tế (2026-12-17, Windows 11, Node v26.14.0, SHA `a102942`)
+
+| Lệnh | Kết quả |
+|---|---|
+| `npm test` | 232/232 đạt (45 suite) |
+| `python scripts/media_variants.py --check` | `variants OK` |
+| `npm run ci` | ĐẠT. Gồm lint 43 tệp, unit 232/232, trình duyệt Edge 288/288, artifact, quét |
+| `PW_BROWSER=firefox npm run test:browser` | 288/288 |
+| `PW_BROWSER=webkit npm run test:browser` | 288/288 trên Windows |
+| `npm run drill` | ĐẠT: 6 kịch bản, 22 lệnh CLI thật (`dist/drill/<thời điểm>/drill.log`) |
+| GitHub Actions (Linux) | **ĐỎ** từ commit `ab12049`. Job Node 24, Node 26 và Firefox xanh; job **WebKit** thất bại do các test giao diện phụ thuộc thời gian. Rủi ro P1 trong `planning/STATUS.md` |
+
+## Tích hợp thật
+
+| Dịch vụ | Trạng thái |
+|---|---|
+| GitHub (token, chỉ đọc) | PASS (2026-12-16): đọc 22 repo, đồng bộ issue và check-run thật |
+| GitHub App | NOT RUN: chỉ test luồng JWT bằng khóa tự sinh |
+| Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Chưa thử trên domain công khai |
+| GitHub Pages | PASS: live với 11 sản phẩm VI/EN; bản mới nhất gh-pages `aeafbf6` |
+| GoatCounter | Mã đã gắn trên trang live (site `thanhlam`). NOT RUN: chưa đối chiếu số liệu trên bảng GoatCounter (cần chủ dự án đăng nhập) |
+| Bản tải thử (GitHub Releases) | PASS: 3 prerelease, tải lại khớp SHA-256. File chưa ký số |
+
+## Chưa kiểm trên thiết bị thật (NOT RUN)
+
+- Quét QR bằng điện thoại (issue #2).
+- Safari thật trên iPhone/Mac. Hiện chỉ kiểm bằng WebKit của Playwright.
+- Trình đọc màn hình (NVDA / VoiceOver).
+- Cảm ứng thật trên Kanban của admin.
+- Mạng chậm thật. Hiện chỉ mô phỏng 3G.
+- Cảnh báo SmartScreen khi chạy bản tải trên máy Windows khác.
+
+## Giới hạn production
+
+- **Admin/API chưa chạy trên Internet.** Chế độ `prod` đòi đủ `OWNER_UID`, `GOOGLE_CLIENT_ID`, `PUBLIC_BASE_URL` (HTTPS) và `ADMIN_ORIGIN`; thiếu một biến là server từ chối khởi động. Muốn đưa lên hạ tầng riêng cần thêm:
+  - HTTPS (reverse proxy);
+  - ổ đĩa bền cho SQLite và lịch backup;
+  - đăng ký origin Google cho domain đó;
+  - kiểm lại phân quyền trên môi trường thật.
+
+  Tất cả các bước trên chưa làm (NOT RUN).
+- **Bộ đếm sự kiện nội bộ** (`ANALYTICS_ENABLED`) chỉ chạy khi có server. Trang Pages tĩnh đếm lượt xem bằng GoatCounter.
+- **Chưa production-ready** theo `docs/04-qa.md`: CI GitHub đang đỏ, GitHub App và thiết bị thật chưa xác minh.
+
+## Cấu trúc
+
+- `apps/api`: server, trang công khai (SSR và xuất tĩnh).
+- `apps/admin`: SPA quản trị.
+- `apps/public`: CSS/JS của trang công khai.
+- `apps/ops`: CLI vận hành.
+- `packages/domain`: quy tắc, adapter và cấu hình.
+- `tests/`: `node:test` và `tests/browser/site_check.py` (Playwright).
+- `media/`: ảnh bìa và ảnh màn hình (kèm WebP).
+- `site-profile.json`: hồ sơ tác giả, VI/EN.
+- `docs/`: đặc tả, QA, runbook.
+- `planning/`: backlog, trạng thái.
+- `templates/`: mẫu nội dung và báo cáo.
+- `prompts/`: điều phối Claude Code.
+- `src/`, `samples/`: bản mẫu legacy (`npm run demo`, `npm run build`). `samples/private.json` (danh sách thật) không commit; bản clone dùng `samples/private.example.json`.

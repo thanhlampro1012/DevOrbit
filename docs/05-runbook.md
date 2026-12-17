@@ -1,8 +1,9 @@
-# DevOrbit · Runbook vận hành (M7.1, M8)
+# DevOrbit · Runbook vận hành (M7.1 → M10.6, cập nhật 2026-12-17)
 
 Dành cho chủ dự án vận hành DevOrbit trên máy Windows. Mọi lệnh dùng PowerShell, chạy từ thư mục gốc repo.
-Không lệnh nào đẩy dữ liệu lên Internet. Deploy ở đây là **staging cục bộ** (`dist/staging/live`).
-Đưa lên GitHub Pages hoặc Firebase Hosting vẫn là việc thủ công của chủ dự án, xem mục 7.
+`deploy` chỉ đưa bản đã duyệt vào **staging cục bộ** (`dist/staging/live`). Lệnh duy nhất đẩy lên Internet là `npm run pages -- --push`, chỉ chạy khi chủ dự án đồng ý (mục 7).
+Trang live hiện tại: <https://thanhlampro1012.github.io/DevOrbit/>. Pages đã bật cho nhánh `gh-pages`.
+Admin/API chỉ chạy trên máy (`127.0.0.1`), chưa đưa lên mạng. Điều kiện để đưa lên: `README.md` → "Giới hạn production".
 
 ## 1. Yêu cầu
 
@@ -20,8 +21,14 @@ Không lệnh nào đẩy dữ liệu lên Internet. Deploy ở đây là **stag
 | Chạy local | `npm start` → admin `http://127.0.0.1:4173/admin`, trang công khai `http://127.0.0.1:4173/` |
 | Test | `npm test` |
 | Test trình duyệt | `npm run test:browser` |
-| Pipeline đầy đủ | `npm run ci` (lint → types → test → browser → build → quét). Nhật ký ở `dist/ci/<thời điểm>/` |
-| Diễn tập vận hành | `node scripts/drill.mjs`. Chạy trên thư mục tạm, nhật ký ở `dist/drill/<thời điểm>/drill.log` |
+| Test trình duyệt engine khác | `$env:PW_BROWSER = "firefox"` (hoặc `"webkit"`), rồi `npm run test:browser`. Các bộ dùng chung cổng 4391 nên phải chạy lần lượt |
+| Pipeline đầy đủ | `npm run ci` (lint → types → test → browser Edge → build → quét). Nhật ký ở `dist/ci/<thời điểm>/` |
+| Diễn tập vận hành | `npm run drill`. Chạy trên thư mục tạm, nhật ký ở `dist/drill/<thời điểm>/drill.log` |
+| Migration | `npm run migrate` |
+| Sao lưu / khôi phục | `npm run backup` / `npm run restore -- --file <bản.db>` (mục 3–4) |
+| Dựng, duyệt, deploy, smoke, rollback | `npm run artifact`, `npm run ops -- approve --dir <dir> --by "<tên>"`, `npm run deploy -- --dir <dir>`, `npm run smoke`, `npm run rollback` (mục 6) |
+| GitHub Pages | `npm run pages` (chạy thử) → `npm run pages -- --push` (mục 7) |
+| Kiểm ảnh WebP | `python scripts/media_variants.py --check` |
 | Build mẫu legacy | `npm run build` |
 
 Đường dẫn DB mặc định là `.local/devorbit.db`. Đổi bằng `$env:DB_FILE = "D:\du-lieu\devorbit.db"`.
@@ -113,7 +120,7 @@ DevOrbit chỉ đăng khi bạn chạy lệnh có `--push`. Nhánh `gh-pages` ch
    npm run pages -- --push
    ```
 
-4. Lần đầu, bật Pages cho nhánh `gh-pages`: vào **Settings → Pages → Branch: gh-pages / (root)**.
+4. Lần đầu, bật Pages cho nhánh `gh-pages`: vào **Settings → Pages → Branch: gh-pages / (root)**. Repo này đã bật.
 5. Rollback: `npm run rollback`, rồi `npm run pages -- --push`. Cache CDN có thể giữ bản cũ vài phút. Không thu hồi được bản người khác đã lưu về máy.
 
 Lệnh từ chối khi: artifact chưa duyệt hoặc bị sửa sau duyệt, chứa sản phẩm đã gỡ, không có sản phẩm nào, base không phải HTTPS hoặc khác URL Pages, hoặc smoke thất bại.
