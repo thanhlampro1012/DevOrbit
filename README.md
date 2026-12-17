@@ -61,9 +61,9 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 307/307 đạt (gồm test bảo mật Pha 1; contract adapter, webhook, job bền vững Pha 2) |
+| `npm test` | 308/308 đạt (gồm test bảo mật Pha 1; contract adapter, webhook, job bền vững Pha 2) |
 | `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 47 tệp, unit 307/307, trình duyệt Edge 296/296, artifact, quét |
+| `npm run ci` | ĐẠT. Gồm lint 47 tệp, unit 308/308, trình duyệt Edge 296/296, artifact, quét |
 | `PW_BROWSER=firefox npm run test:browser` | 296/296 |
 | `PW_BROWSER=webkit npm run test:browser` | 296/296 trên Windows |
 | `npm run drill` | ĐẠT: 6 kịch bản, 22 lệnh CLI thật (`dist/drill/<thời điểm>/drill.log`) |

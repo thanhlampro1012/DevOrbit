@@ -14,6 +14,7 @@ import { HttpError, audit, nowIso } from './store.js';
 export const ACTIVE_STATES = ['queued', 'running', 'retrying'];
 export const JOB_STATES = [...ACTIVE_STATES, 'success', 'stale', 'throttled', 'permission-lost', 'timeout', 'failed', 'cancelled'];
 const ACTIVE_SQL = "('queued','running','retrying')";
+const SINCE_PERMS = ['contents', 'pull_requests']; // phần đọc theo watermark (commit, PR)
 
 const abortError = () => Object.assign(new Error('Đã hủy'), { name: 'AbortError' });
 const defaultSleep = (ms, signal) => new Promise((resolve, reject) => {
@@ -191,8 +192,9 @@ export function createSyncEngine(store, adapter, {
       }
     }
     const missing = Array.isArray(result.missingPermissions) ? result.missingPermissions : [];
-    // Watermark chỉ tiến khi lần này ĐẦY ĐỦ (không cắt, không thiếu quyền): lần sau mới dám chỉ lấy phần thay đổi.
-    const complete = !result.truncated && !missing.length && !result.stale;
+    // Watermark chỉ tiến khi phần đọc theo `since` (issue, commit, PR) ĐẦY ĐỦ: không cắt, không stale, không thiếu quyền contents/pull_requests.
+    // Thiếu quyền checks/dependabot_alerts không chặn: hai phần này luôn đọc lại toàn bộ, không phụ thuộc watermark.
+    const complete = !result.truncated && !result.stale && !missing.some(k => SINCE_PERMS.includes(k));
     db.prepare('UPDATE repository SET missing_permissions = ?, truncated = ?, sync_watermark = CASE WHEN ? THEN ? ELSE sync_watermark END, updated_at = ? WHERE id = ? AND owner_id = ?')
       .run(JSON.stringify(missing), result.truncated ? 1 : 0, complete ? 1 : 0, attemptStartedAt, t, repoId, ownerId);
     if (result.repo?.lastSync)

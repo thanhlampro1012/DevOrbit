@@ -24,8 +24,8 @@
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
 - **Test trên máy (Windows, Node v26.14.0):**
-  - `npm test`: 307/307 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`).
-  - `npm run ci` đạt: lint 47 tệp, unit 307/307, trình duyệt Edge 296/296, artifact, quét.
+  - `npm test`: 308/308 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`).
+  - `npm run ci` đạt: lint 47 tệp, unit 308/308, trình duyệt Edge 296/296, artifact, quét.
   - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 296/296.
   - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.

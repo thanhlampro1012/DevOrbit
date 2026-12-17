@@ -271,6 +271,18 @@ describe('Pha 2 · dữ liệu Quality thật + minh bạch dữ liệu thiếu'
       e2.stop();
     } finally { e.stop(); }
   });
+  test('watermark: thiếu quyền checks/dependabot vẫn tiến (đọc lại toàn bộ mỗi lần); thiếu contents/pull_requests thì giữ nguyên', async () => {
+    const st = openStore(':memory:', { seed: true });
+    const wm = () => st.db.prepare("SELECT sync_watermark w FROM repository WHERE id = 'r-meal'").get().w;
+    const run1 = async (res) => { const e = createSyncEngine(st, scripted([ok(res)])); try { const { jobId } = e.startSync(O, 'r-meal'); await until(() => e.getJob(O, jobId).state === 'success'); } finally { e.stop(); } };
+    await run1({ checks: null, alerts: null, missingPermissions: ['checks', 'dependabot_alerts'] });
+    const w1 = wm();
+    assert.ok(w1, 'thiếu Dependabot/Checks không chặn watermark của commit/issue/PR');
+    await run1({ commits: null, missingPermissions: ['contents', 'dependabot_alerts'] });
+    assert.equal(wm(), w1, 'thiếu contents => commit chưa đọc => không tiến');
+    await run1({ pulls: null, missingPermissions: ['pull_requests'] });
+    assert.equal(wm(), w1, 'thiếu pull_requests => không tiến');
+  });
 });
 
 describe('Pha 2 · CLI npm run ops -- sync', () => {
