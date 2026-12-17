@@ -147,8 +147,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   function buildStaticSite() {
     const base = config.publicBaseUrl, items = publishedItems(), pubs = items.map(x => x.pub);
     const files = new Map();
-    files.set('index.html', renderCatalog({ items: pubs, author: author(), base, normalize, staticSite: true }));
-    for (const k of platformsWithItems(pubs)) files.set(`c/${k}/index.html`, renderCatalog({ items: pubs, author: author(), base, cat: k, normalize, staticSite: true }));
+    files.set('index.html', renderCatalog({ items: pubs, author: author(), base, normalize, staticSite: true, profile: config.siteProfile }));
+    for (const k of platformsWithItems(pubs)) files.set(`c/${k}/index.html`, renderCatalog({ items: pubs, author: author(), base, cat: k, normalize, staticSite: true, profile: config.siteProfile }));
     for (const x of items) files.set(`p/${x.pub.slug}/index.html`, detailPage(x, items, { staticSite: true }));
     // Slug cũ đã duyệt: trang chuyển hướng (meta refresh + canonical), chỉ khi sản phẩm còn công khai.
     for (const r of db.prepare('SELECT slug, draft_id FROM slug_redirect WHERE owner_id = ?').all(siteOwner())) {
@@ -1013,12 +1013,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     // ?cat= giữ tương thích cũ; đường dẫn chuẩn là /c/<nền tảng>/
     const cat = ctx.query.get('cat') || '';
     const items = publishedItems().map(x => x.pub);
-    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: PLATFORM_KEYS.includes(cat) ? cat : '', q: (ctx.query.get('q') || '').slice(0, 80), normalize }));
+    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: PLATFORM_KEYS.includes(cat) ? cat : '', q: (ctx.query.get('q') || '').slice(0, 80), normalize, profile: config.siteProfile }));
   });
   const categoryPage = (req, res, ctx) => {
     if (!PLATFORM_KEYS.includes(ctx.params.cat)) return publicHtml(res, 404, render404(config.publicBaseUrl));
     const items = publishedItems().map(x => x.pub);
-    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: ctx.params.cat, q: (ctx.query.get('q') || '').slice(0, 80), normalize }));
+    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: ctx.params.cat, q: (ctx.query.get('q') || '').slice(0, 80), normalize, profile: config.siteProfile }));
   };
   route('GET', '/c/:cat', categoryPage);
   route('GET', '/c/:cat/', categoryPage);

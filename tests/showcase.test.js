@@ -387,3 +387,72 @@ test('bento lấp kín hàng (6 cột: lớn = 3, nhỏ = 2); banner Nổi bật
   assert.equal((t.match(/ b-s dup"/g) || []).length, 1, 'đúng một thẻ trùng banner, chỉ hiện khi lọc');
   assert.match(t, /<div class="cosmos" aria-hidden="true">.*<i class="amb"><\/i><\/div>/);
 });
+
+describe('M9.9 hồ sơ tác giả, thông số kỹ thuật, nhật ký phát triển', () => {
+  let app, dir;
+  before(async () => {
+    const { writeFileSync } = await import('node:fs');
+    dir = mkdtempSync(join(tmpdir(), 'devorbit-prof-'));
+    const file = join(dir, 'p.json');
+    writeFileSync(file, JSON.stringify({ tagline: 'Làm web app và game <b>indie</b>.', contacts: [
+      { label: 'Email', url: 'mailto:a@example.org' }, { label: 'GitHub', url: 'https://github.com/a' }] }));
+    app = await boot({ SITE_PROFILE: file });
+    const a = await app.create('cong-cu', { platform: 'windows', status: 'released', tone: 'gold', stack: ['Rust', 'Win32 · Direct2D', 'macOS AppKit'],
+      changelog: [{ version: '2.9.2', date: '2026-12-12', notes: 'Bản sửa lỗi.' }, { version: '2.9.1', date: '2026-12-01', notes: 'Bản cũ.' }] });
+    const b = await app.create('web-app', { platform: 'web', status: 'released', stack: ['React 19'],
+      changelog: [{ date: '2026-12-16', notes: 'Đồng bộ đa tab.' }] });
+    const c = await app.create('khong-stack', { platform: 'game', status: 'in-development' });
+    for (const d of [a, b, c]) assert.equal((await app.approve(d.json.id)).status, 201);
+  });
+  after(async () => { await app.close(); rmSync(dir, { recursive: true, force: true }); });
+
+  test('hero: câu vai trò (đã escape) + nút liên hệ; mailto không mang rel, link ngoài có rel="me"', async () => {
+    const t = (await app.api('GET', '/')).text;
+    assert.match(t, /<p class="role">Làm web app và game &lt;b&gt;indie&lt;\/b&gt;\.<\/p>/);
+    assert.match(t, /<ul class="contact" aria-label="Liên hệ"><li><a class="btn ghost" href="mailto:a@example.org">Email<\/a><\/li><li><a class="btn ghost" href="https:\/\/github.com\/a" rel="noopener noreferrer me">GitHub<\/a>/);
+  });
+  test('nhật ký: chỉ mục có ngày, mới nhất trước, link tới #thay-doi; không có ở trang lọc', async () => {
+    const t = (await app.api('GET', '/')).text;
+    const log = t.match(/<ol class="log">(.*?)<\/ol>/s)[1];
+    assert.deepEqual([...log.matchAll(/datetime="([\d-]+)"/g)].map(m => m[1]), ['2026-12-16', '2026-12-12', '2026-12-01']);
+    assert.match(log, /\/p\/cong-cu#thay-doi">cong-cu<\/a> <code>v2\.9\.2<\/code>/);
+    assert.doesNotMatch((await app.api('GET', '/?cat=web')).text, /class="log"/);
+  });
+  test('thẻ: dòng mã phiên bản + 2 công nghệ đầu; thiếu dữ liệu thì không có dòng', async () => {
+    const t = (await app.api('GET', '/')).text;
+    assert.match(t, /<p class="spec" aria-label="Thông số">v2\.9\.2 · Rust · Win32 · Direct2D<\/p>/);
+    assert.match(t, /<p class="spec" aria-label="Thông số">React 19<\/p>/);
+    const card = t.match(/<li class="card[^"]*"[^>]*>(?:(?!<\/li>).)*\/p\/khong-stack(?:(?!<\/li>).)*<\/li>/s)[0];
+    assert.doesNotMatch(card, /class="spec"/);
+  });
+  test('chi tiết: khối Thông số kỹ thuật + mục lục; changelog không phiên bản chỉ hiện ngày', async () => {
+    const t = (await app.api('GET', '/p/cong-cu')).text;
+    const specs = t.match(/<dl class="specs">(.*?)<\/dl>/s)[1];
+    assert.match(specs, /<dt>Nền tảng<\/dt><dd>Windows · Đã phát hành<\/dd>/);
+    assert.match(specs, /<ul class="chips"><li>Rust<\/li><li>Win32 · Direct2D<\/li><li>macOS AppKit<\/li><\/ul>/);
+    assert.match(specs, /<dt>Cập nhật gần nhất<\/dt><dd>v2\.9\.2 · <time datetime="2026-12-12">12\/12\/2026<\/time><\/dd>/);
+    const w = (await app.api('GET', '/p/web-app')).text;
+    assert.match(w, /<li><time datetime="2026-12-16">16\/12\/2026<\/time> — Đồng bộ đa tab\.<\/li>/);
+    assert.doesNotMatch((await app.api('GET', '/p/khong-stack')).text, /id="thong-so"/);
+  });
+});
+
+describe('M9.9 kiểm tra dữ liệu hồ sơ / thông số', () => {
+  test('site-profile: chỉ https/mailto, nhãn ngắn; thiếu file => rỗng', async () => {
+    const { loadSiteProfile } = await import('../packages/domain/config.js');
+    const { writeFileSync } = await import('node:fs');
+    const d = mkdtempSync(join(tmpdir(), 'devorbit-p-')), f = join(d, 'p.json');
+    assert.deepEqual(loadSiteProfile(join(d, 'none.json')), { tagline: '', contacts: [] });
+    for (const url of ['javascript:alert(1)', 'http://x.org', 'https://x.org/" onclick="a', 'mailto:khong-co-a-cong'])
+      { writeFileSync(f, JSON.stringify({ contacts: [{ label: 'X', url }] })); assert.throws(() => loadSiteProfile(f), /site-profile/, url); }
+    writeFileSync(f, JSON.stringify({ tagline: 'x'.repeat(161) })); assert.throws(() => loadSiteProfile(f), /tagline/);
+    rmSync(d, { recursive: true, force: true });
+  });
+  test('stack ≤ 40 ký tự; mục thay đổi cần phiên bản hoặc ngày', () => {
+    const base = { slug: 'a', name: 'A', category: 'X', summary: 'S', body: 'B', state: 'published', approved: true, sample: false };
+    assert.deepEqual(projectPublic([{ ...base, stack: [' Rust '] }])[0].stack, ['Rust']);
+    assert.throws(() => projectPublic([{ ...base, stack: ['x'.repeat(41)] }]));
+    assert.throws(() => projectPublic([{ ...base, changelog: [{ notes: 'n' }] }]), /phiên bản hoặc ngày/);
+    assert.equal(projectPublic([{ ...base, changelog: [{ date: '2026-01-02', notes: 'n' }] }])[0].changelog[0].version, '');
+  });
+});

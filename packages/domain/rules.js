@@ -126,7 +126,13 @@ export function projectPublic(rows, hosts = []) {
       requirements: (p.requirements ?? []).slice(0, 8).map(s => field(s, 160)),
       limits: (p.limits ?? []).slice(0, 8).map(s => field(s, 200)),
       faq: (p.faq ?? []).slice(0, 10).map(f => ({ q: field(f.q, 160), a: field(f.a, 600) })),
-      changelog: (p.changelog ?? []).slice(0, 10).map(c => ({ version: field(c.version, 30), date: isoDate(c.date), notes: field(c.notes, 400) })),
+      // Web app không đánh số phiên bản: cho phép chỉ có ngày (nhưng phải có ít nhất một trong hai).
+      changelog: (p.changelog ?? []).slice(0, 10).map(c => {
+        if (!c?.version && !c?.date) throw Error('Mục thay đổi cần phiên bản hoặc ngày');
+        return { version: c.version ? field(c.version, 30) : '', date: isoDate(c.date), notes: field(c.notes, 400) };
+      }),
+      // Thông số kỹ thuật: ngôn ngữ / framework / nền tảng đọc từ repo, mỗi mục ngắn.
+      stack: (p.stack ?? []).slice(0, 8).map(s => field(s, 40)),
       downloads: (p.downloads ?? []).slice(0, 20).map(d => publicDownload(d, hosts))
     };
   });

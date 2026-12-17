@@ -1,8 +1,29 @@
 // DevOrbit · packages/domain · cấu hình theo môi trường
 // local: chạy 1 lệnh, loopback, demo. test: fixture + rules. prod: thiếu cấu hình => từ chối khởi động.
 import { fileURLToPath } from 'node:url';
+import { readFileSync, existsSync } from 'node:fs';
 
 const DEFAULT_DB = () => fileURLToPath(new URL('../../.local/devorbit.db', import.meta.url));
+const DEFAULT_PROFILE = () => fileURLToPath(new URL('../../site-profile.json', import.meta.url));
+
+// Hồ sơ công khai của tác giả (câu giới thiệu + kênh liên hệ chủ dự án tự cung cấp). Không phải bí mật.
+// SITE_PROFILE = đường dẫn file; local/prod mặc định đọc site-profile.json ở gốc repo nếu có; test chỉ đọc khi chỉ định.
+// Sai định dạng => từ chối khởi động (không âm thầm đăng nội dung lạ).
+export function loadSiteProfile(file) {
+  if (!file || !existsSync(file)) return { tagline: '', contacts: [] };
+  const raw = JSON.parse(readFileSync(file, 'utf8'));
+  const text = (v, max, what) => {
+    if (typeof v !== 'string' || !v.trim() || v.length > max) throw new Error(`site-profile: ${what} trống hoặc dài quá ${max} ký tự`);
+    return v.trim();
+  };
+  const tagline = raw.tagline ? text(raw.tagline, 160, 'tagline') : '';
+  const contacts = (Array.isArray(raw.contacts) ? raw.contacts : []).slice(0, 5).map(c => {
+    const url = text(c?.url, 200, 'url');
+    if (!/^(https:\/\/[^\s"'<>]+|mailto:[^\s"'<>@]+@[^\s"'<>@]+)$/.test(url)) throw new Error('site-profile: liên hệ chỉ nhận https:// hoặc mailto:');
+    return { label: text(c.label, 20, 'label'), url };
+  });
+  return { tagline, contacts };
+}
 
 export function loadConfig(env = process.env) {
   const mode = env.APP_MODE || 'local';
@@ -65,6 +86,7 @@ function optional(env) {
     // Trần sự kiện / phút cho mỗi (slug, loại) — chống bơm số liệu, không cần IP.
     analyticsRatePerMin: Math.max(1, Number(env.ANALYTICS_RATE_PER_MIN) || 300),
     siteAuthor: env.SITE_AUTHOR || '',
+    siteProfile: loadSiteProfile(env.SITE_PROFILE || (env.APP_MODE === 'test' ? '' : DEFAULT_PROFILE())),
     // Đăng nhập Google (M8): Client ID web từ Google Cloud Console. Chủ sở hữu khớp theo OWNER_UID (sub Google);
     // ở local được dùng OWNER_EMAIL (email đã xác minh) khi chưa biết sub. Không có => chỉ token mock (local).
     googleClientId: (env.GOOGLE_CLIENT_ID || '').trim(),

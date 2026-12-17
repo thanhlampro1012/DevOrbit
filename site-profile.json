@@ -1,0 +1,8 @@
+{
+  "tagline": "Làm web app, công cụ Windows và game indie bằng TypeScript, Rust, .NET và Godot.",
+  "contacts": [
+    { "label": "Email", "url": "mailto:thanhlampro1012@gmail.com" },
+    { "label": "Facebook", "url": "https://www.facebook.com/1012.thanhlam/" },
+    { "label": "GitHub", "url": "https://github.com/thanhlampro1012" }
+  ]
+}

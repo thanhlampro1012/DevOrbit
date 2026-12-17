@@ -81,13 +81,36 @@ ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công b�
 <footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}</p></footer></body></html>`;
 }
 
+// Dòng mã nhỏ trên thẻ: phiên bản mới nhất (nếu có) + 2 công nghệ đầu — chỉ dữ liệu đã duyệt.
+function specLine(p) {
+  const v = (p.changelog || []).find(c => c.version)?.version;
+  const parts = [v ? 'v' + v.replace(/^v/i, '') : '', ...(p.stack || []).slice(0, 2)].filter(Boolean);
+  return parts.length ? `<p class="spec" aria-label="Thông số">${parts.map(h).join(' · ')}</p>` : '';
+}
+function vnDate(d) { return d.split('-').reverse().join('/'); }
+function clip(s, n) { return s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n) > n * 0.6 ? s.lastIndexOf(' ', n) : n).replace(/[,;:.\s]+$/, '') + '…'; }
+// Nhật ký phát triển: các mục thay đổi có ngày của mọi sản phẩm đã duyệt, mới nhất trước.
+function devLog(items, base, max = 6) {
+  const rows = items.flatMap(p => (p.changelog || []).filter(c => c.date).map(c => ({ p, c })))
+    .sort((a, b) => b.c.date.localeCompare(a.c.date) || a.p.name.localeCompare(b.p.name, 'vi')).slice(0, max);
+  if (!rows.length) return '';
+  return `<section aria-labelledby="nhat-ky"><h2 id="nhat-ky">Nhật ký phát triển</h2><ol class="log">${rows.map(({ p, c }) => `<li class="tone-${h(p.tone || 'blue')}">
+    <time datetime="${h(c.date)}">${h(vnDate(c.date))}</time><p><a href="${h(abs(base, '/p/' + p.slug))}#thay-doi">${h(p.name)}</a>${c.version ? ` <code>v${h(c.version.replace(/^v/i, ''))}</code>` : ''}</p>
+    <p>${h(clip(c.notes, 150))}</p></li>`).join('')}</ol></section>`;
+}
+// Liên hệ: chỉ link chủ dự án tự khai (https/mailto đã kiểm ở config).
+function contactList(contacts) {
+  if (!contacts?.length) return '';
+  return `<ul class="contact" aria-label="Liên hệ">${contacts.map(c => `<li><a class="btn ghost" href="${h(c.url)}"${c.url.startsWith('mailto:') ? '' : ' rel="noopener noreferrer me"'}>${h(c.label)}</a></li>`).join('')}</ul>`;
+}
+
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
 function card(p, base, extra = '', linkAttr = '', cls = '') {
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
   return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
     <h3><a href="${h(abs(base, '/p/' + p.slug))}"${linkAttr}>${h(p.name)}</a></h3>
     <p>${h(p.summary)}</p>
-    <p>${badge(PLATFORM_LABEL[p.platform])} ${badge(STATUS_LABEL[p.status], 'st-' + p.status)}</p></li>`;
+    ${specLine(p)}<p>${badge(PLATFORM_LABEL[p.platform])} ${badge(STATUS_LABEL[p.status], 'st-' + p.status)}</p></li>`;
 }
 
 // Banner "Nổi bật" kiểu poster phim: nền là chính ảnh bìa phóng lớn + làm mờ (trải hết bề ngang), ảnh bìa nét đứng nguyên
@@ -124,7 +147,7 @@ export function bentoSizes(n) {
 export function catalogOrder(items) {
   return [...items].sort((a, b) => (b.featured - a.featured) || (a.order - b.order) || a.name.localeCompare(b.name, 'vi'));
 }
-export function renderCatalog({ items, author, base, cat = '', q = '', normalize, staticSite = false }) {
+export function renderCatalog({ items, author, base, cat = '', q = '', normalize, staticSite = false, profile = null }) {
   const sorted = catalogOrder(items);
   const featured = sorted.find(p => p.featured) || null;
   const nq = staticSite ? '' : normalize(q || '');
@@ -146,7 +169,7 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
   // Số liệu đếm thẳng từ danh sách đã duyệt — không số ước đoán.
   const released = items.filter(p => p.status === 'released').length;
   const stats = items.length ? `<ul class="stats" aria-label="Tổng quan"><li><b>${items.length}</b>sản phẩm</li><li><b>${present.size}</b>nền tảng</li>${released ? `<li><b>${released}</b>đã phát hành</li>` : ''}</ul>` : '';
-  const body = `<section class="hero">${ORBITS}<h1 class="glow-title">${h(author || 'Sản phẩm')}</h1><p>Các sản phẩm đã phát hành và đang phát triển.</p>${stats}<span class="cue" aria-hidden="true"></span></section>
+  const body = `<section class="hero">${ORBITS}<h1 class="glow-title">${h(author || 'Sản phẩm')}</h1><p class="role">${h(profile?.tagline || 'Các sản phẩm đã phát hành và đang phát triển.')}</p>${contactList(profile?.contacts)}${stats}<span class="cue" aria-hidden="true"></span></section>
   ${featured && !cat && !q ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">Nổi bật</h2>${poster(featured, base)}</section>` : ''}
   <section aria-labelledby="danh-muc"><h2 id="danh-muc">Danh mục</h2>
   <nav aria-label="Lọc theo nền tảng"><ul class="filters">${filters}</ul></nav>
@@ -156,7 +179,8 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
   <p class="count" role="status" data-total="${items.length}">${shown} / ${items.length} sản phẩm</p>
   ${inCat.length ? `<ul class="grid bento${shown < inCat.length ? ' flat' : ''}">${inCat.map(p => card(p, base, ` data-k="${h(key(p))}"${hit(p) ? '' : ' hidden'}`, '', dupOf(p) ? ' b-s dup' : ' b-' + sizes[si++])).join('')}</ul>` : ''}
   <p class="empty"${shown ? ' hidden' : ''}>Chưa có sản phẩm phù hợp.</p>
-  </section>`;
+  </section>
+  ${!cat && !q ? devLog(items, base) : ''}`;
   const desc = items.length ? `${items.length} sản phẩm của ${author || 'tác giả'}` : 'Chưa có sản phẩm nào được công bố.';
   const title = (author || 'DevOrbit') + ' · ' + (cat ? 'Sản phẩm ' + PLATFORM_LABEL[cat] : 'Sản phẩm');
   // Ảnh khi chia sẻ link (Messenger, Zalo…): ảnh bìa thật của sản phẩm nổi bật / sản phẩm đầu tiên của danh mục.
@@ -223,6 +247,19 @@ function downloadsBlock(downloads) {
     <p><small>Chỉ hiển thị liên kết đã kiểm tra. Nhấp tải không đảm bảo cài đặt thành công trên mọi máy.</small></p></section>`;
 }
 
+// Thông số kỹ thuật: bảng ngắn từ dữ liệu đã duyệt (nền tảng, công nghệ, phiên bản, mã nguồn).
+function specsBlock(p) {
+  if (!p.stack?.length) return '';
+  const last = (p.changelog || []).find(c => c.version || c.date);
+  const rows = [
+    ['Nền tảng', h(PLATFORM_LABEL[p.platform]) + ' · ' + h(STATUS_LABEL[p.status])],
+    ['Công nghệ', `<ul class="chips">${p.stack.map(x => `<li>${h(x)}</li>`).join('')}</ul>`],
+    last ? ['Cập nhật gần nhất', [last.version && 'v' + h(last.version.replace(/^v/i, '')), last.date && `<time datetime="${h(last.date)}">${h(vnDate(last.date))}</time>`].filter(Boolean).join(' · ')] : null,
+    p.source ? ['Mã nguồn', `<a href="${h(p.source)}" rel="noopener noreferrer">${h(p.source.replace(/^https:\/\//, ''))}</a>`] : null
+  ].filter(Boolean);
+  return `<section aria-labelledby="thong-so"><h2 id="thong-so">Thông số kỹ thuật</h2><dl class="specs">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`;
+}
+
 // Thẻ nhỏ "← Trước / Tiếp theo →" (ảnh bìa + tên). Thứ tự thuộc tính giữ nguyên để phím ←/→ và test cũ tìm được.
 function pnLink(p, base, dir) {
   const href = h(abs(base, '/p/' + p.slug));
@@ -252,7 +289,7 @@ export function renderDetail({ pub, downloads = [], related = [], prev = null, n
   // Mục lục dính: chỉ các mục thật sự có trên trang; ít hơn 3 mục thì không cần.
   const tocItems = [
     pub.video && ['video', 'Video'], pub.media.length && ['gallery', 'Ảnh'], pub.features.length && ['loi-ich', 'Lợi ích'], ['gioi-thieu', 'Giới thiệu'],
-    pub.gettingStarted.length && ['bat-dau', 'Bắt đầu'], downloads.length && ['tai', 'Bản tải'], pub.faq.length && ['faq', 'Hỏi đáp']
+    pub.stack?.length && ['thong-so', 'Thông số'], pub.gettingStarted.length && ['bat-dau', 'Bắt đầu'], downloads.length && ['tai', 'Bản tải'], pub.faq.length && ['faq', 'Hỏi đáp']
   ].filter(Boolean);
   const toc = tocItems.length >= 3 ? `<nav class="toc" aria-label="Mục trong trang"><ul>${tocItems.map(([id, label]) => `<li><a href="#${id}">${label}</a></li>`).join('')}</ul></nav>` : '';
   // Nút chính dính đáy màn hình trên điện thoại (cùng link, cùng sự kiện đo với nút ở hero).
@@ -271,12 +308,13 @@ export function renderDetail({ pub, downloads = [], related = [], prev = null, n
   ${galleryBlock(pub)}
   ${pub.features.length ? `<section aria-labelledby="loi-ich"><h2 id="loi-ich">Lợi ích</h2><ul class="features">${pub.features.map(f => `<li>${h(f)}</li>`).join('')}</ul></section>` : ''}
   <section aria-labelledby="gioi-thieu"><h2 id="gioi-thieu">Giới thiệu</h2>${pub.body.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean).map(s => `<p>${h(s)}</p>`).join('')}</section>
+  ${specsBlock(pub)}
   ${list('Cách bắt đầu', 'bat-dau', pub.gettingStarted)}
   ${pub.requirements.length ? folded('yeu-cau', 'Yêu cầu máy', `<ul>${pub.requirements.map(x => `<li>${h(x)}</li>`).join('')}</ul>`) : ''}
   ${list('Giới hạn hiện tại', 'gioi-han', pub.limits)}
   ${downloadsBlock(downloads)}
   ${pub.faq.length ? `<section aria-labelledby="faq"><h2 id="faq">Câu hỏi thường gặp</h2>${pub.faq.map(f => `<details><summary>${h(f.q)}</summary><p>${h(f.a)}</p></details>`).join('')}</section>` : ''}
-  ${pub.changelog.length ? folded('thay-doi', 'Thay đổi phiên bản', `<ul>${pub.changelog.map(c => `<li><strong>${h(c.version)}</strong>${c.date ? ' · ' + h(c.date) : ''} — ${h(c.notes)}</li>`).join('')}</ul>`) : ''}
+  ${pub.changelog.length ? folded('thay-doi', 'Thay đổi phiên bản', `<ul>${pub.changelog.map(c => `<li>${c.version ? `<strong>${h(c.version)}</strong>` : ''}${c.version && c.date ? ' · ' : ''}${c.date ? `<time datetime="${h(c.date)}">${h(vnDate(c.date))}</time>` : ''} — ${h(c.notes)}</li>`).join('')}</ul>`) : ''}
   <section aria-labelledby="chia-se"><h2 id="chia-se">Chia sẻ</h2>
     <label for="share-url">Đường dẫn</label> <input id="share-url" class="share-url" readonly value="${h(url)}">
     <button type="button" class="share-btn" data-ev="share" data-url="${h(url)}" data-title="${h(pub.name)}" hidden>Chia sẻ / sao chép</button></section>
