@@ -223,7 +223,7 @@ describe('M5.1 xuất site tĩnh', () => {
     assert.equal(r.status, 201);
     created.push(r.json.dir);
     const dir = r.json.dir;
-    for (const f of ['index.html', 'c/web/index.html', 'c/windows/index.html', 'p/happy/index.html', 'p/pet/index.html', 'p/happy-meal/index.html', '404.html', 'public.css', 'public.js', 'sitemap.xml', 'robots.txt', 'manifest.json'])
+    for (const f of ['index.html', 'c/web/index.html', 'c/windows/index.html', 'p/happy/index.html', 'p/pet/index.html', 'p/happy-meal/index.html', '404.html', 'public.css', 'public.js', 'theme.js', 'sitemap.xml', 'robots.txt', 'manifest.json'])
       assert.ok(existsSync(join(dir, f)), f);
     assert.ok(!existsSync(join(dir, 'p/nhap-rieng')) && !existsSync(join(dir, 'p/go-roi')));
     assert.ok(!existsSync(dir + '.tmp'));
@@ -273,7 +273,7 @@ describe('M5.1 xuất site tĩnh', () => {
       }
       assert.deepEqual(bad, []);
       assert.deepEqual([...seen].map(u => u.slice(local.length)).sort(),
-        ['', 'c/web/', 'c/windows/', 'en/', 'en/c/web/', 'en/c/windows/', 'en/p/happy', 'en/p/pet', 'p/happy', 'p/pet', 'public.css', 'public.js']);
+        ['', 'c/web/', 'c/windows/', 'en/', 'en/c/web/', 'en/c/windows/', 'en/p/happy', 'en/p/pet', 'p/happy', 'p/pet', 'public.css', 'public.js', 'theme.js']);
       // slug cũ đã duyệt (không được link tới) vẫn mở được và chuyển sang slug mới
       const old = await fetch(local + 'p/happy-meal/');
       assert.equal(old.status, 200);

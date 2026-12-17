@@ -5,6 +5,36 @@
 // - Trang trí: trường sao canvas, hiện dần khi cuộn, card nghiêng theo chuột, thanh tiến độ (tắt khi giảm chuyển động).
 (function () {
   'use strict';
+  // ---- Giao diện sáng/tối: lựa chọn đã lưu > cài đặt hệ thống. Tắt JS => giao diện tối mặc định, nút ẩn. ----
+  var THEME_KEY = 'devorbit-theme', html = document.documentElement, wakeStars = null;
+  var lightMq = window.matchMedia && matchMedia('(prefers-color-scheme: light)');
+  var savedTheme = function () { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } };
+  var isLight = function () { return html.getAttribute('data-theme') === 'light'; };
+  var themeBtn = document.querySelector('.theme');
+  // theme.js (script chặn trong <head>) đã đặt data-theme trước khi trang vẽ; ở đây chỉ đổi khi bấm nút/hệ thống đổi.
+  var setTheme = function (t) {
+    if (html.getAttribute('data-theme') !== t) {
+      // Đổi tức thì: tắt transition trong lúc đổi, ép tính lại style rồi bật lại — không có nút/nền "chuyển màu dần"
+      html.classList.add('theme-swap'); html.setAttribute('data-theme', t);
+      void document.body.offsetHeight; html.classList.remove('theme-swap');
+    }
+    if (themeBtn) {
+      // Nhãn nói việc nút SẼ làm (chuyển sang giao diện kia)
+      var label = themeBtn.getAttribute(t === 'light' ? 'data-dark' : 'data-light');
+      themeBtn.setAttribute('aria-label', label); themeBtn.title = label;
+    }
+    if (t === 'dark' && wakeStars) wakeStars();
+  };
+  setTheme(html.getAttribute('data-theme') || savedTheme() || (lightMq && lightMq.matches ? 'light' : 'dark'));
+  if (lightMq && lightMq.addEventListener) lightMq.addEventListener('change', function (e) { if (!savedTheme()) setTheme(e.matches ? 'light' : 'dark'); });
+  if (themeBtn) {
+    themeBtn.hidden = false;
+    themeBtn.addEventListener('click', function () {
+      var t = isLight() ? 'dark' : 'light';
+      try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* chế độ riêng tư: chỉ đổi cho trang này */ }
+      setTheme(t);
+    });
+  }
   // ---- Đo lường tùy chọn (M5.2) ----
   // Chỉ chạy khi trang có data-analytics (chủ sở hữu bật đo lường; preview không bao giờ có).
   // Gửi {slug, loại, mã chiến dịch}; không cookie, không định danh. Tôn trọng Do-Not-Track / GPC.
@@ -228,7 +258,7 @@
         paintSky();
       };
       var frame = function (now) {
-        if (!run) { looping = false; return; }
+        if (!run || isLight()) { looping = false; return; } // giao diện sáng: không có trời sao, dừng vẽ
         var dt = Math.min(64, now - (last || now)); last = now;
         g.clearRect(0, 0, W, H);
         var w = 0;
@@ -270,6 +300,7 @@
         }
         requestAnimationFrame(frame);
       };
+      wakeStars = function () { if (!looping && run) { looping = true; last = 0; requestAnimationFrame(frame); } };
       resize(); window.addEventListener('resize', resize, { passive: true });
       document.addEventListener('visibilitychange', function () {
         run = !document.hidden; if (run && !looping) { looping = true; last = 0; requestAnimationFrame(frame); }

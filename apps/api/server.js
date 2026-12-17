@@ -165,6 +165,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     files.set('404.html', render404(base));
     files.set('public.css', readFileSync(join(PUBLIC_DIR, 'public.css'), 'utf8'));
     files.set('public.js', readFileSync(join(PUBLIC_DIR, 'public.js'), 'utf8'));
+    files.set('theme.js', readFileSync(join(PUBLIC_DIR, 'theme.js'), 'utf8'));
     files.set('sitemap.xml', sitemapXml(items));
     files.set('robots.txt', robotsTxt());
     const manifest = {
@@ -1112,7 +1113,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
         const STATIC = {
           '/admin': [ADMIN_DIR, 'index.html'], '/admin/': [ADMIN_DIR, 'index.html'],
           '/app.js': [ADMIN_DIR, 'app.js'], '/app.css': [ADMIN_DIR, 'app.css'],
-          '/public.js': [PUBLIC_DIR, 'public.js'], '/public.css': [PUBLIC_DIR, 'public.css']
+          '/public.js': [PUBLIC_DIR, 'public.js'], '/theme.js': [PUBLIC_DIR, 'theme.js'], '/public.css': [PUBLIC_DIR, 'public.css']
         };
         if (method === 'GET' && STATIC[path]) {
           const [dir, file] = STATIC[path];

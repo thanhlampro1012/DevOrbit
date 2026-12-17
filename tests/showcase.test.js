@@ -206,6 +206,7 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     assert.match((await app.api('GET', '/admin')).text, /app\.js/);
     assert.equal((await app.api('GET', '/public.css')).status, 200);
     assert.match((await app.api('GET', '/public.js')).headers.get('content-type'), /javascript/);
+    assert.match((await app.api('GET', '/theme.js')).headers.get('content-type'), /javascript/);
   });
   test('HEAD trả cùng mã như GET, không body (uptime monitor/link checker)', async () => {
     for (const [path, code] of [['/', 200], ['/admin', 200], ['/public.css', 200], ['/robots.txt', 200], ['/p/desktop-pet', 200], ['/p/khong-co', 404]]) {
@@ -598,6 +599,9 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
     assert.match(vi, /<html lang="vi">/); assert.match(vi, /Tóm tắt song-ngu/); assert.match(vi, /Lợi ích một/);
     assert.match(en, /<html lang="en">/); assert.match(en, /English summary/); assert.match(en, /First benefit/); assert.match(en, /English note/);
     assert.match(en, /Dec 17, 2026/); assert.doesNotMatch(en, /Tóm tắt song-ngu/);
+    // M10.5: nút sáng/tối ẩn khi tắt JS (không thành nút vô tác dụng), nhãn theo ngôn ngữ trang
+    assert.match(vi, /<button class="theme" type="button" hidden aria-label="Chuyển sang giao diện sáng"/);
+    assert.match(en, /<button class="theme" type="button" hidden aria-label="Switch to light theme" data-light="Switch to light theme" data-dark="Switch to dark theme"/);
     for (const [page, other] of [[vi, '/en/p/song-ngu'], [en, '/p/song-ngu']]) {
       assert.match(page, /hreflang="vi" href="[^"]*\/p\/song-ngu"/); assert.match(page, /hreflang="en" href="[^"]*\/en\/p\/song-ngu"/);
       assert.match(page, new RegExp(`<a class="lang" href="[^"]*${other.replace(/\//g, '\\/')}"`));

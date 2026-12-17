@@ -18,7 +18,7 @@ const STATUS_EN = { released: 'Released', beta: 'Beta', 'in-development': 'In de
 const T = {
   vi: {
     skip: 'Bỏ qua tới nội dung', brandSub: ' — nơi trưng bày sản phẩm mình tự làm', mainNav: 'Điều hướng chính', products: 'Sản phẩm',
-    switchTo: 'en', switchShort: 'EN', switchLabel: 'Read in English', orbitCap: 'Mỗi chấm là một sản phẩm ·', specs: 'Thông số',
+    switchTo: 'en', switchShort: 'EN', switchLabel: 'Read in English', toLight: 'Chuyển sang giao diện sáng', toDark: 'Chuyển sang giao diện tối', orbitCap: 'Mỗi chấm là một sản phẩm ·', specs: 'Thông số',
     devLog: 'Nhật ký phát triển', desktop: 'Ứng dụng máy tính', projects: n => `${n} dự án`, aboutMe: 'Về mình', techUsed: 'Công nghệ đã dùng',
     contact: 'Liên hệ', viewDetails: 'Xem chi tiết', all: 'Tất cả', filterBy: 'Lọc theo nền tảng', overview: 'Tổng quan',
     nProducts: 'sản phẩm', nPlatforms: 'nền tảng', nReleased: 'đã phát hành', eyebrow: 'Trưng bày sản phẩm mình tự làm',
@@ -38,7 +38,7 @@ const T = {
   },
   en: {
     skip: 'Skip to content', brandSub: ' — a showcase of things I build', mainNav: 'Main navigation', products: 'Products',
-    switchTo: 'vi', switchShort: 'VI', switchLabel: 'Đọc bằng tiếng Việt', orbitCap: 'Each dot is one product ·', specs: 'Specs',
+    switchTo: 'vi', switchShort: 'VI', switchLabel: 'Đọc bằng tiếng Việt', toLight: 'Switch to light theme', toDark: 'Switch to dark theme', orbitCap: 'Each dot is one product ·', specs: 'Specs',
     devLog: 'Development log', desktop: 'Desktop apps', projects: n => `${n} project${n === 1 ? '' : 's'}`, aboutMe: 'About me', techUsed: 'Tech I use',
     contact: 'Contact', viewDetails: 'View details', all: 'All', filterBy: 'Filter by platform', overview: 'Overview',
     nProducts: 'products', nPlatforms: 'platforms', nReleased: 'released', eyebrow: 'Things I design and build',
@@ -149,6 +149,11 @@ function ghProfile(base) {
   return m ? 'https://github.com/' + m[1] : '';
 }
 // path: đường dẫn trang không kèm tiền tố ngôn ngữ => canonical, hreflang và nút đổi ngôn ngữ (alt=false: trang không có bản kia).
+// Nút sáng/tối: hidden khi tắt JS (không thành nút vô tác dụng); public.js bật và gắn nhãn theo giao diện hiện tại.
+// Hai biểu tượng SVG, CSS chỉ hiện một: đang tối => mặt trời (bấm để sáng), đang sáng => mặt trăng.
+const THEME_BTN = (t) => `<button class="theme" type="button" hidden aria-label="${t.toLight}" data-light="${t.toLight}" data-dark="${t.toDark}">`
+  + '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>'
+  + '<svg class="moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.6A8.3 8.3 0 0 1 9.4 4a8.3 8.3 0 1 0 10.6 10.6z"/></svg></button>';
 function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null, tone = '', author = '', lang = 'vi', alt = true }) {
   const gh = ghProfile(base), t = T[L(lang)], canonical = link(base, lang, path), other = link(base, t.switchTo, path);
   const meta = [
@@ -171,12 +176,12 @@ function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'i
   return `<!doctype html><html lang="${L(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${meta}
 ${FAVICON}
-<link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/public.js'))}" defer blocking="render"></script>${preview ? '' : prefetchRules(base)}</head>
+<link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/theme.js'))}"></script><script src="${h(abs(base, '/public.js'))}" defer blocking="render"></script>${preview ? '' : prefetchRules(base)}</head>
 <body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}${COUNTER && !preview ? ` data-gc="${h(COUNTER + '/count')}"` : ''}><a class="skip" href="#main">${t.skip}</a>
 <div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
 <header class="site"><div class="bar"><a class="brand" href="${h(link(base, lang, '/'))}">${LOGO}<span>DevOrbit</span><span class="brand-sub">${t.brandSub}</span></a>
-<nav class="site-nav" aria-label="${t.mainNav}"><a href="${h(link(base, lang, '/'))}#danh-muc">${t.products}</a>${gh ? `<a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${alt && !preview ? `<a class="lang" href="${h(other)}" hreflang="${t.switchTo}" lang="${t.switchTo}" aria-label="${t.switchLabel}"><span>${t.switchShort}</span></a>` : ''}</nav></div></header>
+<nav class="site-nav" aria-label="${t.mainNav}"><a href="${h(link(base, lang, '/'))}#danh-muc">${t.products}</a>${gh ? `<a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${alt && !preview ? `<a class="lang" href="${h(other)}" hreflang="${t.switchTo}" lang="${t.switchTo}" aria-label="${t.switchLabel}"><span>${t.switchShort}</span></a>` : ''}${THEME_BTN(t)}</nav></div></header>
 <main id="main">${body}</main>
 <footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}</p></footer></body></html>`;
 }

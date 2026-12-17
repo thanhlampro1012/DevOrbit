@@ -120,6 +120,14 @@ def run_public(browser):
                 page.goto(BASE + '/p/happy-meal')
                 seen, bad = focus_walk(page)
                 check('focus nhìn thấy trên mọi phần tử (Tab)', seen >= 8 and not bad, f'{seen} phần tử; thiếu: {bad}')
+                # M10.5: hệ thống sáng => trang sáng; bấm nút => tối, nhớ qua lần tải sau; bấm lại => sáng
+                theme = lambda: page.evaluate("document.documentElement.dataset.theme")
+                btn = page.locator('.theme')
+                check('nút sáng/tối hiện khi có JS, theo hệ thống', btn.is_visible() and theme() == 'light', theme())
+                btn.click(); page.reload(); page.wait_for_load_state('load')
+                check('đổi sang tối và nhớ sau khi tải lại', theme() == 'dark' and 'sáng' in (btn.get_attribute('aria-label') or ''), btn.get_attribute('aria-label'))
+                page_checks(page, '/p/happy-meal chọn tối trên hệ thống sáng', 'dark')
+                btn.click(); check('bấm lại => sáng', theme() == 'light')
             ctx.close()
 
 def run_lightbox_video(browser):

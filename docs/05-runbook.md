@@ -187,6 +187,12 @@ Lỗi hay gặp:
   - Desktop Pet: chạy `scripts/package.ps1` trong repo của app.
   - Khai báo `size` và `sha256` của file đã đăng trong `downloads`.
 
+- **Giao diện sáng/tối (M10.5).**
+  - `apps/public/theme.js` là script chặn rất nhỏ trong `<head>`. Nó đặt `html[data-theme]` trước khi trang vẽ, theo thứ tự: lựa chọn đã lưu (`localStorage` khoá `devorbit-theme`), rồi cài đặt hệ thống.
+  - Nút ☀/☾ trên thanh menu do `public.js` bật lên. Khi tắt JS, nút ẩn và trang giữ giao diện tối.
+  - Màu giao diện sáng nằm trong khối `M10.5` cuối `public.css`. Thêm màu viết cứng mới cho nền tối thì nhớ thêm luật `[data-theme="light"]` tương ứng.
+  - Test trình duyệt kiểm tương phản AA ở cả hai chế độ.
+
 ## 7d. Đếm lượt xem trang live (GoatCounter, M10.2)
 
 Trang GitHub Pages là file tĩnh nên bộ đếm `ANALYTICS_ENABLED` trong server không nhận được lượt xem từ khách. Trang live đếm qua GoatCounter: miễn phí cho cá nhân, không cookie, không cần hỏi đồng ý.
