@@ -348,6 +348,26 @@ test('tải trước trang đích: chỉ site HTTPS, chỉ link dưới base, kh
   assert.match(publicCsp(), /script-src 'self';/); // site http (không có luật tải trước) => không thêm từ khóa
 });
 
+test('đếm lượt xem GoatCounter: chỉ khi có mã site; mọi trang công khai có data-gc, preview thì không; CSP thêm đúng host', async () => {
+  const { renderCatalog, renderDetail, render404, publicCsp, setSiteCounter } = await import('../apps/api/public-site.js');
+  const { normalize } = await import('../packages/domain/rules.js');
+  const [pub] = projectPublic([{ slug: 'a', name: 'A', category: 'X', summary: 'S', body: 'B', platform: 'web', state: 'published', approved: true, sample: false }]);
+  const base = 'https://me.github.io/DevOrbit/';
+  const pages = () => [renderCatalog({ items: [pub], base, normalize, staticSite: true }), renderDetail({ pub, base }), render404(base)];
+  try {
+    for (const t of pages()) assert.doesNotMatch(t, /data-gc|đếm ẩn danh/);
+    assert.doesNotMatch(publicCsp(), /goatcounter/);
+    setSiteCounter('lam-dev');
+    for (const t of pages()) {
+      assert.match(t, /<body[^>]* data-gc="https:\/\/lam-dev\.goatcounter\.com\/count">/);
+      assert.match(t, /<span>Lượt xem được đếm ẩn danh, không cookie<\/span>/);
+    }
+    assert.doesNotMatch(renderDetail({ pub, base, preview: true }), /data-gc|đếm ẩn danh/); // bản xem trước không bao giờ đếm
+    assert.match(publicCsp(['cdn.example.org']), /img-src 'self' data: https:\/\/cdn\.example\.org https:\/\/lam-dev\.goatcounter\.com;/);
+    assert.doesNotMatch(publicCsp(), /connect-src|script-src[^;]*goatcounter/); // chỉ ảnh, không script/kết nối ngoài
+  } finally { setSiteCounter(''); }
+});
+
 test('mục phụ (yêu cầu máy, thay đổi phiên bản) gập trong details, tiêu đề vẫn là h2 có id', async () => {
   const { renderDetail } = await import('../apps/api/public-site.js');
   const [pub] = projectPublic([{ slug: 'a', name: 'A', category: 'X', summary: 'S', body: 'B', platform: 'windows', state: 'published', approved: true, sample: false,
@@ -482,7 +502,10 @@ describe('M9.9 kiểm tra dữ liệu hồ sơ / thông số', () => {
     const { loadSiteProfile } = await import('../packages/domain/config.js');
     const { writeFileSync } = await import('node:fs');
     const d = mkdtempSync(join(tmpdir(), 'devorbit-p-')), f = join(d, 'p.json');
-    assert.deepEqual(loadSiteProfile(join(d, 'none.json')), { tagline: '', contacts: [], about: [] });
+    assert.deepEqual(loadSiteProfile(join(d, 'none.json')), { tagline: '', contacts: [], about: [], goatcounter: '' });
+    writeFileSync(f, JSON.stringify({ goatcounter: ' Lam-Dev ' })); assert.equal(loadSiteProfile(f).goatcounter, 'lam-dev');
+    for (const goatcounter of ['a.evil.com/x', 'x"><b', '-ab', 'ab-', 'x'.repeat(51)])
+      { writeFileSync(f, JSON.stringify({ goatcounter })); assert.throws(() => loadSiteProfile(f), /goatcounter/, goatcounter); }
     writeFileSync(f, JSON.stringify({ about: 'Đoạn một\n  tiếp.\n\nĐoạn hai.' })); assert.deepEqual(loadSiteProfile(f).about, ['Đoạn một tiếp.', 'Đoạn hai.']);
     writeFileSync(f, JSON.stringify({ about: 'a\n\nb\n\nc\n\nd' })); assert.throws(() => loadSiteProfile(f), /about/);
     writeFileSync(f, JSON.stringify({ about: 'x'.repeat(401) })); assert.throws(() => loadSiteProfile(f), /about/);

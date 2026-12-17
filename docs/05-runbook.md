@@ -175,6 +175,21 @@ Lỗi hay gặp:
   - `about`: tối đa 3 đoạn, mỗi đoạn ≤ 400 ký tự, các đoạn cách nhau bằng một dòng trống.
   - Chưa có `about` thì trang chủ chỉ hiện khối "Công nghệ đã dùng", gộp từ stack của các sản phẩm đã duyệt.
 
+## 7d. Đếm lượt xem trang live (GoatCounter, M10.2)
+
+Trang GitHub Pages là file tĩnh nên bộ đếm `ANALYTICS_ENABLED` trong server không nhận được lượt xem từ khách. Trang live đếm qua GoatCounter: miễn phí cho cá nhân, không cookie, không cần hỏi đồng ý.
+
+1. Đăng ký ở <https://www.goatcounter.com/signup>. Chọn mã site (ví dụ `lam-dev`), bảng số liệu sẽ nằm ở `https://<mã>.goatcounter.com`.
+2. Ghi mã vào `site-profile.json`: `"goatcounter": "<mã>"`. Mã chỉ gồm chữ thường, số và gạch ngang; sai định dạng thì server từ chối khởi động.
+3. Build, duyệt, deploy, smoke rồi đăng Pages như mục 6–7.
+
+Cách hoạt động:
+
+- Mọi trang công khai có `data-gc`, riêng bản xem trước thì không. `public.js` tải một ảnh 1×1 từ `<mã>.goatcounter.com/count` kèm đường dẫn, tiêu đề, trang dẫn tới và cỡ màn hình. Không tải script ngoài; CSP chỉ thêm host đó vào `img-src`.
+- Không gửi gì khi: khách bật Do-Not-Track/GPC, trang đang được tải trước, hoặc chạy trên `localhost`/`127.*`. Trình duyệt tự động gửi kèm `b=153` để GoatCounter loại khỏi thống kê.
+- Footer ghi "Lượt xem được đếm ẩn danh, không cookie".
+- Tắt đếm: xóa `goatcounter` khỏi hồ sơ rồi đăng lại.
+
 ## 8. Biến môi trường
 
 Xem `.env.example`. File này ghi rõ phạm vi (local, test hoặc prod), biến nào bắt buộc và giá trị mẫu. Không có bí mật thật trong file.

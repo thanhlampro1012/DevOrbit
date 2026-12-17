@@ -21,7 +21,18 @@
       fetch(ep, { method: 'POST', body: body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(function () {});
     } catch (x) { /* đo lường không được làm hỏng trang */ }
   }
-  function pageView() { track('page_view'); }
+  // ---- Đếm lượt xem (GoatCounter) ----
+  // data-gc chỉ có khi chủ dự án điền mã site; preview không bao giờ có. Mỗi lần xem trang tải một ảnh 1×1 kèm đường dẫn,
+  // tiêu đề, trang dẫn tới, cỡ màn hình — không cookie, không định danh. Bỏ qua khi khách bật DNT/GPC hoặc chạy trên máy local.
+  // Trình duyệt tự động gửi kèm b=153 để GoatCounter loại khỏi thống kê (như count.js chính thức).
+  var gc = document.body.getAttribute('data-gc');
+  function countView() {
+    if (!gc || optOut || /^(localhost|127\.|\[::1\]$)/.test(location.hostname)) return;
+    var q = { p: location.pathname, t: document.title, r: document.referrer, s: [screen.width, screen.height, window.devicePixelRatio || 1].join(','), rnd: Math.random().toString(36).slice(2, 8) };
+    if (navigator.webdriver) q.b = 153;
+    try { new Image().src = gc + '?' + new URLSearchParams(q).toString(); } catch (x) { /* đo lường không được làm hỏng trang */ }
+  }
+  function pageView() { track('page_view'); countView(); }
   if (document.prerendering) document.addEventListener('prerenderingchange', pageView, { once: true }); // không đếm trang tải trước
   else pageView();
   // capture: ghi nhận trước khi poster video bị thay bằng trình phát

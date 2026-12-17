@@ -17,9 +17,13 @@ export function abs(base, path = '/') {
 
 // CSP cho trang public: ảnh/video chỉ từ host được duyệt; iframe chỉ youtube-nocookie (sau khi khách bấm).
 // speculation: chỉ khi trang có luật tải trước (site HTTPS) — Safari chưa biết từ khóa này và báo lỗi console.
+// Đếm lượt xem ẩn danh qua GoatCounter (mã site trong site-profile.json): public.js tải một ảnh 1×1 từ <mã>.goatcounter.com/count,
+// không cookie, không script ngoài => CSP chỉ cần thêm host đó vào img-src. Trống => không đếm, trang không có data-gc.
+let COUNTER = '';
+export function setSiteCounter(code) { COUNTER = code ? `https://${code}.goatcounter.com` : ''; }
 export function publicCsp(mediaHosts = [], connectOrigins = [], { speculation = false } = {}) {
   const hs = mediaHosts.map(x => 'https://' + x).join(' ');
-  return ["default-src 'none'", `script-src 'self'${speculation ? " 'inline-speculation-rules'" : ''}`, "style-src 'self'", `img-src 'self' data:${hs ? ' ' + hs : ''}`,
+  return ["default-src 'none'", `script-src 'self'${speculation ? " 'inline-speculation-rules'" : ''}`, "style-src 'self'", `img-src 'self' data:${hs ? ' ' + hs : ''}${COUNTER ? ' ' + COUNTER : ''}`,
     `media-src ${hs || "'none'"}`, 'frame-src https://www.youtube-nocookie.com', "form-action 'self'",
     "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
     ...(connectOrigins.length ? ['connect-src ' + connectOrigins.join(' ')] : [])].join('; ');
@@ -93,13 +97,13 @@ function shell({ title, desc, canonical, base, image, jsonLd, body, robots = 'in
 ${meta}
 ${FAVICON}
 <link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/public.js'))}" defer blocking="render"></script>${preview ? '' : prefetchRules(base)}</head>
-<body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}><a class="skip" href="#main">Bỏ qua tới nội dung</a>
+<body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}${COUNTER && !preview ? ` data-gc="${h(COUNTER + '/count')}"` : ''}><a class="skip" href="#main">Bỏ qua tới nội dung</a>
 <div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
 <header class="site"><div class="bar"><a class="brand" href="${h(abs(base, '/'))}">${LOGO}<span>DevOrbit</span></a>
 <nav class="site-nav" aria-label="Điều hướng chính"><a href="${h(abs(base, '/'))}#danh-muc">Sản phẩm</a>${gh ? `<a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}</nav></div></header>
 <main id="main">${body}</main>
-<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}</p></footer></body></html>`;
+<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${COUNTER && !preview ? ' · <span>Lượt xem được đếm ẩn danh, không cookie</span>' : ''}</p></footer></body></html>`;
 }
 
 // Dòng mã nhỏ trên thẻ: phiên bản mới nhất (nếu có) + 2 công nghệ đầu — chỉ dữ liệu đã duyệt.
