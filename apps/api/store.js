@@ -8,7 +8,8 @@ import { migrate, migrations } from '../../packages/domain/schema.js';
 export function openStore(dbFile, { seed = true } = {}) {
   if (dbFile !== ':memory:') mkdirSync(dirname(dbFile), { recursive: true });
   const db = new DatabaseSync(dbFile);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  // busy_timeout: CLI vận hành (backup/artifact) và server cùng mở DB => chờ tối đa 5 s thay vì lỗi SQLITE_BUSY ngay.
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   migrate(db);
   if (seed) seedStore(db);
   return { db, version: migrations.length };

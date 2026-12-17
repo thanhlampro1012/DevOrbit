@@ -19,12 +19,16 @@ const tok = (over) => 'h.' + b64(claims(over)) + '.sig';
 let info, infoUrl, hits = 0, dir;
 before(async () => {
   // tokeninfo giả: giải mã phần giữa của "token"; token "bad.x.y" => 400 như Google khi token sai/hết hạn.
+  // Pha 1: token gửi bằng POST form (không nằm trên URL) — server giả từ chối nếu token xuất hiện ở query.
   info = createServer((req, res) => {
     hits++;
-    const t = new URL(req.url, 'http://x').searchParams.get('id_token') || '';
-    if (t.startsWith('bad.')) { res.writeHead(400); return res.end('{"error":"invalid_token"}'); }
-    try { res.writeHead(200, { 'content-type': 'application/json' }); res.end(Buffer.from(t.split('.')[1], 'base64url').toString()); }
-    catch { res.writeHead(400); res.end('{}'); }
+    let raw = ''; req.on('data', c => raw += c); req.on('end', () => {
+      if (new URL(req.url, 'http://x').searchParams.has('id_token')) { res.writeHead(400); return res.end('{"error":"token_in_url"}'); }
+      const t = new URLSearchParams(raw).get('id_token') || '';
+      if (t.startsWith('bad.')) { res.writeHead(400); return res.end('{"error":"invalid_token"}'); }
+      try { res.writeHead(200, { 'content-type': 'application/json' }); res.end(Buffer.from(t.split('.')[1], 'base64url').toString()); }
+      catch { res.writeHead(400); res.end('{}'); }
+    });
   });
   await new Promise(r => info.listen(0, '127.0.0.1', r));
   infoUrl = `http://127.0.0.1:${info.address().port}/tokeninfo`;
@@ -129,7 +133,7 @@ describe('M8 Google: trang đăng nhập', () => {
 });
 
 describe('M8 Google: prod', () => {
-  const PROD = { APP_MODE: 'prod', OWNER_UID: SUB, PUBLIC_BASE_URL: 'https://owner.github.io/DevOrbit/', ADMIN_ORIGIN: 'https://admin.example.org', GOOGLE_CLIENT_ID: CID, PORT: '0' };
+  const PROD = { APP_MODE: 'prod', OWNER_UID: SUB, PUBLIC_BASE_URL: 'https://owner.github.io/DevOrbit/', ADMIN_ORIGIN: 'https://admin.example.org', GOOGLE_CLIENT_ID: CID, GITHUB_DISABLED: 'true', PORT: '0' };
   test('thiếu GOOGLE_CLIENT_ID => từ chối khởi động', () => {
     assert.throws(() => loadConfig({ ...PROD, GOOGLE_CLIENT_ID: '' }), /GOOGLE_CLIENT_ID/);
   });

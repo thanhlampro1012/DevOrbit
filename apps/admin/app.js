@@ -1,8 +1,10 @@
 // DevOrbit · apps/admin · SPA quản trị (vanilla, 0 dependency)
-// Mọi thao tác qua /api/admin (Bearer session). Chỉ dữ liệu của chủ sở hữu hiện tại.
+// Mọi thao tác qua /api/admin bằng cookie phiên HttpOnly (JS không đọc được token). Chỉ dữ liệu của chủ sở hữu hiện tại.
+// API ở origin khác (hiếm): khai báo <meta name="devorbit-api" content="https://api…"> trong index.html — gửi kèm cookie (credentials).
 // Kanban: kéo/thả + điều hướng bàn phím (Q06). Xung đột If-Match => tải lại thẻ.
 const $ = (sel, el = document) => el.querySelector(sel);
-const api = { token: localStorage.getItem('devorbit-token') || '', rev: {}, projectId: null };
+const api = { base: (document.querySelector('meta[name="devorbit-api"]')?.content || '').replace(/\/+$/, ''), authed: false, rev: {}, projectId: null };
+localStorage.removeItem('devorbit-token'); // bản cũ lưu token ở đây (trước Pha 1) — dọn đi
 
 const el = {
   top: document.body, loginView: $('#loginView'), mainView: $('#mainView'),
@@ -20,13 +22,12 @@ function esc(s) {
 }
 async function req(method, path, body, { idempotencyKey, ifMatch } = {}) {
   const headers = { 'Content-Type': 'application/json' };
-  if (api.token) headers.Authorization = 'Bearer ' + api.token;
   if (ifMatch != null) headers['If-Match'] = String(ifMatch);
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   let r;
   for (let attempt = 0; ; attempt++) {
     try {
-      r = await fetch('/api/admin' + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+      r = await fetch(api.base + '/api/admin' + path, { method, headers, body: body ? JSON.stringify(body) : undefined, credentials: api.base ? 'include' : 'same-origin' });
       if (method === 'GET' && [502, 503, 504].includes(r.status) && attempt < 2) throw new Error('retry');
       break;
     } catch (e) {
@@ -52,8 +53,7 @@ function flash(msg, ok = true) {
   flash._t = setTimeout(() => { el.flash.hidden = true; }, 5000);
 }
 function logout() {
-  api.token = ''; api.rev = {};
-  localStorage.removeItem('devorbit-token');
+  api.authed = false; api.rev = {};
   Object.keys(localStorage).filter(k => k.startsWith(BACKUP)).forEach(k => localStorage.removeItem(k));
   el.mainView.hidden = true; el.loginView.hidden = false;
   $('#logoutBtn').hidden = true;
@@ -95,7 +95,7 @@ function switchTab(name, { push = true } = {}) {
   if (push) writeHash(name);
   tabHandlers[name]?.();
 }
-addEventListener('popstate', () => { if (!api.token || el.mainView.hidden) return; const r = routeHash(); if (r.project) api.projectId = r.project; view.q = r.q; view.bugs = r.bugs; switchTab(r.tab, { push: false }); });
+addEventListener('popstate', () => { if (!api.authed || el.mainView.hidden) return; const r = routeHash(); if (r.project) api.projectId = r.project; view.q = r.q; view.bugs = r.bugs; switchTab(r.tab, { push: false }); });
 // So khớp không dấu: "lọc" = "loc", "Đ" = "d".
 const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
@@ -103,9 +103,8 @@ const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 $('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); loginWith($('#token').value.trim()); });
 async function loginWith(token) {
   try {
-    const s = await req('POST', '/auth/login', { token });
-    api.token = s.sessionId;
-    localStorage.setItem('devorbit-token', s.sessionId);
+    await req('POST', '/auth/login', { token }); // máy chủ đặt cookie HttpOnly; không lưu token phía JS
+    api.authed = true;
     $('#loginErr').textContent = '';
     await enter();
   } catch (err) {
@@ -115,7 +114,7 @@ async function loginWith(token) {
 // Google (M8): chỉ hiện nút khi máy chủ có GOOGLE_CLIENT_ID; tải thư viện GIS lúc cần, ID token gửi về máy chủ xác minh.
 async function setupGoogle() {
   let cfg;
-  try { cfg = await (await fetch('/api/admin/auth/config')).json(); } catch { return; }
+  try { cfg = await (await fetch(api.base + '/api/admin/auth/config')).json(); } catch { return; }
   $('#loginForm').hidden = !cfg.mockLogin;
   if (!cfg.googleClientId) return;
   const s = document.createElement('script');
@@ -814,11 +813,11 @@ async function loadQuality() {
 
 // ---------- khởi động ----------
 setupGoogle();
+// Còn cookie phiên hợp lệ => vào thẳng. Dò bằng fetch riêng: 401 lúc mở trang KHÔNG được gọi logout()
+// (logout xóa bản sao lưu nháp cục bộ — chỉ làm khi phiên hết giữa chừng hoặc bấm Đăng xuất).
 (async () => {
-  if (api.token) {
-    try { await req('GET', '/overview'); await enter(); }
-    catch { $('#loginView').hidden = false; }
-  } else {
-    $('#loginView').hidden = false;
-  }
+  let ok = false;
+  try { ok = (await fetch(api.base + '/api/admin/settings', { credentials: api.base ? 'include' : 'same-origin' })).ok; } catch { ok = false; }
+  if (ok) { api.authed = true; try { await enter(); return; } catch { api.authed = false; } }
+  $('#loginView').hidden = false;
 })();

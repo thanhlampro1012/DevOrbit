@@ -6,6 +6,12 @@
 
 import { mockRepos, mockWorkItems } from './fixtures.js';
 
+// Pha 1: prod với GITHUB_DISABLED=true — không dữ liệu giả, mọi thao tác GitHub trả 503 rõ ràng (không âm thầm dùng mock).
+export function createDisabledGitHubAdapter() {
+  const off = () => { const e = new Error('GitHub đang tắt (GITHUB_DISABLED=true)'); e.status = 503; e.expose = true; throw e; };
+  return { name: 'disabled', repos: async () => off(), syncRepo: async () => off() };
+}
+
 export function createMockGitHubAdapter() {
   let calls = 0;
   return {

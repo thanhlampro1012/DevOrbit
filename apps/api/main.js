@@ -17,9 +17,11 @@ async function main() {
   if (config.demo) {
     console.log('[DevOrbit] ' + config.demoLabel + ' — kết quả không phải bằng chứng tích hợp thật.');
   }
-  // Adapter thật chỉ dùng khi đủ credential; ngược lại start() dùng mock (ghi trong settings).
+  // Adapter thật chỉ dùng khi đủ credential. Thiếu: local/test dùng mock; prod chỉ chạy được khi GITHUB_DISABLED=true
+  // (loadConfig đã từ chối trường hợp còn lại) và khi đó mọi thao tác GitHub trả 503 — không bao giờ mock ở prod.
   const adapter = createGitHubAdapter();
-  console.log('[DevOrbit] GitHub: ' + (adapter ? adapter.name + ' (API thật, chỉ đọc)' : 'mock (chưa có GITHUB_TOKEN/GitHub App)'));
+  console.log('[DevOrbit] GitHub: ' + (adapter ? adapter.name + ' (API thật, chỉ đọc)'
+    : config.mode === 'prod' ? 'TẮT (GITHUB_DISABLED=true)' : 'mock (chưa có GITHUB_TOKEN/GitHub App)'));
   const { close } = await start({ env: process.env, adapter });
 
   const stop = async (sig) => {

@@ -1,26 +1,92 @@
 // DevOrbit · apps/api · xác thực
-// local: token mock devorbit-owner-token => phiên chủ sở hữu (demo).
-// Google (M8): ID token từ nút "Đăng nhập bằng Google" (GIS) => tokeninfo; kiểm aud = GOOGLE_CLIENT_ID, iss, exp,
-// rồi khớp chủ sở hữu theo sub (OWNER_UID) hoặc — chỉ khi chưa đặt OWNER_UID — email đã xác minh (OWNER_EMAIL).
-// Luôn đối chiếu UID chủ sở hữu phía server, mặc định từ chối. Không tin email/role do client khai.
+// local/test: token mock devorbit-owner-token => phiên chủ sở hữu (demo). prod: KHÔNG nhận token mock.
+// Google: ID token (JWT RS256) từ nút "Đăng nhập bằng Google" (GIS) => xác minh CHỮ KÝ bằng khóa công khai Google (JWKS,
+// cache theo Cache-Control) rồi kiểm aud = GOOGLE_CLIENT_ID, iss, exp, sub; ID token không bao giờ nằm trên URL.
+// Riêng test (không phải prod) có thể thay bằng tokeninfo giả (GOOGLE_TOKENINFO_URL) hoặc JWKS giả (GOOGLE_JWKS_URL).
+// Khớp chủ sở hữu theo sub (OWNER_UID) hoặc — chỉ khi chưa đặt OWNER_UID, ngoài prod — email đã xác minh (OWNER_EMAIL).
+//
+// Phiên (Pha 1): token 256-bit ngẫu nhiên (crypto.randomBytes), DB chỉ lưu SHA-256 của token. Token đi kèm request bằng
+// cookie HttpOnly (trình duyệt admin) hoặc "Authorization: Bearer" (CLI/test). Mỗi phiên có id công khai để thu hồi riêng.
+import { createHash, randomBytes, createPublicKey, verify as verifySig } from 'node:crypto';
 import { HttpError, audit, nowIso } from './store.js';
 
 const MOCK_OWNER_TOKEN = 'devorbit-owner-token';
-const SESSION_DAYS = 30;
+export const SESSION_COOKIE = 'devorbit_session';
+const GOOGLE_ISS = ['accounts.google.com', 'https://accounts.google.com'];
+
+export const hashToken = t => createHash('sha256').update(String(t)).digest('hex');
+
+// Token của request: Bearer trước (CLI/test), rồi cookie HttpOnly (trình duyệt). via cho biết nguồn — CSRF chỉ áp cho cookie.
+export function tokenFrom(headers = {}) {
+  const bearer = String(headers.authorization || '').match(/^Bearer\s+(\S+)$/i);
+  if (bearer) return { token: bearer[1], via: 'bearer' };
+  const c = String(headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(SESSION_COOKIE + '='));
+  const v = c ? decodeURIComponent(c.slice(SESSION_COOKIE.length + 1)) : '';
+  return v ? { token: v, via: 'cookie' } : { token: '', via: null };
+}
 
 export function createAuthService(store, config) {
+  const ttlMs = (config.sessionTtlHours || 168) * 36e5;
   const ownerRow = () => store.db.prepare('SELECT * FROM owner WHERE id = ?').all(config.mode === 'local' ? 'owner-local' : config.ownerUid || 'owner-local').shift();
 
   function issueSession(uid, name) {
     const o = ownerRow();
     if (!o) throw new HttpError(404, 'Chưa có hồ sơ chủ sở hữu');
     if (config.mode === 'prod' && o.id !== config.ownerUid) throw new HttpError(403, 'Tài khoản không phải chủ sở hữu cấu hình');
-    const id = 'ses-' + Math.random().toString(36).slice(2, 12);
-    const created = nowIso(), expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
-    store.db.prepare('INSERT INTO session(owner_id,id,uid,name,created_at,expires_at) VALUES (?,?,?,?,?,?)')
-      .run(o.id, id, uid, name, created, expires);
-    audit(store.db, o.id, uid, 'auth.login', o.id);
-    return { sessionId: id, ownerId: o.id, name, expiresAt: expires };
+    const token = randomBytes(32).toString('base64url');
+    const id = 'ses-' + randomBytes(9).toString('base64url');
+    const created = nowIso(), expires = new Date(Date.now() + ttlMs).toISOString();
+    store.db.prepare('INSERT INTO session(owner_id,id,token_hash,uid,name,created_at,expires_at) VALUES (?,?,?,?,?,?,?)')
+      .run(o.id, id, hashToken(token), uid, name, created, expires);
+    audit(store.db, o.id, uid, 'auth.login', id);
+    // sessionId = token (giữ tên trường cũ cho CLI/test dùng Bearer); id = mã công khai của phiên.
+    return { sessionId: token, token, id, ownerId: o.id, name, expiresAt: expires };
+  }
+
+  // ---- Google ----
+  const claimsOk = (info) => {
+    // Token cấp cho app KHÁC (aud khác) thì không được nhận, kể cả cùng tài khoản Google.
+    if (info.aud !== config.googleClientId) throw new HttpError(401, 'ID token không cấp cho ứng dụng này');
+    if (!GOOGLE_ISS.includes(info.iss)) throw new HttpError(401, 'Nơi cấp token không phải Google');
+    if (!(Number(info.exp) * 1000 > Date.now())) throw new HttpError(401, 'ID token đã hết hạn');
+    if (typeof info.sub !== 'string' || !/^[0-9A-Za-z_-]{1,255}$/.test(info.sub)) throw new HttpError(401, 'ID token thiếu sub hợp lệ');
+    const verified = info.email_verified === true || info.email_verified === 'true';
+    const email = String(info.email || '').toLowerCase();
+    const isOwner = config.ownerSub ? info.sub === config.ownerSub
+      : !!(config.mode !== 'prod' && config.ownerEmail && verified && email === config.ownerEmail);
+    if (!isOwner) throw new HttpError(403, `Tài khoản ${email || info.sub} không phải chủ sở hữu được cấu hình (UID Google: ${info.sub})`);
+    return { uid: info.sub, name: info.name || email || info.sub, email };
+  };
+
+  // Khóa công khai Google: cache theo max-age; gặp kid lạ thì tải lại tối đa 1 lần/phút (Google xoay khóa định kỳ).
+  const jwks = { keys: null, until: 0, fetchedAt: 0 };
+  async function googleKeys(force = false) {
+    if (!force && jwks.keys && Date.now() < jwks.until) return jwks.keys;
+    if (force && Date.now() - jwks.fetchedAt < 60_000 && jwks.keys) return jwks.keys;
+    let res;
+    try { res = await fetch(config.googleJwksUrl, { signal: AbortSignal.timeout(10000) }); }
+    catch { throw new HttpError(503, 'Không tải được khóa công khai Google, thử lại sau'); }
+    if (!res.ok) throw new HttpError(503, 'Không tải được khóa công khai Google, thử lại sau');
+    const body = await res.json();
+    const maxAge = Number((res.headers.get('cache-control') || '').match(/max-age=(\d+)/)?.[1] || 3600);
+    jwks.keys = Array.isArray(body.keys) ? body.keys : [];
+    jwks.fetchedAt = Date.now(); jwks.until = Date.now() + Math.min(maxAge, 86400) * 1000;
+    return jwks.keys;
+  }
+  async function verifyJwt(token) {
+    const [h, p, s] = token.split('.');
+    let header, payload;
+    try { header = JSON.parse(Buffer.from(h, 'base64url').toString()); payload = JSON.parse(Buffer.from(p, 'base64url').toString()); }
+    catch { throw new HttpError(401, 'ID token không hợp lệ'); }
+    if (header.alg !== 'RS256' || typeof header.kid !== 'string') throw new HttpError(401, 'ID token không hợp lệ');
+    let jwk = (await googleKeys()).find(k => k.kid === header.kid);
+    if (!jwk) jwk = (await googleKeys(true)).find(k => k.kid === header.kid);
+    if (!jwk || jwk.kty !== 'RSA') throw new HttpError(401, 'ID token ký bằng khóa không rõ');
+    let ok = false;
+    try { ok = verifySig('RSA-SHA256', Buffer.from(h + '.' + p), createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(s, 'base64url')); }
+    catch { ok = false; }
+    if (!ok) throw new HttpError(401, 'Chữ ký ID token không hợp lệ');
+    return payload;
   }
 
   async function verifyGoogleToken(token, env = process.env) {
@@ -28,44 +94,57 @@ export function createAuthService(store, config) {
       return { uid: 'owner-local-mock', name: env.OWNER_NAME || 'Chủ dự án (mock)' };
     if (!config.googleClientId) throw new HttpError(401, 'Chưa cấu hình đăng nhập Google (GOOGLE_CLIENT_ID)');
     if (typeof token !== 'string' || token.split('.').length !== 3 || token.length > 4096) throw new HttpError(401, 'ID token không hợp lệ');
-    const endpoint = config.googleTokenInfoUrl || 'https://oauth2.googleapis.com/tokeninfo';
-    let res;
-    try { res = await fetch(endpoint + '?id_token=' + encodeURIComponent(token), { signal: AbortSignal.timeout(10000) }); }
-    catch { throw new HttpError(503, 'Không kết nối được Google để xác minh, thử lại sau'); }
-    if (!res.ok) throw new HttpError(401, 'ID token không hợp lệ hoặc hết hạn');
-    const info = await res.json();
-    // Token cấp cho app KHÁC (aud khác) thì không được nhận, kể cả cùng tài khoản Google.
-    if (info.aud !== config.googleClientId) throw new HttpError(401, 'ID token không cấp cho ứng dụng này');
-    if (!['accounts.google.com', 'https://accounts.google.com'].includes(info.iss)) throw new HttpError(401, 'Nơi cấp token không phải Google');
-    if (!(Number(info.exp) * 1000 > Date.now())) throw new HttpError(401, 'ID token đã hết hạn');
-    const verified = info.email_verified === true || info.email_verified === 'true';
-    const email = String(info.email || '').toLowerCase();
-    const isOwner = config.ownerSub ? info.sub === config.ownerSub
-      : !!(config.mode !== 'prod' && config.ownerEmail && verified && email === config.ownerEmail);
-    if (!isOwner) throw new HttpError(403, `Tài khoản ${email || info.sub} không phải chủ sở hữu được cấu hình (UID Google: ${info.sub})`);
-    return { uid: info.sub, name: info.name || email || info.sub, email };
+    // Chỉ test (googleTokenInfoUrl luôn rỗng ở prod): tokeninfo giả. Gửi bằng POST form — không đặt token trên URL.
+    if (config.googleTokenInfoUrl) {
+      let res;
+      try { res = await fetch(config.googleTokenInfoUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ id_token: token }), signal: AbortSignal.timeout(10000) }); }
+      catch { throw new HttpError(503, 'Không kết nối được Google để xác minh, thử lại sau'); }
+      if (!res.ok) throw new HttpError(401, 'ID token không hợp lệ hoặc hết hạn');
+      return claimsOk(await res.json());
+    }
+    return claimsOk(await verifyJwt(token));
   }
 
-  function requireSession(store2 = store, header) {
-    const token = String(header || '').replace(/^Bearer\s+/i, '');
+  // ---- phiên ----
+  // headers: request headers (Bearer hoặc cookie). Trả cả mã phiên và nguồn token (bearer/cookie) cho kiểm CSRF.
+  function requireSession(store2 = store, headers = {}) {
+    const { token, via } = typeof headers === 'string' ? tokenFrom({ authorization: headers }) : tokenFrom(headers);
     if (!token) throw new HttpError(401, 'Thiếu phiên');
-    const row = store2.db.prepare('SELECT * FROM session WHERE id = ?').get(token);
+    const row = store2.db.prepare('SELECT * FROM session WHERE token_hash = ?').get(hashToken(token));
     if (!row) throw new HttpError(401, 'Phiên không hợp lệ');
     if (row.expires_at < nowIso()) {
       store2.db.prepare('DELETE FROM session WHERE id = ?').run(row.id);
       throw new HttpError(401, 'Phiên đã hết hạn');
     }
     const owner = store2.db.prepare('SELECT * FROM owner WHERE id = ?').get(row.owner_id);
+    if (!owner) throw new HttpError(401, 'Chủ sở hữu của phiên không còn');
     if (config.ownerUid && row.owner_id !== config.ownerUid) throw new HttpError(403, 'Phiên không thuộc chủ sở hữu cấu hình');
-    return { owner: row, principal: { id: row.owner_id, uid: row.uid, name: row.name } };
+    return { owner, principal: { id: row.owner_id, uid: row.uid, name: row.name }, session: { id: row.id, via } };
   }
 
-  function logout(store2 = store, sessionId) {
-    if (!sessionId) return false;
-    const r = store2.db.prepare('DELETE FROM session WHERE id = ?').run(sessionId);
-    if (r.changes > 0) audit(store2.db, 'owner-local', 'system', 'auth.logout', sessionId);
-    return r.changes > 0;
+  // Đăng xuất phiên hiện tại (theo token). Audit ghi đúng chủ của phiên, không gán cứng.
+  function logout(store2 = store, token) {
+    if (!token) return false;
+    const row = store2.db.prepare('SELECT id, owner_id, uid FROM session WHERE token_hash = ?').get(hashToken(token));
+    if (!row) return false;
+    store2.db.prepare('DELETE FROM session WHERE id = ?').run(row.id);
+    audit(store2.db, row.owner_id, row.uid, 'auth.logout', row.id);
+    return true;
+  }
+  function logoutAll(ownerId, actor) {
+    const n = store.db.prepare('DELETE FROM session WHERE owner_id = ?').run(ownerId).changes;
+    audit(store.db, ownerId, actor, 'auth.logout-all', String(n));
+    return n;
+  }
+  function listSessions(ownerId, currentId) {
+    return store.db.prepare('SELECT id, uid, name, created_at, expires_at FROM session WHERE owner_id = ? AND expires_at >= ? ORDER BY created_at DESC')
+      .all(ownerId, nowIso()).map(s => ({ ...s, current: s.id === currentId }));
+  }
+  function revokeSession(ownerId, id, actor) {
+    const n = store.db.prepare('DELETE FROM session WHERE owner_id = ? AND id = ?').run(ownerId, id).changes;
+    if (!n) throw new HttpError(404, 'Không tìm thấy phiên');
+    audit(store.db, ownerId, actor, 'auth.revoke', id);
   }
 
-  return { issueSession, verifyGoogleToken, requireSession, logout };
+  return { issueSession, verifyGoogleToken, requireSession, logout, logoutAll, listSessions, revokeSession };
 }

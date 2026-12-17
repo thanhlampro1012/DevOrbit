@@ -9,13 +9,13 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { openStore, HttpError, audit, nowIso, checkIfMatch, listItems } from './store.js';
-import { createAuthService } from './auth.js';
+import { createAuthService, tokenFrom, SESSION_COOKIE } from './auth.js';
 import { createSyncEngine } from './sync.js';
 import { loadConfig } from '../../packages/domain/config.js';
 import {
   projectPublic, releaseGate, scopeProgress, findCycle, normalize, esc as h, scanSecrets, cleanUrl, videoSourceOk
 } from '../../packages/domain/rules.js';
-import { createMockGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker } from '../../packages/domain/adapters.js';
+import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
 import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, LANGS, langPath } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
@@ -42,8 +42,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   if (config.mode === 'prod' && config.ownerUid)
     db.prepare('INSERT OR IGNORE INTO owner(id, display_name) VALUES (?, ?)').run(config.ownerUid, process.env.OWNER_NAME || 'Chủ dự án');
   const auth = createAuthService(store, config);
-  const repoSource = adapter?.repos ? adapter : createMockGitHubAdapter();
-  const engine = createSyncEngine(store, adapter || createMockGitHubAdapter(), { retryBaseMs: config.syncRetryBaseMs ?? 1000 });
+  // prod: không bao giờ rơi về mock (Pha 1). Thiếu adapter ở prod chỉ xảy ra khi GITHUB_DISABLED=true (config đã chặn trường hợp khác).
+  const fallbackAdapter = () => config.mode === 'prod' ? createDisabledGitHubAdapter() : createMockGitHubAdapter();
+  const repoSource = adapter?.repos ? adapter : fallbackAdapter();
+  const engine = createSyncEngine(store, adapter || repoSource, { retryBaseMs: config.syncRetryBaseMs ?? 1000 });
   const TEMPLATE = readTemplate();
   // local/test: kiểm link giả lập (không gọi mạng). prod: HEAD thật — chưa xác minh trên mạng thật.
   const links = linkChecker || (config.demo ? createMockLinkChecker() : createHttpLinkChecker());
@@ -253,6 +255,38 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   }
   const bodyLimit = path => path === '/api/public/events' ? 2048 : path === '/api/admin/auth/login' ? 16384 : 1e6;
   const allowLogin = createRateLimiter({ max: 20 });
+  // Pha 1: giới hạn tần suất các route nhạy cảm (theo IP khách + nhóm route). Đủ rộng cho dùng tay, chặn vòng lặp/bơm.
+  const SENSITIVE = [
+    ['POST', /^\/api\/admin\/repos\/[^/]+\/sync$/, 'sync', createRateLimiter({ max: 60 })],
+    ['POST', /^\/api\/admin\/repos\/webhook$/, 'webhook', createRateLimiter({ max: 300 })],
+    ['POST', /^\/api\/admin\/drafts\/[^/]+\/approve$/, 'approve', createRateLimiter({ max: 60 })],
+    ['POST', /^\/api\/admin\/site\/export$/, 'export', createRateLimiter({ max: 20 })],
+    ['POST', /^\/api\/admin\/auth\/logout-all$/, 'logout-all', createRateLimiter({ max: 10 })]
+  ];
+  // IP khách: mặc định socket (không tin header do khách gửi). TRUST_PROXY=true (sau reverse proxy HTTPS của mình):
+  // lấy địa chỉ PHẢI NHẤT trong X-Forwarded-For — địa chỉ do proxy tin cậy ghi, khách không giả được.
+  function clientIp(req) {
+    if (config.trustProxy) {
+      const xff = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
+      if (xff.length) return xff[xff.length - 1];
+    }
+    return req.socket.remoteAddress || '?';
+  }
+  // Chống CSRF (cookie): request ghi phải đến từ chính admin — Origin là ADMIN_ORIGIN / API_BASE_URL / cùng host,
+  // hoặc (không có Origin) Sec-Fetch-Site = same-origin. Bearer không tự gửi theo trình duyệt nên không cần kiểm.
+  const trustedOrigins = new Set([config.adminOrigin, config.apiBaseUrl ? new URL(config.apiBaseUrl).origin : ''].filter(Boolean));
+  function sameOriginRequest(req) {
+    const origin = req.headers.origin;
+    if (origin) {
+      if (trustedOrigins.has(origin)) return true;
+      try { return new URL(origin).host === req.headers.host; } catch { return false; }
+    }
+    return req.headers['sec-fetch-site'] === 'same-origin';
+  }
+  // Admin ở origin khác API (API_BASE_URL đặt và khác ADMIN_ORIGIN): CORS chỉ cho đúng ADMIN_ORIGIN, kèm credentials. Không bao giờ "*".
+  const crossOriginAdmin = !!config.apiBaseUrl && new URL(config.apiBaseUrl).origin !== config.adminOrigin;
+  const sessionCookie = (token, maxAgeSec) => `${SESSION_COOKIE}=${token}; Path=/api/admin; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}`
+    + (config.mode === 'prod' ? '; Secure' : '');
 
   // ---------- router ----------
   const routes = [];
@@ -262,30 +296,43 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     routes.push({ method, re, names, fn });
   };
 
-  function principalOf(req, { optional = false } = {}) {
-    const header = req.headers.authorization;
-    if (!header && optional) return null;
-    const { owner, principal } = auth.requireSession(store, header);
-    return { owner, principal };
+  function principalOf(req) {
+    const s = auth.requireSession(store, req.headers);
+    if (s.session.via === 'cookie' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !sameOriginRequest(req))
+      throw new HttpError(403, 'Yêu cầu ghi từ nguồn khác bị chặn (CSRF)');
+    return s;
   }
 
   // ==================== AUTH (M1.1) ====================
+  // Đăng nhập: trình duyệt nhận cookie HttpOnly (token không chạm JS); body vẫn trả token cho CLI/test dùng Bearer.
+  // prod (config.demo = false) không bao giờ nhận token mock.
   route('POST', '/api/admin/auth/login', async (req, res, ctx, body) => {
     const token = body?.token;
-    if (config.demo && token === 'devorbit-owner-token') {
-      const s = auth.issueSession('owner-local-mock', 'Chủ dự án (mock)');
-      return json(res, 200, s);
-    }
-    const info = await auth.verifyGoogleToken(token, process.env);
-    json(res, 200, auth.issueSession(info.uid, info.name));
+    const s = config.demo && token === 'devorbit-owner-token'
+      ? auth.issueSession('owner-local-mock', 'Chủ dự án (mock)')
+      : (info => auth.issueSession(info.uid, info.name))(await auth.verifyGoogleToken(token, process.env));
+    res.setHeader('Set-Cookie', sessionCookie(s.token, Math.round((config.sessionTtlHours || 168) * 3600)));
+    json(res, 200, s);
   });
   // Công khai (không cần phiên): trang đăng nhập cần biết có nút Google không. Client ID không phải bí mật.
   route('GET', '/api/admin/auth/config', (req, res) => {
     json(res, 200, { googleClientId: config.googleClientId || null, mockLogin: !!config.demo });
   });
-  route('POST', '/api/admin/auth/logout', (req, res, ctx) => {
-    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    json(res, 200, { ok: auth.logout(store, token) });
+  route('POST', '/api/admin/auth/logout', (req, res) => {
+    res.setHeader('Set-Cookie', sessionCookie('', 0));
+    json(res, 200, { ok: auth.logout(store, tokenFrom(req.headers).token) });
+  });
+  // Thu hồi MỌI phiên của chủ sở hữu (mất máy, lộ token…): kể cả phiên đang dùng.
+  route('POST', '/api/admin/auth/logout-all', (req, res, ctx) => {
+    res.setHeader('Set-Cookie', sessionCookie('', 0));
+    json(res, 200, { revoked: auth.logoutAll(ctx.principal.id, ctx.principal.uid) });
+  });
+  route('GET', '/api/admin/auth/sessions', (req, res, ctx) => {
+    json(res, 200, auth.listSessions(ctx.principal.id, ctx.session.id));
+  });
+  route('DELETE', '/api/admin/auth/sessions/:id', (req, res, ctx) => {
+    auth.revokeSession(ctx.principal.id, ctx.params.id, ctx.principal.uid);
+    json(res, 200, { ok: true });
   });
 
   // ==================== DASHBOARD / OVERVIEW (M1.3, Q19) ====================
@@ -334,7 +381,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   });
   route('POST', '/api/admin/repos/assign', (req, res, ctx, body) => {
     const o = ctx.principal.id;
-    if (!body?.repoIds?.length || !body?.projectId) throw new HttpError(422, 'Cần repoIds và projectId');
+    if (!Array.isArray(body?.repoIds) || !body.repoIds.length || typeof body?.projectId !== 'string') throw new HttpError(422, 'Cần repoIds và projectId');
+    // Owner isolation: dự án và TỪNG repo phải thuộc chủ sở hữu hiện tại (trước đây gán được repo/dự án của người khác).
+    assertOwner(db, 'project', body.projectId, o);
+    for (const rid of body.repoIds) assertOwner(db, 'repository', String(rid), o);
     for (const rid of body.repoIds) db.prepare('INSERT OR IGNORE INTO project_repo(owner_id,project_id,repo_id) VALUES (?,?,?)').run(o, body.projectId, rid);
     audit(db, o, ctx.principal.id, 'repo.assign', body.projectId);
     json(res, 201, { ok: true });
@@ -1082,12 +1132,27 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     const path = url.pathname;
     (async () => {
       try {
+        // CORS (chỉ khi admin ở origin khác, khai báo bằng API_BASE_URL): đúng ADMIN_ORIGIN, có credentials.
+        if (path.startsWith('/api/admin') && crossOriginAdmin && req.headers.origin === config.adminOrigin) {
+          res.setHeader('Access-Control-Allow-Origin', config.adminOrigin);
+          res.setHeader('Access-Control-Allow-Credentials', 'true');
+          res.setHeader('Vary', 'Origin');
+          if (req.method === 'OPTIONS') {
+            res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE',
+              'Access-Control-Allow-Headers': 'Content-Type, Authorization, If-Match, Idempotency-Key', 'Access-Control-Max-Age': '600' });
+            return res.end();
+          }
+        }
         // Xác thực trước khi đọc body: khách lạ không đẩy được 1 MB vào route quản trị.
-        let principal = null, owner = null;
+        let principal = null, owner = null, session = null;
         if (path.startsWith('/api/admin') && path !== '/api/admin/auth/login' && path !== '/api/admin/auth/config') {
-          ({ owner, principal } = principalOf(req));
-        } else if (path === '/api/admin/auth/login' && !allowLogin(req.socket.remoteAddress || '?')) {
-          throw new HttpError(429, 'Thử đăng nhập quá nhiều, đợi 1 phút');
+          ({ owner, principal, session } = principalOf(req));
+          const hit = SENSITIVE.find(([m, re]) => m === req.method && re.test(path));
+          if (hit && !hit[3](clientIp(req) + '|' + hit[2])) throw new HttpError(429, 'Thao tác quá nhiều lần, đợi 1 phút');
+        } else if (path === '/api/admin/auth/login') {
+          if (!allowLogin(clientIp(req))) throw new HttpError(429, 'Thử đăng nhập quá nhiều, đợi 1 phút');
+          // Login CSRF: trình duyệt luôn gửi Origin khi POST — khác nguồn thì từ chối (CLI/test không gửi Origin).
+          if (req.headers.origin && !sameOriginRequest(req)) throw new HttpError(403, 'Đăng nhập từ nguồn khác bị chặn');
         }
         let rawBody = '';
         if (['POST', 'PATCH', 'PUT'].includes(req.method)) rawBody = await readBody(req, bodyLimit(path));
@@ -1103,7 +1168,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
           if (['POST', 'PATCH', 'PUT'].includes(req.method) && rawBody) {
             try { body = JSON.parse(rawBody); } catch { throw new HttpError(400, 'Body không phải JSON hợp lệ'); }
           }
-          const ctx = { params, query: url.searchParams, principal, owner, rawBody, rawBodyKey: req.headers['idempotency-key'], headers: req.headers };
+          const ctx = { params, query: url.searchParams, principal, owner, session, rawBody, rawBodyKey: req.headers['idempotency-key'], headers: req.headers };
           await r.fn(req, res, ctx, body);
           return;
         }
@@ -1143,6 +1208,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
         publicHtml(res, 404, render404(config.publicBaseUrl));
       } catch (e) {
         if (e instanceof HttpError) json(res, e.status, { error: e.message });
+        else if (e?.expose && Number.isInteger(e.status) && e.status >= 400 && e.status < 600) json(res, e.status, { error: e.message });
         else { console.error('[DevOrbit]', e); json(res, 500, { error: 'Lỗi nội bộ' }); }
       }
     })();
@@ -1199,10 +1265,12 @@ function projectStatus(items, bugs) {
 // ---------- server entry ----------
 export async function start({ env, adapter, seed, dbFile, linkChecker } = {}) {
   const config = loadConfig(env || process.env);
+  // prod: không seed dữ liệu demo, không mock (Pha 1); local/test giữ như cũ.
+  const prod = config.mode === 'prod';
   const handle = createApp(config, {
     dbFile,
-    seed: seed ?? !dbFile,
-    adapter: adapter ?? createMockGitHubAdapter(),
+    seed: prod ? false : (seed ?? !dbFile),
+    adapter: adapter ?? (prod ? undefined : createMockGitHubAdapter()),
     linkChecker
   });
   // Khóa DB (M7.1): restore từ chối chạy khi server còn mở file DB này.

@@ -307,6 +307,13 @@ def run_admin(browser):
             page.goto(BASE + '/admin')
             page.fill('#token', 'devorbit-owner-token'); page.press('#token', 'Enter')
             page.wait_for_selector('#mainView:not([hidden])')
+            if w == 360 and scheme == 'light':
+                # Pha 1: phiên nằm trong cookie HttpOnly — JS không đọc được, không còn token trong localStorage; tải lại vẫn đăng nhập.
+                ck = [c for c in ctx.cookies() if c['name'] == 'devorbit_session']
+                check('Pha 1 cookie phiên HttpOnly + SameSite=Lax', len(ck) == 1 and ck[0]['httpOnly'] and ck[0]['sameSite'] == 'Lax', str(ck and {k: ck[0][k] for k in ('httpOnly', 'sameSite', 'path')}))
+                check('Pha 1 JS không thấy token (document.cookie, localStorage)', page.evaluate("!document.cookie.includes('devorbit_session') && !Object.keys(localStorage).some(k => /token/i.test(k) || /devorbit-owner-token/.test(localStorage.getItem(k)))"))
+                page.reload(); page.wait_for_selector('#mainView:not([hidden])', timeout=5000)
+                check('Pha 1 tải lại vẫn đăng nhập nhờ cookie', page.locator('#mainView').is_visible())
             if scheme == 'dark' and page.evaluate("document.documentElement.dataset.theme") != 'dark':
                 page.click('#themeBtn')
             for tab in ['overview', 'kanban', 'repos', 'studio', 'quality']:
@@ -384,6 +391,8 @@ def run_kanban_nav(browser):
         r = ctx.request.post(BASE + '/api/admin/projects/p-happy/items', headers=H, data={'title': t, 'weight': 1, 'labels': labels})
         check(f'tạo việc mẫu {t}', r.ok, str(r.status))
     items = lambda: {i['title']: i for col in ctx.request.get(BASE + '/api/admin/projects/p-happy/items', headers=H).json()['board'] for i in col['items']}
+    # Đăng nhập qua API đã đặt cookie phiên (HttpOnly) vào context — xóa để trang bắt đầu ở màn đăng nhập (vẫn dùng Bearer cho API).
+    ctx.clear_cookies()
     page = ctx.new_page()
     page.goto(BASE + '/admin#/kanban?p=p-happy')
     page.fill('#token', 'devorbit-owner-token'); page.press('#token', 'Enter')

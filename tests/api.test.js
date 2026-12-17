@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { start } from '../apps/api/server.js';
+import { hashToken } from '../apps/api/auth.js';
 
 const MAIN = fileURLToPath(new URL('../apps/api/main.js', import.meta.url));
 const OWNER_TOKEN = 'devorbit-owner-token';
@@ -89,7 +90,7 @@ describe('Q02 chỉ chủ sở hữu truy cập dữ liệu riêng', () => {
   test('phiên hết hạn bị 401 và bị xóa', async () => {
     const t = await app.login();
     const db = app.db();
-    db.prepare('UPDATE session SET expires_at = ? WHERE id = ?').run('2000-01-01T00:00:00.000Z', t); db.close();
+    db.prepare('UPDATE session SET expires_at = ? WHERE token_hash = ?').run('2000-01-01T00:00:00.000Z', hashToken(t)); db.close();
     const r = await app.api('GET', '/api/admin/overview', { token: t });
     assert.equal(r.status, 401);
     assert.match(r.json.error, /hết hạn/);

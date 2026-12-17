@@ -88,12 +88,18 @@ export function loadConfig(env = process.env) {
     if (env.ADMIN_ORIGIN && !originOk(env.ADMIN_ORIGIN)) errors.push('ADMIN_ORIGIN phải HTTPS trong prod');
     if (env.PUBLIC_BASE_URL && !originOk(env.PUBLIC_BASE_URL)) errors.push('PUBLIC_BASE_URL phải HTTPS trong prod');
     if (env.ANALYTICS_ENDPOINT && !originOk(env.ANALYTICS_ENDPOINT)) errors.push('ANALYTICS_ENDPOINT phải HTTPS trong prod');
+    if (env.API_BASE_URL && !originOk(env.API_BASE_URL)) errors.push('API_BASE_URL phải HTTPS trong prod');
+    // Pha 1: prod KHÔNG BAO GIỜ âm thầm dùng GitHub mock. Thiếu credential => từ chối, trừ khi chủ dự án tắt rõ ràng.
+    const hasGitHub = !!(env.GITHUB_TOKEN || (env.GITHUB_APP_ID && env.GITHUB_INSTALLATION_ID && env.GITHUB_APP_PRIVATE_KEY_PATH));
+    const githubDisabled = env.GITHUB_DISABLED === 'true';
+    if (!hasGitHub && !githubDisabled) errors.push('Thiếu GITHUB_TOKEN hoặc GitHub App (GITHUB_APP_ID + GITHUB_INSTALLATION_ID + GITHUB_APP_PRIVATE_KEY_PATH); đặt GITHUB_DISABLED=true nếu cố ý chạy không có GitHub');
     if (errors.length) fail();
     return {
-      mode, port, bind: '0.0.0.0', demo: false,
+      mode, port, bind: env.BIND_HOST || '0.0.0.0', demo: false,
       publicBaseUrl: env.PUBLIC_BASE_URL, adminOrigin: env.ADMIN_ORIGIN,
       dbFile: env.DB_FILE || DEFAULT_DB(),
       ownerUid: env.OWNER_UID,
+      githubDisabled,
       ...optional(env)
     };
   }
@@ -122,6 +128,14 @@ function optional(env) {
     ownerSub: env.OWNER_UID || '', // chỉ để khớp tài khoản Google; chủ dữ liệu ở prod vẫn là config.ownerUid
     ownerEmail: (env.OWNER_EMAIL || '').trim().toLowerCase(),
     // Chỉ cho test: thay endpoint tokeninfo bằng máy giả lập. prod luôn dùng Google.
-    googleTokenInfoUrl: env.APP_MODE === 'prod' ? '' : (env.GOOGLE_TOKENINFO_URL || '')
+    googleTokenInfoUrl: env.APP_MODE === 'prod' ? '' : (env.GOOGLE_TOKENINFO_URL || ''),
+    // Chỉ cho test: JWKS giả (khóa tự sinh). prod luôn dùng khóa công khai của Google.
+    googleJwksUrl: env.APP_MODE === 'prod' ? 'https://www.googleapis.com/oauth2/v3/certs' : (env.GOOGLE_JWKS_URL || 'https://www.googleapis.com/oauth2/v3/certs'),
+    // Pha 1: thời hạn phiên (giờ), mặc định 7 ngày, trong khoảng 1 giờ – 30 ngày.
+    sessionTtlHours: Math.min(720, Math.max(1, Math.round(Number(env.SESSION_TTL_HOURS) || 168))),
+    // Sau reverse proxy HTTPS (Nginx/Caddy/Cloudflare Tunnel): đọc IP khách từ X-Forwarded-For. Mặc định tắt (tin socket).
+    trustProxy: env.TRUST_PROXY === 'true',
+    // Admin ở origin khác API (vd. admin.x.com gọi api.x.com): khai báo rõ; CORS chỉ mở cho đúng ADMIN_ORIGIN.
+    apiBaseUrl: (env.API_BASE_URL || '').replace(/\/+$/, '')
   };
 }

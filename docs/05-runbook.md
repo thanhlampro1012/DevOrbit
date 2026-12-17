@@ -216,10 +216,92 @@ Cách hoạt động:
 - Chỉ chủ dự án xem số liệu: bảng GoatCounter cần đăng nhập (để mặc định, không bật xem công khai). Trang không hiện con số hay dòng nào về việc đếm (chủ dự án chọn 2026-12-17).
 - Tắt đếm: xóa `goatcounter` khỏi hồ sơ rồi đăng lại.
 
+## 7e. Đưa Admin/API lên HTTPS (Pha 1 — chưa chạy trên hạ tầng thật: NOT RUN)
+
+Admin/API chỉ nên ra Internet sau một reverse proxy có HTTPS. App tự nó chỉ nói HTTP.
+
+**Mô hình khuyến nghị: cùng origin.** Proxy phục vụ cả `/admin` lẫn `/api` dưới một tên miền, ví dụ `https://admin.example.io`. Đặt `ADMIN_ORIGIN=https://admin.example.io`. Khi đó không cần CORS, và cookie phiên đi kèm tự nhiên.
+
+Biến cần cho prod sau proxy:
+
+```dotenv
+APP_MODE=prod
+BIND_HOST=127.0.0.1          # chỉ proxy gọi được app; không ai gọi thẳng cổng để giả X-Forwarded-For
+PORT=4173
+TRUST_PROXY=true             # lấy IP khách từ X-Forwarded-For (mục PHẢI NHẤT, do proxy của bạn thêm) cho rate limit
+ADMIN_ORIGIN=https://admin.example.io
+SESSION_TTL_HOURS=168        # 1..720, mặc định 7 ngày
+# GITHUB_TOKEN hoặc GitHub App là bắt buộc; muốn chạy không GitHub thì ghi rõ GITHUB_DISABLED=true
+```
+
+Chỉ đặt `TRUST_PROXY=true` khi app thật sự nằm sau proxy, và proxy ghi đè hoặc nối `X-Forwarded-For`. Nếu không, khách tự gửi header giả để né rate limit.
+
+**Caddy** (tự xin chứng chỉ Let's Encrypt):
+
+```caddy
+admin.example.io {
+  reverse_proxy 127.0.0.1:4173
+}
+```
+
+Caddy tự gửi `Host` gốc và nối `X-Forwarded-For`.
+
+**Nginx:**
+
+```nginx
+server {
+  listen 443 ssl;
+  server_name admin.example.io;
+  ssl_certificate     /etc/letsencrypt/live/admin.example.io/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/admin.example.io/privkey.pem;
+  location / {
+    proxy_pass http://127.0.0.1:4173;
+    proxy_set_header Host $host;                                   # cần cho kiểm Origin == Host (CSRF)
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+  }
+}
+```
+
+**Cloudflare Tunnel** (không mở cổng trên máy):
+
+```powershell
+cloudflared tunnel create devorbit
+cloudflared tunnel route dns devorbit admin.example.io
+cloudflared tunnel run --url http://127.0.0.1:4173 devorbit
+```
+
+Tunnel gửi `X-Forwarded-For` với IP khách ở cuối, nên dùng `TRUST_PROXY=true` được. Nên bật thêm Cloudflare Access (chỉ email của bạn) để chắn ngay ở cửa.
+
+**Phiên đăng nhập:**
+- Cookie `devorbit_session`: `HttpOnly; SameSite=Lax; Path=/api/admin`, và ở prod thêm `Secure` (chỉ gửi qua HTTPS). Vì vậy prod **bắt buộc** HTTPS: qua HTTP thường, trình duyệt không gửi cookie và bạn sẽ bị đăng xuất liên tục.
+- DB chỉ lưu SHA-256 của token. Lộ file DB không dùng được để đăng nhập.
+- Mọi request ghi (POST/PUT/PATCH/DELETE) dùng cookie phải có `Origin` là `ADMIN_ORIGIN` hoặc trùng `Host`. Thiếu Origin thì phải có `Sec-Fetch-Site: same-origin`. Sai thì trả 403.
+- CLI hoặc script vẫn dùng `Authorization: Bearer <token>`, không cần cookie và không bị kiểm CSRF.
+- Nghi lộ phiên: trong admin gọi `POST /api/admin/auth/logout-all` (thu hồi mọi phiên). Xem danh sách phiên bằng `GET /api/admin/auth/sessions`; thu hồi một phiên bằng `DELETE /api/admin/auth/sessions/<id>`.
+- Đăng nhập Google: máy chủ tự kiểm chữ ký ID token bằng khóa công khai JWKS của Google (cache theo `max-age`), rồi kiểm `aud`, `iss`, `exp`, `sub`. Token không bao giờ nằm trên URL.
+
+**Admin và API khác origin (hiếm, chỉ khi bắt buộc):**
+1. Đặt `API_BASE_URL=https://api.example.io` (HTTPS) và `ADMIN_ORIGIN=https://admin.example.io`.
+2. Trong `apps/admin/index.html`, thêm `<meta name="devorbit-api" content="https://api.example.io">`.
+3. Server chỉ trả CORS cho đúng `ADMIN_ORIGIN`, kèm credentials. Không bao giờ dùng `*`.
+4. Hai tên miền phải **cùng site** (cùng tên miền gốc, ví dụ `*.example.io`). Nếu khác site, cookie `SameSite=Lax` không được gửi qua `fetch` và đăng nhập sẽ không giữ được.
+
+**Rate limit** (mỗi IP, mỗi phút): đăng nhập 20, đồng bộ 60, webhook 300, duyệt bản 60, export site 20, logout-all 10. Vượt hạn mức thì trả 429.
+
+Kiểm nhanh sau deploy (PowerShell):
+
+```powershell
+curl.exe -sI https://admin.example.io/admin          # 200, có Content-Security-Policy
+curl.exe -s  https://admin.example.io/api/admin/settings   # 401 khi chưa đăng nhập
+```
+
 ## 8. Biến môi trường
 
 Xem `.env.example`. File này ghi rõ phạm vi (local, test hoặc prod), biến nào bắt buộc và giá trị mẫu. Không có bí mật thật trong file.
 Ở prod, bắt buộc có `OWNER_UID`, `GOOGLE_CLIENT_ID`, `PUBLIC_BASE_URL` (HTTPS) và `ADMIN_ORIGIN`. Thiếu một trong bốn thì server từ chối khởi động. `npm start` tự đọc `.env` nếu có.
+Prod còn bắt buộc có GitHub (`GITHUB_TOKEN` hoặc bộ GitHub App). Nếu cố ý chạy không có GitHub, đặt `GITHUB_DISABLED=true`: nhập và đồng bộ repo khi đó trả 503, và **không bao giờ** dùng dữ liệu giả lập. Prod không nạp dữ liệu demo và không nhận token mock.
+Biến Pha 1: `SESSION_TTL_HOURS`, `TRUST_PROXY`, `API_BASE_URL`, `BIND_HOST` (prod, nên `127.0.0.1` sau proxy) và `GITHUB_DISABLED`. Xem mục 7e.
 
 ## 9. Sự cố thường gặp
 

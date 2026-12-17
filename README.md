@@ -56,15 +56,15 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 | `npm run pages` / `npm run pages -- --push` | Chuẩn bị bản GitHub Pages (chạy thử) / đẩy lên `gh-pages` |
 | `python scripts/media_variants.py --check` | Kiểm ảnh WebP đi kèm đủ và mới |
 
-## Kết quả kiểm thử thực tế (2026-12-17, Windows 11, Node v26.14.0, SHA `a102942`)
+## Kết quả kiểm thử thực tế (2026-12-17, Windows 11, Node v26.14.0, Pha 1)
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 232/232 đạt (45 suite) |
+| `npm test` | 261/261 đạt (gồm 29 test bảo mật Pha 1) |
 | `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 43 tệp, unit 232/232, trình duyệt Edge 288/288, artifact, quét |
-| `PW_BROWSER=firefox npm run test:browser` | 288/288 |
-| `PW_BROWSER=webkit npm run test:browser` | 288/288 trên Windows |
+| `npm run ci` | ĐẠT. Gồm lint 44 tệp, unit 261/261, trình duyệt Edge 291/291, artifact, quét |
+| `PW_BROWSER=firefox npm run test:browser` | 291/291 |
+| `PW_BROWSER=webkit npm run test:browser` | 291/291 trên Windows |
 | `npm run drill` | ĐẠT: 6 kịch bản, 22 lệnh CLI thật (`dist/drill/<thời điểm>/drill.log`) |
 | GitHub Actions (Linux) | **ĐỎ** từ commit `ab12049`. Job Node 24, Node 26 và Firefox xanh; job **WebKit** thất bại do các test giao diện phụ thuộc thời gian. Rủi ro P1 trong `planning/STATUS.md` |
 
@@ -90,7 +90,7 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 
 ## Giới hạn production
 
-- **Admin/API chưa chạy trên Internet.** Chế độ `prod` đòi đủ `OWNER_UID`, `GOOGLE_CLIENT_ID`, `PUBLIC_BASE_URL` (HTTPS) và `ADMIN_ORIGIN`; thiếu một biến là server từ chối khởi động. Muốn đưa lên hạ tầng riêng cần thêm:
+- **Admin/API chưa chạy trên Internet.** Chế độ `prod` đòi đủ `OWNER_UID`, `GOOGLE_CLIENT_ID`, `PUBLIC_BASE_URL` (HTTPS) và `ADMIN_ORIGIN`; thiếu một biến là server từ chối khởi động. Prod cũng bắt buộc có GitHub (hoặc ghi rõ `GITHUB_DISABLED=true`), không bao giờ dùng dữ liệu giả lập. Phiên đăng nhập dùng cookie HttpOnly + Secure, DB chỉ lưu hash. Hướng dẫn HTTPS: `docs/05-runbook.md` §7e. Muốn đưa lên hạ tầng riêng cần thêm:
   - HTTPS (reverse proxy);
   - ổ đĩa bền cho SQLite và lịch backup;
   - đăng ký origin Google cho domain đó;

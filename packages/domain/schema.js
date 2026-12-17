@@ -96,6 +96,19 @@ export const migrations = [
     up: db => db.exec(`CREATE TABLE IF NOT EXISTS slug_redirect(owner_id TEXT NOT NULL, slug TEXT NOT NULL, draft_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(owner_id, slug));
       CREATE TABLE IF NOT EXISTS campaign(owner_id TEXT NOT NULL, id TEXT PRIMARY KEY, draft_id TEXT NOT NULL, source TEXT NOT NULL, medium TEXT NOT NULL, campaign TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(owner_id, draft_id, source, medium, campaign));`),
     down: db => db.exec(`DROP TABLE IF EXISTS campaign; DROP TABLE IF EXISTS slug_redirect;`)
+  },
+  {
+    // Pha 1: phiên lưu SHA-256 của token (token thô 256-bit chỉ nằm ở client: cookie HttpOnly hoặc Bearer).
+    // id là mã công khai của phiên (để thu hồi từng phiên), KHÔNG dùng để đăng nhập.
+    // Phiên cũ (id = token thô, sinh bằng Math.random) bị hủy: chủ dự án đăng nhập lại một lần.
+    version: 7,
+    up: db => db.exec(`CREATE TABLE session_v7(owner_id TEXT NOT NULL REFERENCES owner(id), id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, uid TEXT NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+      DROP INDEX IF EXISTS idx_session_owner; DROP TABLE session; ALTER TABLE session_v7 RENAME TO session;
+      CREATE INDEX IF NOT EXISTS idx_session_owner ON session(owner_id, uid);`),
+    // Đường lui: về dạng v4. Không khôi phục được token thô từ hash => mọi phiên bị hủy, đăng nhập lại.
+    down: db => db.exec(`CREATE TABLE session_v4(owner_id TEXT NOT NULL REFERENCES owner(id), id TEXT PRIMARY KEY, uid TEXT NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+      DROP INDEX IF EXISTS idx_session_owner; DROP TABLE session; ALTER TABLE session_v4 RENAME TO session;
+      CREATE INDEX IF NOT EXISTS idx_session_owner ON session(owner_id, uid);`)
   }
 ];
 
