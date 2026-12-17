@@ -112,8 +112,8 @@ describe('Q17 sao lưu & khôi phục', () => {
   });
   test('chạy lại server trên DB đã khôi phục: khách thấy đúng', async () => {
     srv = await boot();
-    assert.equal((await srv.api('GET', '/p/giu-lai')).status, 200);
-    assert.equal((await srv.api('GET', '/p/se-go')).status, 404);
+    assert.equal((await srv.api('GET', '/p/giu-lai/')).status, 200);
+    assert.equal((await srv.api('GET', '/p/se-go/')).status, 404);
     assert.doesNotMatch((await srv.api('GET', '/')).text, /Sẽ gỡ/);
     await srv.close(); srv = null;
   });

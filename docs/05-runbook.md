@@ -1,4 +1,4 @@
-# DevOrbit · Runbook vận hành (M7.1 → M10.6, cập nhật 2026-12-17)
+# DevOrbit · Runbook vận hành (M7.1 → Pha 3, cập nhật 2026-12-18)
 
 Dành cho chủ dự án vận hành DevOrbit trên máy Windows. Mọi lệnh dùng PowerShell, chạy từ thư mục gốc repo.
 `deploy` chỉ đưa bản đã duyệt vào **staging cục bộ** (`dist/staging/live`). Lệnh duy nhất đẩy lên Internet là `npm run pages -- --push`, chỉ chạy khi chủ dự án đồng ý (mục 7).
@@ -82,7 +82,9 @@ $env:PUBLIC_BASE_URL = "https://<tài-khoản>.github.io/DevOrbit/"
 npm run artifact                                    # dist\artifacts\site-<...>\ (CHƯA duyệt)
 npm run ops -- approve --dir dist\artifacts\site-<...> --by "Tên chủ dự án"
 npm run deploy -- --dir dist\artifacts\site-<...>   # → dist\staging\live (thay toàn bộ)
-npm run smoke                                       # crawl: tệp + SHA, sitemap, link nội bộ, 404, sản phẩm đã gỡ
+npm run smoke                                       # crawl: tệp + SHA, sitemap, link nội bộ, srcset, ảnh đóng gói, 404, sản phẩm đã gỡ
+npm run smoke -- --check-external                   # thêm: video đã ghim + link tải/demo/mã nguồn qua mạng thật
+npm run ops -- check-links                          # kiểm HTTP thật mọi link công khai trong DB, ghi trạng thái (link hỏng bị ẩn)
 npm run rollback                                    # quay về bản đã chạy ngay trước
 npm run rollback -- --to site-<...>                 # quay về một bản cụ thể
 ```
@@ -92,6 +94,15 @@ Các quy tắc được tự động kiểm:
 - **Deploy chỉ nhận artifact đã duyệt và chưa bị sửa.** Phê duyệt gắn với digest của artifact. Nếu thêm, sửa hay xóa tệp sau khi duyệt, deploy sẽ từ chối.
 - **Mỗi lần deploy thay toàn bộ thư mục `live`.** Không trộn tệp cũ với tệp mới, nên sản phẩm đã gỡ không còn sót tệp.
 - **Rollback bị chặn nếu bản cũ chứa sản phẩm đã gỡ.** Khi đó hãy build artifact mới từ DB hiện tại.
+- **Ảnh nằm trong artifact (Pha 3).** Build chép mọi ảnh đã duyệt (JPG và WebP nhiều cỡ) từ `media/` vào `assets/` và đổi URL trong HTML sang `<PUBLIC_BASE_URL>/assets/...`. Manifest có SHA-256 của từng ảnh. Sửa hay xóa ảnh trên `main` sau đó không làm đổi trang đã đăng. Gỡ sản phẩm thì artifact mới không còn ảnh của nó (trừ ảnh dùng chung).
+  - Build **từ chối** khi ảnh đã duyệt không còn trong `media/`, hoặc byte đầu không khớp đuôi tệp (ví dụ HTML đổi tên thành `.jpg`).
+- **Video không đóng gói** (tránh phình nhánh `gh-pages`). URL video phải bất biến:
+  - Video trỏ vào nhánh (`raw.githubusercontent.com/.../main/media/...`) được tự ghim sang `cdn.jsdelivr.net/gh/<o>/<r>@<commit>/...`, với commit gần nhất chạm tệp. Tệp phải đã commit **và push** (lệnh kiểm `origin/HEAD`, không có thì `origin/main`); chưa thì build từ chối.
+  - URL đã có `@<sha>` hoặc là GitHub Releases thì giữ nguyên. URL khác (theo nhánh, host lạ) làm build thất bại.
+  - `artifact.json` ghi `media.videos[]`: URL, MIME, kích thước, SHA-256, commit.
+- **Đường dẫn chuẩn `/p/<slug>/`.** Sitemap, canonical, hreflang, `og:url`, link chia sẻ/QR và mọi link nội bộ đều có `/` cuối. Máy chủ trả 301 cho `/p/<slug>` (giữ query).
+- **Cache-busting.** HTML gắn `?v=<8 ký tự SHA-256>` cho `public.css`, `public.js`, `theme.js`. Máy chủ trả `max-age=31536000, immutable` khi `v` khớp nội dung hiện tại.
+- **Meta.** Mọi trang có `<meta name="referrer" content="strict-origin-when-cross-origin">`. Bản tĩnh có thêm `<meta http-equiv="Content-Security-Policy">` giống header máy chủ, bỏ `frame-ancestors` (không có hiệu lực trong meta) và chỉ giữ host media còn dùng. Trang 404 không có canonical, chỉ `noindex`.
 - **Có nhật ký:**
   - `dist\staging\deploy-log.jsonl` và `smoke-log.jsonl`;
   - `dist\artifacts\artifact-log.jsonl`;
@@ -229,7 +240,7 @@ Server làm gì với mỗi request:
 
 ## 7c. Nội dung trang: ảnh WebP, video demo, nhật ký thay đổi, hồ sơ (M10)
 
-- **Ảnh nhẹ (WebP nhiều cỡ):** sau khi thêm hoặc đổi ảnh JPG trong `media/covers`, `media/screens` hay poster trong `media/videos`, chạy `python scripts/media_variants.py`. Lệnh này tạo bản `-480.webp`, `-960.webp` và `.webp` cỡ gốc (chất lượng 86), rồi ghi `media/variants.json`. Chỉ kiểm tra mà không ghi: `python scripts/media_variants.py --check`. Test repo sẽ báo lỗi nếu thiếu bản WebP. Phải commit và push ảnh lên `main` trước, vì trang đọc ảnh từ `raw.githubusercontent.com`. Ảnh không có trong manifest vẫn hiện bằng `<img>` thường.
+- **Ảnh nhẹ (WebP nhiều cỡ):** sau khi thêm hoặc đổi ảnh JPG trong `media/covers`, `media/screens` hay poster trong `media/videos`, chạy `python scripts/media_variants.py`. Lệnh này tạo bản `-480.webp`, `-960.webp` và `.webp` cỡ gốc (chất lượng 86), rồi ghi `media/variants.json`. Chỉ kiểm tra mà không ghi: `python scripts/media_variants.py --check`. Test repo sẽ báo lỗi nếu thiếu bản WebP. Bản Pages đóng gói ảnh vào artifact (mục 6), nên chỉ cần ảnh có trong `media/` của máy build. Trang local (`npm start`) vẫn đọc ảnh từ `raw.githubusercontent.com`, nên muốn xem local thì vẫn phải push. Ảnh không có trong manifest vẫn hiện bằng `<img>` thường.
 - **Video demo:** dùng MP4 H.264/AAC có `moov` ở đầu tệp (phát dần và tua được), nặng khoảng 6–7 MB cho 20–25 giây, đặt ở `media/videos/<slug>.mp4` kèm poster JPG. Trong bản nháp, điền `video` (URL https .mp4 trên host đã duyệt), `poster`, `videoDuration` (giây) và `videoCaption` (mô tả thay thế). Trang chỉ tải video khi khách bấm phát.
 - **Nhật ký thay đổi từ GitHub Releases:**
   - Chạy thử, chỉ xem trước: `npm run ops -- changelog`
@@ -362,6 +373,7 @@ Xem `.env.example`. File này ghi rõ phạm vi (local, test hoặc prod), biế
 Ở prod, bắt buộc có `OWNER_UID`, `GOOGLE_CLIENT_ID`, `PUBLIC_BASE_URL` (HTTPS) và `ADMIN_ORIGIN`. Thiếu một trong bốn thì server từ chối khởi động. `npm start` tự đọc `.env` nếu có.
 Prod còn bắt buộc có GitHub (`GITHUB_TOKEN` hoặc bộ GitHub App). Nếu cố ý chạy không có GitHub, đặt `GITHUB_DISABLED=true`: nhập và đồng bộ repo khi đó trả 503, và **không bao giờ** dùng dữ liệu giả lập. Prod không nạp dữ liệu demo và không nhận token mock.
 Biến Pha 1: `SESSION_TTL_HOURS`, `TRUST_PROXY`, `API_BASE_URL`, `BIND_HOST` (prod, nên `127.0.0.1` sau proxy) và `GITHUB_DISABLED`. Xem mục 7e.
+Biến Pha 3: `LINK_CHECK_REAL=true` (kiểm link HTTP thật cả ở local; prod luôn thật), `MEDIA_BASE` (gốc URL media, mặc định lấy `base` trong `media/variants.json`), `MEDIA_DIR` (thư mục chứa tệp media, mặc định `media/`).
 Biến Pha 2: `GITHUB_WEBHOOK_SECRET` (bí mật; trống thì webhook trả 503), `WEBHOOK_REPLAY_DAYS` (1..30, mặc định 7) và `GITHUB_MAX_PAGES`. Xem mục 7b2.
 
 ## 9. Sự cố thường gặp

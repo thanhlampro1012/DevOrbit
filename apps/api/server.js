@@ -15,9 +15,10 @@ import { loadConfig } from '../../packages/domain/config.js';
 import {
   projectPublic, releaseGate, scopeProgress, findCycle, normalize, esc as h, scanSecrets, cleanUrl, videoSourceOk
 } from '../../packages/domain/rules.js';
+import { packStaticMedia, gitMediaResolver } from '../../packages/domain/media-pack.js';
 import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, LANGS, langPath } from './public-site.js';
+import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -29,10 +30,14 @@ export const withdrawLedgerPath = dbFile => dbFile + '.withdrawn.jsonl';
 // UI quản trị (SPA tĩnh) nằm ở apps/admin; trang công khai ở apps/public — chỉ dữ liệu đã duyệt mới ra public.
 const ADMIN_DIR = fileURLToPath(new URL('../admin/', import.meta.url));
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
+const PUBLIC_ASSETS = ['public.css', 'public.js', 'theme.js'];
 
-export function createApp(config, { dbFile, seed = true, adapter, linkChecker } = {}) {
+export function createApp(config, { dbFile, seed = true, adapter, linkChecker, mediaResolver } = {}) {
   setMediaVariants(config.mediaVariants); // ảnh WebP nhiều cỡ (null => chỉ ảnh gốc)
   setSiteCounter(config.siteProfile.goatcounter); // đếm lượt xem GoatCounter (trống => tắt)
+  // Pha 3: ?v=<hash> cho CSS/JS công khai (cache-busting). Tính lại khi build bản tĩnh để luôn khớp nội dung đóng gói.
+  const assetVersions = () => Object.fromEntries(PUBLIC_ASSETS.map(f => [f, createHash('sha256').update(readFileSync(join(PUBLIC_DIR, f))).digest('hex').slice(0, 8)]));
+  setAssetVersions(assetVersions());
   const DB_PATH = dbFile || config.dbFile;
   const store = openStore(DB_PATH, { seed });
   // Sổ gỡ (M7.1, Q17): ghi NGOÀI DB, chỉ nối thêm. Khôi phục backup cũ đọc sổ này để không làm sản phẩm đã gỡ sống lại.
@@ -50,7 +55,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   engine.resume();
   const TEMPLATE = readTemplate();
   // local/test: kiểm link giả lập (không gọi mạng). prod: HEAD thật — chưa xác minh trên mạng thật.
-  const links = linkChecker || (config.demo ? createMockLinkChecker() : createHttpLinkChecker());
+  // Pha 3: LINK_CHECK_REAL=true => kiểm HTTP thật cả ở local; prod luôn kiểm thật.
+  const links = linkChecker || (config.demo && !config.linkCheckReal ? createMockLinkChecker() : createHttpLinkChecker());
   const mediaHosts = () => config.allowedMediaHosts || [];
   const hosts = () => [...new Set([...(config.allowedMediaHosts || []), ...(config.allowedDownloadHosts || [])])];
   const siteOwner = () => config.ownerUid || 'owner-local';
@@ -106,7 +112,9 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
       ...pub.downloads.map(d => ({ url: d.url, kind: 'download' })),
       ...(pub.download ? [{ url: pub.download, kind: 'download' }] : []),
       ...(pub.demo ? [{ url: pub.demo, kind: 'demo' }] : []),
-      ...(pub.source ? [{ url: pub.source, kind: 'source' }] : [])
+      ...(pub.source ? [{ url: pub.source, kind: 'source' }] : []),
+      // Pha 3: video MP4/WebM ngoài (không phải youtube:) cũng được kiểm MIME + kích thước + byte đầu.
+      ...(/^https:\/\//.test(pub.video || '') ? [{ url: pub.video, kind: 'video' }] : [])
     ];
   }
   // Kiểm link (không động tới URL đã thu hồi — thu hồi chỉ gỡ khi chủ sở hữu bật lại).
@@ -115,7 +123,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     for (const t of linkTargets(pub)) {
       const prev = db.prepare('SELECT state FROM link_state WHERE owner_id = ? AND draft_id = ? AND url = ?').get(o, draftId, t.url);
       if (prev?.state === 'revoked') { out.push({ ...t, state: 'revoked', note: 'Đã thu hồi' }); continue; }
-      const r = await links.check(t.url, hosts());
+      const r = await links.check(t.url, hosts(), { kind: t.kind });
       db.prepare(`INSERT INTO link_state(owner_id,draft_id,url,kind,state,note,checked_at) VALUES (?,?,?,?,?,?,?)
         ON CONFLICT(owner_id,draft_id,url) DO UPDATE SET state = excluded.state, note = excluded.note, checked_at = excluded.checked_at, kind = excluded.kind`)
         .run(o, draftId, t.url, t.kind, r.state, r.note ?? null, nowIso());
@@ -134,7 +142,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   const platformsWithItems = (pubs) => PLATFORM_KEYS.filter(k => pubs.some(p => p.platform === k));
   function sitemapXml(items) {
     const pubs = items.map(x => x.pub), base = config.publicBaseUrl;
-    const paths = ['/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => '/p/' + p.slug)];
+    const paths = ['/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => pPath(p.slug))];
     const urls = LANGS.flatMap(l => paths.map(x => abs(base, langPath(l, x))));
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + urls.map(u => `<url><loc>${h(u)}</loc></url>`).join('\n') + '\n</urlset>\n';
@@ -152,6 +160,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite), lang });
   }
   function buildStaticSite() {
+    setAssetVersions(assetVersions()); // ?v= khớp đúng nội dung CSS/JS được đóng gói trong lần build này
     const base = config.publicBaseUrl, items = publishedItems(), pubs = items.map(x => x.pub);
     const files = new Map();
     // Mỗi ngôn ngữ một cây trang: tiếng Việt ở gốc, tiếng Anh dưới en/ (cùng bản đã duyệt).
@@ -163,22 +172,38 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
       // Slug cũ đã duyệt: trang chuyển hướng (meta refresh + canonical), chỉ khi sản phẩm còn công khai.
       for (const r of db.prepare('SELECT slug, draft_id FROM slug_redirect WHERE owner_id = ?').all(siteOwner())) {
         const to = items.find(x => x.rev.draft_id === r.draft_id);
-        if (to && !files.has(`${dir}p/${r.slug}/index.html`)) files.set(`${dir}p/${r.slug}/index.html`, renderRedirect(base, langPath(lang, '/p/' + to.pub.slug)));
+        if (to && !files.has(`${dir}p/${r.slug}/index.html`)) files.set(`${dir}p/${r.slug}/index.html`, renderRedirect(base, langPath(lang, pPath(to.pub.slug))));
       }
     }
     files.set('404.html', render404(base));
-    files.set('public.css', readFileSync(join(PUBLIC_DIR, 'public.css'), 'utf8'));
-    files.set('public.js', readFileSync(join(PUBLIC_DIR, 'public.js'), 'utf8'));
-    files.set('theme.js', readFileSync(join(PUBLIC_DIR, 'theme.js'), 'utf8'));
+    for (const f of PUBLIC_ASSETS) files.set(f, readFileSync(join(PUBLIC_DIR, f), 'utf8'));
     files.set('sitemap.xml', sitemapXml(items));
     files.set('robots.txt', robotsTxt());
+    const media = finishStatic(files);
     const manifest = {
-      generatedAt: nowIso(), base,
+      generatedAt: nowIso(), base, media,
       products: items.map(x => ({ slug: x.pub.slug, revision: x.rev.id, hash: x.rev.content_hash })),
       files: [...files].map(([path, c]) => ({ path, bytes: Buffer.byteLength(c), sha256: createHash('sha256').update(c).digest('hex') }))
     };
     files.set('manifest.json', JSON.stringify(manifest, null, 1) + '\n');
     return { files, manifest };
+  }
+  // Pha 3: ảnh đã duyệt => assets/ trong artifact; video => URL ghim commit + metadata; meta CSP cho hosting tĩnh
+  // (GitHub Pages không đặt header): giống header của máy chủ, bỏ frame-ancestors (không có hiệu lực trong <meta>).
+  function finishStatic(files) {
+    const resolver = mediaResolver || (config.mediaDir ? gitMediaResolver({ repoDir: config.mediaDir, mediaBase: config.mediaBase }) : null);
+    let media;
+    try { media = packStaticMedia(files, { base: config.publicBaseUrl, mediaBase: config.mediaBase, mediaDir: config.mediaDir, resolver }); }
+    catch (e) { throw Object.assign(e, { status: 422, expose: true }); } // ảnh thiếu/sai định dạng, video không ghim => từ chối build, nói rõ lý do
+    const ep = analyticsEndpoint(true);
+    // Chỉ host media còn được dùng sau khi đóng gói (ảnh đã về 'self' => thường không còn raw.githubusercontent.com).
+    const html = [...files].filter(([p]) => p.endsWith('.html')).map(([, c]) => String(c)).join('\n');
+    const used = mediaHosts().filter(x => html.includes('https://' + x + '/'));
+    const csp = publicCsp(used, ep ? [new URL(ep).origin] : [], { speculation: usesPrefetch(config.publicBaseUrl) })
+      .split('; ').filter(d => !d.startsWith('frame-ancestors')).join('; ');
+    const meta = `<meta http-equiv="Content-Security-Policy" content="${h(csp)}">`;
+    for (const [p, c] of files) if (p.endsWith('.html')) files.set(p, String(c).replace('<meta charset="utf-8">', '<meta charset="utf-8">' + meta));
+    return media;
   }
 
   // Giao dịch nguyên khối: lỗi giữa chừng => ROLLBACK, không để 0 hoặc 2 bản published.
@@ -988,7 +1013,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     const row = assertOwner(db, 'product_draft', draftId, o);
     const live = livePublic(o, row);
     if (!live) throw new HttpError(409, 'Chưa có bản công khai — chỉ chia sẻ URL đã duyệt');
-    const url = abs(config.publicBaseUrl, '/p/' + live.pub.slug);
+    const url = abs(config.publicBaseUrl, pPath(live.pub.slug));
     const p = { source: q.get('source') || '', medium: q.get('medium') || '', campaign: q.get('campaign') || '' };
     let target = url;
     if (p.source || p.medium || p.campaign) {
@@ -1016,7 +1041,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     const d = db.prepare('SELECT * FROM product_draft WHERE id = ? AND owner_id = ?').get(c.draft_id, o);
     const live = d ? livePublic(o, d) : null;
     const slug = live?.pub.slug ?? d?.slug;
-    return { ...c, url: slug ? campaignUrl(abs(config.publicBaseUrl, '/p/' + slug), c) : null, live: !!live };
+    return { ...c, url: slug ? campaignUrl(abs(config.publicBaseUrl, pPath(slug)), c) : null, live: !!live };
   };
   route('GET', '/api/admin/drafts/:id/campaigns', (req, res, ctx) => {
     const o = ctx.principal.id;
@@ -1047,7 +1072,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     const o = ctx.principal.id;
     const out = buildStaticSite();
     const leaks = [];
-    for (const [path, content] of out.files) for (const s of scanSecrets(content)) leaks.push(`${path}: ${s}`);
+    for (const [path, content] of out.files) if (typeof content === 'string') for (const s of scanSecrets(content)) leaks.push(`${path}: ${s}`); // ảnh đóng gói (Buffer) đã kiểm byte đầu
     if (leaks.length) throw new HttpError(422, 'Chặn xuất bản vì nghi chứa bí mật/mồi: ' + leaks.slice(0, 5).join('; '));
     const stamp = nowIso().replace(/[:.]/g, '-');
     const dir = join('dist', 'site', stamp + '-' + Math.random().toString(36).slice(2, 6));
@@ -1141,7 +1166,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     if (!live) {
       // Slug cũ đã duyệt => 301 sang slug mới. Bản đã gỡ hoặc slug lạ => 404 (Q14/Q20), không lộ bản nháp.
       const to = redirectTarget(o, ctx.params.slug, items);
-      if (to) { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/p/' + to)), 'Cache-Control': 'public, max-age=300' }); return res.end(); }
+      if (to) { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, pPath(to))), 'Cache-Control': 'public, max-age=300' }); return res.end(); }
       return publicHtml(res, 404, render404(config.publicBaseUrl, lang));
     }
     publicHtml(res, 200, detailPage(live, items, { lang }));
@@ -1152,7 +1177,13 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     if (pre) route('GET', pre + '/', homePage(lang));
     route('GET', pre + '/c/:cat', categoryPage(lang));
     route('GET', pre + '/c/:cat/', categoryPage(lang));
-    route('GET', pre + '/p/:slug', productPage(lang));
+    route('GET', pre + '/p/:slug/', productPage(lang));
+    // Pha 3: dạng thiếu / cuối => 301 sang dạng chuẩn (giữ query, vd. ?utm_*), giống GitHub Pages.
+    route('GET', pre + '/p/:slug', (req, res, ctx) => {
+      const qs = ctx.query.toString();
+      res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, pPath(ctx.params.slug))) + (qs ? '?' + qs : ''), 'Cache-Control': 'public, max-age=300' });
+      res.end();
+    });
   }
   route('GET', '/sitemap.xml', (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
@@ -1278,7 +1309,9 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
                 : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
               : "default-src 'none'";
             // Admin: luôn hỏi lại (no-cache + ETag) để bản sửa có hiệu lực ngay; public: cache 5 phút.
-            const head = { 'Content-Type': ctype, 'Cache-Control': dir === ADMIN_DIR ? 'no-cache' : 'public, max-age=300', ETag: f.etag,
+            // ?v= khớp hash hiện tại => nội dung bất biến theo URL, cache dài; khác/không có => 5 phút như cũ.
+            const pinned = dir === PUBLIC_DIR && url.searchParams.get('v') === createHash('sha256').update(f.body).digest('hex').slice(0, 8);
+            const head = { 'Content-Type': ctype, 'Cache-Control': dir === ADMIN_DIR ? 'no-cache' : pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=300', ETag: f.etag,
               'Content-Security-Policy': csp, 'Referrer-Policy': dir === ADMIN_DIR && !gis ? 'no-referrer' : 'strict-origin-when-cross-origin', ...SEC,
               ...(gis ? { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' } : {}) };
             if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, head); return res.end(); }
@@ -1298,6 +1331,21 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   handle.closeStore = () => { engine.stop(); try { db.close(); } catch { /* đã đóng */ } };
   handle.engine = engine;
   handle.buildStaticSite = buildStaticSite; // dùng cho pipeline artifact (apps/ops) — chỉ dữ liệu đã duyệt
+  // Pha 3: npm run ops -- check-links — kiểm mọi link công khai (demo, tải, mã nguồn, video) của sản phẩm ĐANG published,
+  // ghi link_state như nút "Kiểm link" (link hỏng bị ẩn, link đã thu hồi giữ nguyên). Trả [{slug, links}].
+  handle.checkPublishedLinks = async () => {
+    const o = siteOwner(), out = [];
+    for (const d of db.prepare('SELECT * FROM product_draft WHERE owner_id = ? ORDER BY id').all(o)) {
+      const rev = db.prepare("SELECT * FROM public_revision WHERE owner_id = ? AND draft_id = ? AND state = 'published'").get(o, d.id);
+      const content = rev && revContent(rev, d, hosts());
+      if (!content) continue;
+      let pub;
+      try { pub = toPublic(content, hosts()); } catch { continue; }
+      out.push({ slug: pub.slug, links: await checkLinks(o, d.id, pub) });
+    }
+    return out;
+  };
+  handle.linkCheckerInfo = { name: links.name, verified: links.verified };
   handle.dbPath = DB_PATH;
   return handle;
 }
@@ -1346,7 +1394,7 @@ function projectStatus(items, bugs) {
   return { label: 'Ổn', reason: 'Kiểm tra bắt buộc đạt' };
 }
 // ---------- server entry ----------
-export async function start({ env, adapter, seed, dbFile, linkChecker } = {}) {
+export async function start({ env, adapter, seed, dbFile, linkChecker, mediaResolver } = {}) {
   const config = loadConfig(env || process.env);
   // prod: không seed dữ liệu demo, không mock (Pha 1); local/test giữ như cũ.
   const prod = config.mode === 'prod';
@@ -1354,7 +1402,7 @@ export async function start({ env, adapter, seed, dbFile, linkChecker } = {}) {
     dbFile,
     seed: prod ? false : (seed ?? !dbFile),
     adapter: adapter ?? (prod ? undefined : createMockGitHubAdapter()),
-    linkChecker
+    linkChecker, mediaResolver
   });
   // Khóa DB (M7.1): restore từ chối chạy khi server còn mở file DB này.
   const lock = handle.dbPath === ':memory:' ? null : dbLockPath(handle.dbPath);

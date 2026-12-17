@@ -92,7 +92,7 @@ describe('Q15 đo lường TẮT (mặc định)', () => {
   before(async () => { app = await boot(); await app.publish('happy', { platform: 'web' }); });
   after(async () => { await app.close(); });
   test('trang không chèn mã gửi, CSP không mở connect-src; endpoint 404; route admin cũ đã gỡ', async () => {
-    const page = await app.api('GET', '/p/happy');
+    const page = await app.api('GET', '/p/happy/');
     assert.doesNotMatch(page.text, /data-analytics/);
     assert.doesNotMatch(page.headers.get('content-security-policy'), /connect-src/);
     assert.equal((await app.ev('happy', 'page_view')).status, 404);
@@ -116,7 +116,7 @@ describe('Q15 đo lường BẬT', () => {
   after(async () => { await app.close(); });
 
   test('trang công khai có mã gửi + connect-src self; nút hành động gắn loại sự kiện', async () => {
-    const page = await app.api('GET', '/p/happy');
+    const page = await app.api('GET', '/p/happy/');
     assert.match(page.text, /<body(?: class="tone-[a-z]+")? data-analytics="\/api\/public\/events" data-slug="happy">/);
     assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
     assert.match(page.text, /class="btn primary" data-ev="demo_click"/);

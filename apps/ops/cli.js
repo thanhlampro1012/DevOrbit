@@ -8,7 +8,10 @@
 //   approve  --dir ARTIFACT --by "Tên"               CHỦ DỰ ÁN phê duyệt artifact
 //   deploy   --dir ARTIFACT [--target DIR] [--db F]  đưa artifact đã duyệt lên staging cục bộ
 //   rollback [--to ID] [--target DIR] [--db FILE]    quay về bản trước (chặn nếu chứa sản phẩm đã gỡ)
-//   smoke    [--target DIR] [--db FILE]              crawl bản live: tệp, sitemap, link, 404, bản đã gỡ
+//   smoke    [--target DIR] [--db FILE] [--check-external]  crawl bản live: tệp, sitemap, link, srcset, media đóng gói (SHA), 404, bản đã gỡ;
+//                                                    --check-external: kiểm thêm video/link ngoài qua mạng
+//   check-links [--db FILE]                          kiểm HTTP THẬT mọi link công khai (demo/tải/mã nguồn/video) của sản phẩm đang
+//                                                    published, ghi trạng thái (link hỏng bị ẩn); exit 1 nếu còn link hỏng
 //   pages    [--remote URL] [--push] [--target DIR]  GitHub Pages: kiểm lại bản staging + smoke, chuẩn bị dist/pages/<id>;
 //                                                    CHỈ khi có --push mới đẩy nhánh gh-pages (công khai lên Internet)
 //   sync     [--repo ID] [--db FILE]                 đồng bộ GitHub ngay (mọi repo đang kết nối, hoặc một repo) — dùng được
@@ -18,7 +21,7 @@
 // PUBLIC_BASE_URL quyết định URL tuyệt đối trong artifact. Chỉ lệnh pages --push đẩy lên Internet.
 import { loadConfig } from '../../packages/domain/config.js';
 import {
-  OpsError, backupDb, verifyBackup, listBackups, restoreDb, migrateDb, buildArtifact, approveArtifact, deployArtifact, rollback, smoke, publishPages, syncRepos
+  OpsError, backupDb, verifyBackup, listBackups, restoreDb, migrateDb, buildArtifact, approveArtifact, deployArtifact, rollback, smoke, publishPages, syncRepos, checkPublicLinks
 } from './ops.js';
 import { syncChangelog, githubClient } from './changelog.js';
 
@@ -41,7 +44,8 @@ try {
     case 'approve': print(approveArtifact(opt.dir, opt.by)); break;
     case 'deploy': print(deployArtifact({ dir: opt.dir, target: opt.target, dbFile: db() })); break;
     case 'rollback': print(rollback({ target: opt.target, to: opt.to, dbFile: db() })); break;
-    case 'smoke': { const r = await smoke({ target: opt.target, dbFile: db() }); print(r); if (!r.ok) process.exitCode = 1; break; }
+    case 'smoke': { const r = await smoke({ target: opt.target, dbFile: db(), checkExternal: opt['check-external'] === true }); print(r); if (!r.ok) process.exitCode = 1; break; }
+    case 'check-links': { const r = await checkPublicLinks({ dbFile: db() }); print(r); if (!r.ok) process.exitCode = 1; break; }
     case 'pages': {
       let remote = opt.remote && opt.remote !== true ? opt.remote : null;
       if (!remote) { const { spawnSync } = await import('node:child_process'); remote = spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout.trim() || null; }

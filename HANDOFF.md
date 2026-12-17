@@ -1,4 +1,4 @@
-# DevOrbit · HANDOFF (cập nhật 2026-12-17, sau Pha 2 — GitHub integration, webhook, job bền vững)
+# DevOrbit · HANDOFF (cập nhật 2026-12-18, sau Pha 3 — artifact đóng gói ảnh, SEO /p/<slug>/, kiểm link thật)
 
 > Nguồn sự thật chi tiết theo từng mốc: `planning/STATUS.md`. File này chỉ tóm tắt để người/AI sau bắt nhịp nhanh.
 
@@ -9,7 +9,7 @@
 - **(a) Website công khai tĩnh** trên GitHub Pages. Trang này chỉ hiện bản đã được duyệt.
 - **(b) Admin + API** cho chủ sở hữu. Phần này **chỉ chạy trên máy** (`127.0.0.1:4173`), lưu dữ liệu bằng SQLite ở `.local/`, chưa đưa lên mạng.
 
-Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Chưa push Pha 2. Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`.
+Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Chưa push Pha 2. Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`. Pha 3: artifact Pages tự chứa ảnh đã duyệt (`assets/`, SHA-256 trong manifest), video ghim commit jsDelivr, URL chuẩn `/p/<slug>/`, `?v=<hash>` cho CSS/JS, meta CSP/referrer, `npm run ops -- check-links` và `smoke --check-external` (đã chạy với mạng thật). **Pha 3 commit cục bộ, chưa push; trang live chưa đăng lại.**
 
 ## 2. Trạng thái hiện tại (đã kiểm 2026-12-17)
 
@@ -24,8 +24,8 @@
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
 - **Test trên máy (Windows, Node v26.14.0):**
-  - `npm test`: 308/308 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`).
-  - `npm run ci` đạt: lint 47 tệp, unit 308/308, trình duyệt Edge 296/296, artifact, quét.
+  - `npm test`: 329/329 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`).
+  - `npm run ci` đạt: lint 49 tệp, unit 329/329, trình duyệt Edge 296/296, artifact, quét.
   - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 296/296.
   - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
@@ -57,6 +57,8 @@ Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local P
   - cảnh báo SmartScreen khi chạy bản tải trên máy Windows khác.
 
 ## 5. Bước tiếp theo (chờ chủ dự án)
+
+Danh sách việc chỉ chủ dự án làm được: `planning/OWNER-TODO.md`.
 
 1a. Sau Pha 1: đăng nhập Google một lần ở `http://localhost:4173/admin` để xác nhận JWKS với Google thật (R8). Phiên cũ đã bị vô hiệu khi lên migration v7, nên cần đăng nhập lại.
 1b. Đã sync thật 2026-12-18 (10/10 repo đạt, R10). Còn: thêm quyền **Dependabot alerts** cho token (mọi repo) và Contents, Pull requests, Checks cho 2 repo private; ngắt 2 repo demo `r-meal`/`r-pet` nếu không dùng (đang làm `ops sync` exit 1).

@@ -97,7 +97,7 @@ describe('M6.1 nội dung lạ (Q12) & chuỗi mồi (Q11)', () => {
     } } })).json.id;
     const ap = await api('POST', `/api/admin/drafts/${id}/approve`, { tok: token, headers: { 'if-match': String(await rev(id)) } });
     assert.ok(ap.status < 300, ap.text);
-    const page = (await api('GET', '/p/la')).text;
+    const page = (await api('GET', '/p/la/')).text;
     const body = page.slice(page.indexOf('<body'));
     assert.doesNotMatch(body, /<script>alert|<img src=x|<svg onload|<iframe src=\/\/evil|href="javascript:/i);
     assert.match(body, /&lt;img src=x onerror=alert\(1\)&gt;/);

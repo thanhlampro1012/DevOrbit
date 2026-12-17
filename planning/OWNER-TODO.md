@@ -1,0 +1,66 @@
+# Việc của chủ dự án
+
+Chỉ ghi những việc Claude **không tự làm được**: cần tài khoản, quyền, thiết bị thật hoặc quyết định của bạn. Mọi việc khác Claude tự làm.
+Làm sau khi xong hết các pha. Làm xong mục nào thì đánh dấu `[x]` và ghi ngày.
+
+Cập nhật: 2026-12-18 (sau Pha 3)
+
+## 0. Cho phép đăng các pha lên GitHub (quyết định của bạn)
+
+- [ ] Nói với Claude "push" để đẩy các commit Pha 3 trở đi lên `main`. Hiện chúng chỉ nằm trên máy.
+- [ ] Nói với Claude "đăng Pages" để đăng lại trang live bằng artifact mới. Trang mới tự chứa ảnh (không còn đọc từ `raw.githubusercontent.com`), dùng URL `/p/<slug>/` và có `?v=` cho CSS/JS. Hoặc tự chạy theo `docs/05-runbook.md` §6–7:
+  ```powershell
+  $env:PUBLIC_BASE_URL = "https://thanhlampro1012.github.io/DevOrbit/"
+  npm run artifact
+  npm run ops -- approve --dir dist\artifacts\site-<...> --by "Phạm Thành Lâm"
+  npm run deploy -- --dir dist\artifacts\site-<...>
+  npm run smoke -- --check-external
+  npm run pages -- --push
+  ```
+
+## 1. GitHub token: thêm quyền (R10)
+
+- [ ] Mở GitHub → Settings → Developer settings → Fine-grained tokens → token đang dùng trong `.env` (`GITHUB_TOKEN`).
+- [ ] Thêm quyền **Dependabot alerts: Read-only** cho mọi repo đã chọn.
+- [ ] Với 2 repo private **Desktop-Pet** và **HORIZON-Somewhere-Away**, thêm quyền **Contents**, **Pull requests**, **Checks** (đều Read-only).
+- [ ] Chạy lại lệnh sau. Kết quả cần thấy: `missingPermissions` rỗng ở các repo.
+  ```powershell
+  npm run ops -- sync
+  ```
+
+Vì sao cần: hiện tab Quality báo "Chưa có dữ liệu (thiếu quyền Dependabot alerts)" ở mọi repo.
+
+## 2. Dọn 2 repo demo
+
+- [ ] Vào Admin → tab Repo → **Ngắt kết nối** `meal-happy` (r-meal) và `desktop-pet` (r-pet). Đây là repo mẫu, không có trên GitHub.
+
+Vì sao cần: hai repo này làm `npm run ops -- sync` luôn báo lỗi (exit 1). Claude không tự ngắt vì đây là dữ liệu thật của bạn.
+
+## 3. Đăng nhập Google một lần (R8)
+
+- [ ] Chạy `npm start` rồi mở `http://localhost:4173/admin` và đăng nhập bằng Google.
+
+Vì sao cần: Pha 1 đổi cách kiểm đăng nhập sang JWKS. Cách mới mới chỉ được test bằng khóa tự sinh, chưa thử với Google thật. Phiên cũ đã hết hiệu lực khi DB lên migration v7.
+
+Lưu ý: lần chạy `npm start` đầu tiên sẽ nâng DB thật từ v6 lên v8. Nếu muốn an toàn, chạy `npm run backup` trước.
+
+## 4. Quyết định hạ tầng cho Admin/API (R2), không gấp
+
+- [ ] Chọn: giữ Admin chỉ chạy trên máy, **hoặc** đưa lên server có HTTPS (Caddy, Nginx hoặc Cloudflare Tunnel, xem `docs/05-runbook.md` §7e).
+- [ ] Chỉ khi đưa lên server: đặt `GITHUB_WEBHOOK_SECRET` rồi tạo webhook trên GitHub (runbook §7b2).
+
+## 5. Thiết bị thật
+
+- [ ] Quét mã QR trên trang sản phẩm bằng điện thoại thật (issue #2).
+- [ ] Tùy chọn: mở site bằng Safari trên iPhone và thử trình đọc màn hình (VoiceOver hoặc NVDA).
+
+## 6. GoatCounter
+
+- [ ] Đăng nhập `thanhlam.goatcounter.com` sau vài ngày để xem có số liệu không.
+
+## 7. Tùy chọn: kiểm link định kỳ
+
+- [ ] Nếu muốn máy tự kiểm link hằng ngày, tạo lịch trong Task Scheduler (Claude không tự sửa lịch hệ thống của bạn):
+  ```powershell
+  schtasks /Create /SC DAILY /ST 09:00 /TN "DevOrbit check-links" /TR "cmd /c cd /d D:\GITHUB\DevOrbit && npm run ops -- check-links >> dist\check-links.log 2>&1"
+  ```

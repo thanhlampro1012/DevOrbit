@@ -62,6 +62,13 @@ const platformLabel = (k, lang) => (L(lang) === 'en' ? PLATFORM_EN : PLATFORM_LA
 const statusLabel = (k, lang) => (L(lang) === 'en' ? STATUS_EN : STATUS_LABEL)[k];
 // Đường dẫn theo ngôn ngữ: '/p/x' => '/en/p/x' cho tiếng Anh.
 export const langPath = (lang, path) => (L(lang) === 'en' ? '/en' : '') + path;
+// Pha 3: đường dẫn chuẩn của trang sản phẩm có dấu / cuối (/p/<slug>/) — GitHub Pages phục vụ thư mục p/<slug>/index.html,
+// thiếu / thì Pages trả 301. Sitemap, canonical, hreflang, og:url, link chia sẻ và mọi link nội bộ đều dùng dạng này.
+export const pPath = slug => '/p/' + slug + '/';
+// Cache-busting: ?v=<8 ký tự đầu SHA-256 nội dung> cho public.css / public.js / theme.js (máy chủ và bản tĩnh đặt cùng giá trị).
+let ASSET_V = {};
+export function setAssetVersions(map) { ASSET_V = map && typeof map === 'object' ? { ...map } : {}; }
+const assetUrl = (base, file) => abs(base, '/' + file) + (ASSET_V[file] ? '?v=' + ASSET_V[file] : '');
 const link = (base, lang, path) => abs(base, langPath(lang, path));
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function fmtDate(d, lang) {
@@ -131,7 +138,7 @@ function productOrbits(items, base, lang = 'vi') {
   const rings = orbitRings(items);
   const spans = rings.map((list, r) => {
     const shown = list.slice(0, RING_MAX);
-    return `<span class="r${r}${shown.length ? ' on' : ''}">${shown.map((p, i) => `<i class="arm a${(Math.round(i * 24 / shown.length) + r * 5) % 24}"><a class="sat pf-${h(p.platform)}" href="${h(link(base, lang, '/p/' + p.slug))}" tabindex="-1"><b>${h(p.name)}</b></a></i>`).join('')}</span>`;
+    return `<span class="r${r}${shown.length ? ' on' : ''}">${shown.map((p, i) => `<i class="arm a${(Math.round(i * 24 / shown.length) + r * 5) % 24}"><a class="sat pf-${h(p.platform)}" href="${h(link(base, lang, pPath(p.slug)))}" tabindex="-1"><b>${h(p.name)}</b></a></i>`).join('')}</span>`;
   }).join('');
   const label = r => RINGS[r].filter(k => rings[r].some(p => p.platform === k)).map(k => platformLabel(k, lang)).join(' · ');
   const key = rings.map((list, r) => list.length ? `<li class="pf-${RINGS[r][0]}">${h(label(r))} <b>${list.length}</b></li>` : '').join('');
@@ -154,16 +161,18 @@ function ghProfile(base) {
 const THEME_BTN = (t) => `<button class="theme" type="button" hidden aria-label="${t.toLight}" data-light="${t.toLight}" data-dark="${t.toDark}">`
   + '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>'
   + '<svg class="moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.6A8.3 8.3 0 0 1 9.4 4a8.3 8.3 0 1 0 10.6 10.6z"/></svg></button>';
-function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null, tone = '', author = '', lang = 'vi', alt = true }) {
+function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null, tone = '', author = '', lang = 'vi', alt = true, canon = true }) {
   const gh = ghProfile(base), t = T[L(lang)], canonical = link(base, lang, path), other = link(base, t.switchTo, path);
   const meta = [
     `<title>${h(title)}</title>`,
     `<meta name="description" content="${h(desc)}">`,
-    `<link rel="canonical" href="${h(canonical)}">`,
+    // Trang 404 (canon=false): không canonical, không og:url — chỉ noindex (Pha 3).
+    canon ? `<link rel="canonical" href="${h(canonical)}">` : '',
+    `<meta name="referrer" content="strict-origin-when-cross-origin">`,
     alt && !preview ? LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${h(link(base, l, path))}">`).join('') + `<link rel="alternate" hreflang="x-default" href="${h(link(base, 'vi', path))}">` : '',
     `<meta name="robots" content="${preview ? 'noindex,nofollow' : robots}">`,
     `<meta property="og:type" content="website"><meta property="og:locale" content="${L(lang) === 'en' ? 'en_US' : 'vi_VN'}"><meta property="og:title" content="${h(title)}">`,
-    `<meta property="og:description" content="${h(desc)}"><meta property="og:url" content="${h(canonical)}">`,
+    `<meta property="og:description" content="${h(desc)}">${canon ? `<meta property="og:url" content="${h(canonical)}">` : ''}`,
     image ? `<meta property="og:image" content="${h(image)}">` : '',
     `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`,
     `<meta name="twitter:title" content="${h(title)}"><meta name="twitter:description" content="${h(desc)}">`,
@@ -176,7 +185,7 @@ function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'i
   return `<!doctype html><html lang="${L(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${meta}
 ${FAVICON}
-<link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/theme.js'))}"></script><script src="${h(abs(base, '/public.js'))}" defer blocking="render"></script>${preview ? '' : prefetchRules(base)}</head>
+<link rel="stylesheet" href="${h(assetUrl(base, 'public.css'))}"><script src="${h(assetUrl(base, 'theme.js'))}"></script><script src="${h(assetUrl(base, 'public.js'))}" defer blocking="render"></script>${preview ? '' : prefetchRules(base)}</head>
 <body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}${COUNTER && !preview ? ` data-gc="${h(COUNTER + '/count')}"` : ''}><a class="skip" href="#main">${t.skip}</a>
 <div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
@@ -201,7 +210,7 @@ function devLog(items, base, max = 6, lang = 'vi') {
     .sort((a, b) => b.c.date.localeCompare(a.c.date) || a.p.name.localeCompare(b.p.name, 'vi')).slice(0, max);
   if (!rows.length) return '';
   return `<section aria-labelledby="nhat-ky"><h2 id="nhat-ky">${T[L(lang)].devLog}</h2><ol class="log">${rows.map(({ p, c }) => `<li class="tone-${h(p.tone || 'blue')}">
-    <time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time><p><a href="${h(link(base, lang, '/p/' + p.slug))}#thay-doi">${h(p.name)}</a>${c.version ? ` <code>v${h(c.version.replace(/^v/i, ''))}</code>` : ''}</p>
+    <time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time><p><a href="${h(link(base, lang, pPath(p.slug)))}#thay-doi">${h(p.name)}</a>${c.version ? ` <code>v${h(c.version.replace(/^v/i, ''))}</code>` : ''}</p>
     <p>${h(clip(c.notes, 150))}</p></li>`).join('')}</ol></section>`;
 }
 // Về mình: công nghệ dò trong stack đã duyệt theo danh sách cố định (không đoán từ chuỗi lạ), đếm số sản phẩm dùng.
@@ -259,7 +268,7 @@ function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</
 function card(p, base, extra = '', linkAttr = '', cls = '', lang = 'vi') {
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
   return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? pic(p.cover, ' alt="" loading="lazy" width="400" height="225"', SZ.card) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
-    <h3><a href="${h(link(base, lang, '/p/' + p.slug))}"${linkAttr}>${h(p.name)}</a></h3>
+    <h3><a href="${h(link(base, lang, pPath(p.slug)))}"${linkAttr}>${h(p.name)}</a></h3>
     <p>${h(p.summary)}</p>
     ${specLine(p, lang)}<p>${badge(platformLabel(p.platform, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)}</p></li>`;
 }
@@ -270,7 +279,7 @@ function card(p, base, extra = '', linkAttr = '', cls = '', lang = 'vi') {
 function poster(p, base, cls = '', lang = 'vi') {
   return `<div class="card poster tone-${h(p.tone || 'blue')}${cls}">${p.cover ? `<div class="poster-bg" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" width="400" height="225"', SZ.blur)}</div>` : ''}
     <div class="poster-body">${p.category ? `<p class="eyebrow">${h(p.category)}</p>` : ''}
-    <h3><a href="${h(link(base, lang, '/p/' + p.slug))}">${h(p.name)}</a></h3>
+    <h3><a href="${h(link(base, lang, pPath(p.slug)))}">${h(p.name)}</a></h3>
     <p class="poster-sum">${h(p.summary)}</p>
     <p>${badge(platformLabel(p.platform, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)}</p>
     <span class="btn primary" aria-hidden="true">${T[L(lang)].viewDetails}</span></div>
@@ -417,7 +426,7 @@ function specsBlock(p, lang = 'vi') {
 
 // Thẻ nhỏ "← Trước / Tiếp theo →" (ảnh bìa + tên). Thứ tự thuộc tính giữ nguyên để phím ←/→ và test cũ tìm được.
 function pnLink(p, base, dir, lang = 'vi') {
-  const href = h(link(base, lang, '/p/' + p.slug));
+  const href = h(link(base, lang, pPath(p.slug)));
   const attrs = dir === 'next' ? `href="${href}" rel="next" aria-keyshortcuts="ArrowRight"` : `rel="prev" aria-keyshortcuts="ArrowLeft" href="${href}"`;
   return `<a ${attrs} class="pn-${dir} tone-${h(p.tone || 'blue')}">${p.cover ? pic(p.cover, ' alt="" loading="lazy" width="160" height="90"', SZ.pn) : ''}<span><small>${dir === 'next' ? T[L(lang)].pnNext : T[L(lang)].pnPrev}</small><b>${h(p.name)}</b></span></a>`;
 }
@@ -426,7 +435,7 @@ function pnLink(p, base, dir, lang = 'vi') {
 export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev: pv = null, next: nx = null, base, author, rev, preview = false, analyticsEndpoint = null, lang = 'vi' }) {
   const t = T[L(lang)], loc = p => p && localize(p, lang);
   const pub = loc(raw), related = rel.map(loc), prev = loc(pv), next = loc(nx);
-  const url = link(base, lang, '/p/' + pub.slug);
+  const url = link(base, lang, pPath(pub.slug));
   const cta = primaryCta(pub, downloads);
   // "Liên quan" không lặp lại sản phẩm đã có ở thẻ trước / tiếp theo ngay phía trên.
   const moreRelated = related.filter(p => p.slug !== next?.slug && p.slug !== prev?.slug);
@@ -480,12 +489,12 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   </article>
   ${next ? `<nav class="pn" aria-label="${t.pnNav}">${prev && prev.slug !== next.slug ? pnLink(prev, base, 'prev', lang) : ''}${pnLink(next, base, 'next', lang)}</nav>` : ''}
   ${moreRelated.length ? `<section aria-labelledby="lien-quan"><h2 id="lien-quan">${t.related}</h2><ul class="grid${moreRelated.length === 1 ? ' one' : moreRelated.length === 2 ? ' c2' : ''}">${moreRelated.map(p => card(p, base, '', '', '', lang)).join('')}</ul></section>` : ''}`;
-  return shell({ title: `${pub.name} · ${author || 'DevOrbit'}`, desc: pub.summary, path: '/p/' + pub.slug, base, image: pub.cover || '', jsonLd, body, preview,
+  return shell({ title: `${pub.name} · ${author || 'DevOrbit'}`, desc: pub.summary, path: pPath(pub.slug), base, image: pub.cover || '', jsonLd, body, preview,
     analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null, tone: pub.tone || 'blue', author, lang });
 }
 
 export function render404(base, lang = 'vi') {
   const t = T[L(lang)];
-  return shell({ title: t.notFound + ' · DevOrbit', desc: t.gone, path: '/', base, robots: 'noindex', lang, alt: false,
+  return shell({ title: t.notFound + ' · DevOrbit', desc: t.gone, path: '/', base, robots: 'noindex', lang, alt: false, canon: false,
     body: `<section class="hero">${ORBITS}<p class="eyebrow">${t.lost}</p><h1 class="glow-title">404</h1><p>${t.gone}</p><p><a class="btn" href="${h(link(base, lang, '/'))}">${t.home}</a></p></section>` });
 }

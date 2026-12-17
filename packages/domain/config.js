@@ -2,6 +2,7 @@
 // local: chạy 1 lệnh, loopback, demo. test: fixture + rules. prod: thiếu cấu hình => từ chối khởi động.
 import { fileURLToPath } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 const DEFAULT_DB = () => fileURLToPath(new URL('../../.local/devorbit.db', import.meta.url));
 const DEFAULT_PROFILE = () => fileURLToPath(new URL('../../site-profile.json', import.meta.url));
@@ -19,6 +20,7 @@ export function loadMediaVariants(file) {
       throw new Error('media/variants.json: mục không hợp lệ ' + rel.slice(0, 60));
     images.set(m.base + rel, ws);
   }
+  images.base = m.base; // gốc URL media (Pha 3: ảnh dưới gốc này được đóng gói vào artifact)
   return images;
 }
 
@@ -106,6 +108,16 @@ export function loadConfig(env = process.env) {
   throw new Error('APP_MODE chưa hợp lệ: ' + mode);
 }
 
+// Pha 3: media. MEDIA_BASE = gốc URL ảnh/video trên repo (mặc định lấy từ media/variants.json); MEDIA_DIR = thư mục chứa
+// đúng các tệp đó trên máy build (mặc định thư mục của variants.json). Bản tĩnh đóng gói ảnh dưới MEDIA_BASE từ MEDIA_DIR.
+function mediaOptions(env) {
+  const file = env.MEDIA_VARIANTS || (env.APP_MODE === 'test' ? '' : DEFAULT_VARIANTS());
+  const mediaVariants = loadMediaVariants(file);
+  const mediaBase = (env.MEDIA_BASE || mediaVariants?.base || '').trim();
+  if (mediaBase && !/^https:\/\/[^\s"'<>]+\/$/.test(mediaBase)) throw new Error('MEDIA_BASE phải là URL https kết thúc bằng /');
+  return { mediaVariants, mediaBase, mediaDir: env.MEDIA_DIR || (file && existsSync(file) ? dirname(file) : '') };
+}
+
 // Tùy chọn chung mọi chế độ.
 // - Host được duyệt cho media/bản tải (rỗng => mọi URL ngoài bị từ chối, trang chỉ hiện giới thiệu).
 // - Đo lường mặc định TẮT; ANALYTICS_ENDPOINT dùng khi site tĩnh nằm ở miền khác máy chủ đếm.
@@ -121,7 +133,7 @@ function optional(env) {
     analyticsRatePerMin: Math.max(1, Number(env.ANALYTICS_RATE_PER_MIN) || 300),
     siteAuthor: env.SITE_AUTHOR || '',
     siteProfile: loadSiteProfile(env.SITE_PROFILE || (env.APP_MODE === 'test' ? '' : DEFAULT_PROFILE())),
-    mediaVariants: loadMediaVariants(env.MEDIA_VARIANTS || (env.APP_MODE === 'test' ? '' : DEFAULT_VARIANTS())),
+    ...mediaOptions(env),
     // Đăng nhập Google (M8): Client ID web từ Google Cloud Console. Chủ sở hữu khớp theo OWNER_UID (sub Google);
     // ở local được dùng OWNER_EMAIL (email đã xác minh) khi chưa biết sub. Không có => chỉ token mock (local).
     googleClientId: (env.GOOGLE_CLIENT_ID || '').trim(),
@@ -140,6 +152,8 @@ function optional(env) {
     // Pha 2: BÍ MẬT ký webhook GitHub (HMAC-SHA256). Trống => POST /api/webhooks/github trả 503 (mọi chế độ).
     githubWebhookSecret: env.GITHUB_WEBHOOK_SECRET || '',
     // Cửa sổ chống trùng/replay theo X-GitHub-Delivery (ngày), 1..30, mặc định 7.
-    webhookReplayDays: Math.min(30, Math.max(1, Math.round(Number(env.WEBHOOK_REPLAY_DAYS) || 7)))
+    webhookReplayDays: Math.min(30, Math.max(1, Math.round(Number(env.WEBHOOK_REPLAY_DAYS) || 7))),
+    // Pha 3: kiểm link HTTP thật cả ở local (mặc định local/test dùng checker giả lập; prod luôn kiểm thật).
+    linkCheckReal: env.LINK_CHECK_REAL === 'true'
   };
 }

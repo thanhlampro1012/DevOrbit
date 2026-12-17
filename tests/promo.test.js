@@ -48,13 +48,13 @@ describe('M5.1 domain: UTM + caption', () => {
     for (const bad of ['', '   ', 'a'.repeat(41), 'a/b', '<x>', 'a&b=c', 'utm?x']) assert.throws(() => utmValue(bad), /chỉ gồm/);
   });
   test('campaignUrl: thay query cũ, đủ 3 tham số, mã hóa an toàn', () => {
-    const u = campaignUrl('https://a.vn/p/x?old=1', { source: 'Facebook', medium: 'social', campaign: 'Tết 2027' });
-    assert.equal(u, 'https://a.vn/p/x?utm_source=facebook&utm_medium=social&utm_campaign=tet-2027');
-    assert.throws(() => campaignUrl('https://a.vn/p/x', { source: 'fb', medium: '', campaign: 'x' }), /utm_medium/);
+    const u = campaignUrl('https://a.vn/p/x/?old=1', { source: 'Facebook', medium: 'social', campaign: 'Tết 2027' });
+    assert.equal(u, 'https://a.vn/p/x/?utm_source=facebook&utm_medium=social&utm_campaign=tet-2027');
+    assert.throws(() => campaignUrl('https://a.vn/p/x/', { source: 'fb', medium: '', campaign: 'x' }), /utm_medium/);
   });
   test('caption: ngắn ≤ 280 ký tự kể cả tóm tắt dài, có URL + CTA, không bịa số liệu', () => {
     const [pub] = projectPublic([{ slug: 'happy', name: 'Happy Meal', category: 'App', summary: 'x'.repeat(200), body: 'b', features: ['Lọc quán', 'Quay món', 'Chỉ đường', 'Thứ tư'], platform: 'web', demo: 'https://dl.example.org/app', state: 'published', approved: true, sample: false }], ['dl.example.org']);
-    const url = 'https://me.github.io/DevOrbit/p/happy?utm_source=facebook&utm_medium=social&utm_campaign=ra-mat-thang-12';
+    const url = 'https://me.github.io/DevOrbit/p/happy/?utm_source=facebook&utm_medium=social&utm_campaign=ra-mat-thang-12';
     const [short, long] = captions(pub, url, { author: 'Tác giả' });
     assert.ok(short.length <= 280, 'độ dài ' + short.length);
     assert.ok(short.text.includes(url) && short.text.includes('Dùng thử'));
@@ -82,14 +82,14 @@ describe('M5.1 chia sẻ: caption + QR từ bản ĐÃ DUYỆT', () => {
     await app.patch(id, { name: 'TEN-CHUA-DUYET' });
     const r = await app.api('GET', `/api/admin/drafts/${id}/share`, { token: app.token });
     assert.equal(r.status, 200);
-    assert.equal(r.json.url, 'http://127.0.0.1:4173/p/happy-meal');
+    assert.equal(r.json.url, 'http://127.0.0.1:4173/p/happy-meal/');
     assert.equal(r.json.localOnly, true);
     assert.equal(decode(matrixFromSvg(r.json.qrSvg)).text, r.json.url);
     assert.ok(r.json.captions.every(c => c.text.includes('Happy Meal') && !c.text.includes('TEN-CHUA-DUYET')));
   });
   test('kèm UTM: QR + caption trỏ link chiến dịch; UTM sai → 422', async () => {
     const r = await app.api('GET', `/api/admin/drafts/${id}/share?source=Poster&medium=qr&campaign=Hoi%20cho`, { token: app.token });
-    assert.equal(r.json.target, 'http://127.0.0.1:4173/p/happy-meal?utm_source=poster&utm_medium=qr&utm_campaign=hoi-cho');
+    assert.equal(r.json.target, 'http://127.0.0.1:4173/p/happy-meal/?utm_source=poster&utm_medium=qr&utm_campaign=hoi-cho');
     assert.equal(decode(matrixFromSvg(r.json.qrSvg)).text, r.json.target);
     assert.ok(r.json.captions[0].text.includes(r.json.target));
     assert.equal((await app.api('GET', `/api/admin/drafts/${id}/share?source=a/b&medium=qr&campaign=x`, { token: app.token })).status, 422);
@@ -100,12 +100,12 @@ describe('M5.1 chia sẻ: caption + QR từ bản ĐÃ DUYỆT', () => {
     assert.match(r.headers.get('content-type'), /image\/svg\+xml/);
     assert.match(r.headers.get('content-disposition'), /attachment; filename="qr-happy-meal\.svg"/);
     assert.doesNotMatch(r.text, /<script/i);
-    assert.equal(decode(matrixFromSvg(r.text)).text, 'http://127.0.0.1:4173/p/happy-meal?utm_source=poster&utm_medium=qr&utm_campaign=x');
+    assert.equal(decode(matrixFromSvg(r.text)).text, 'http://127.0.0.1:4173/p/happy-meal/?utm_source=poster&utm_medium=qr&utm_campaign=x');
   });
   test('chiến dịch: tạo, trùng thì idempotent, liệt kê có URL, xóa; khách 401', async () => {
     const c = await app.api('POST', `/api/admin/drafts/${id}/campaigns`, { token: app.token, body: { source: 'Facebook', medium: 'social', campaign: 'Ra mắt' } });
     assert.equal(c.status, 201);
-    assert.equal(c.json.url, 'http://127.0.0.1:4173/p/happy-meal?utm_source=facebook&utm_medium=social&utm_campaign=ra-mat');
+    assert.equal(c.json.url, 'http://127.0.0.1:4173/p/happy-meal/?utm_source=facebook&utm_medium=social&utm_campaign=ra-mat');
     const dup = await app.api('POST', `/api/admin/drafts/${id}/campaigns`, { token: app.token, body: { source: 'facebook', medium: 'Social', campaign: 'ra mat' } });
     assert.equal(dup.status, 200);
     assert.equal(dup.json.id, c.json.id);
@@ -116,9 +116,9 @@ describe('M5.1 chia sẻ: caption + QR từ bản ĐÃ DUYỆT', () => {
     assert.equal((await app.api('GET', `/api/admin/drafts/${id}/campaigns`, { token: app.token })).json.length, 0);
   });
   test('khách mở link có UTM: trang vẫn 200, canonical không mang UTM', async () => {
-    const r = await app.api('GET', '/p/happy-meal?utm_source=facebook&utm_medium=social&utm_campaign=ra-mat');
+    const r = await app.api('GET', '/p/happy-meal/?utm_source=facebook&utm_medium=social&utm_campaign=ra-mat');
     assert.equal(r.status, 200);
-    assert.match(r.text, /rel="canonical" href="http:\/\/127\.0\.0\.1:4173\/p\/happy-meal">/);
+    assert.match(r.text, /rel="canonical" href="http:\/\/127\.0\.0\.1:4173\/p\/happy-meal\/">/);
   });
 });
 
@@ -142,34 +142,34 @@ describe('M5.1 đổi slug: 301 từ slug cũ ĐÃ DUYỆT, không chuyển hư�
   });
   test('đổi tên: URL công khai giữ nguyên tới khi duyệt; slug cũ vẫn bị giữ chỗ', async () => {
     assert.equal((await app.rename(id, 'happy-meal')).status, 200);
-    assert.equal((await app.api('GET', '/p/meal-cu')).status, 200);
-    assert.equal((await app.api('GET', '/p/happy-meal')).status, 404);
+    assert.equal((await app.api('GET', '/p/meal-cu/')).status, 200);
+    assert.equal((await app.api('GET', '/p/happy-meal/')).status, 404);
     assert.equal((await app.create('meal-cu', { name: 'Chiếm chỗ' })).status, 409); // vẫn đang công khai
   });
   test('duyệt: slug mới 200, slug cũ 301 → slug mới; sitemap chỉ có slug mới', async () => {
     assert.equal((await app.approve(id)).status, 201);
-    assert.equal((await app.api('GET', '/p/happy-meal')).status, 200);
-    const r = await app.api('GET', '/p/meal-cu');
+    assert.equal((await app.api('GET', '/p/happy-meal/')).status, 200);
+    const r = await app.api('GET', '/p/meal-cu/');
     assert.equal(r.status, 301);
-    assert.equal(r.headers.get('location'), 'http://127.0.0.1:4173/p/happy-meal');
+    assert.equal(r.headers.get('location'), 'http://127.0.0.1:4173/p/happy-meal/');
     const sm = (await app.api('GET', '/sitemap.xml')).text;
-    assert.match(sm, /\/p\/happy-meal</);
+    assert.match(sm, /\/p\/happy-meal\/</);
     assert.doesNotMatch(sm, /meal-cu/);
     assert.equal((await app.create('meal-cu', { name: 'Chiếm chỗ' })).status, 409); // slug cũ đang chuyển hướng
   });
   test('đổi ngược về slug cũ: được phép, chuyển hướng đảo chiều', async () => {
     assert.equal((await app.rename(id, 'meal-cu')).status, 200);
     await app.approve(id);
-    assert.equal((await app.api('GET', '/p/meal-cu')).status, 200);
-    const r = await app.api('GET', '/p/happy-meal');
+    assert.equal((await app.api('GET', '/p/meal-cu/')).status, 200);
+    const r = await app.api('GET', '/p/happy-meal/');
     assert.equal(r.status, 301);
-    assert.equal(r.headers.get('location'), 'http://127.0.0.1:4173/p/meal-cu');
+    assert.equal(r.headers.get('location'), 'http://127.0.0.1:4173/p/meal-cu/');
   });
   test('gỡ: slug hiện tại và slug cũ đều 404 (không chuyển hướng bản đã gỡ)', async () => {
     const live = await app.published(id);
     assert.equal((await app.api('POST', `/api/admin/revisions/${live.id}/withdraw`, { token: app.token })).status, 200);
-    assert.equal((await app.api('GET', '/p/meal-cu')).status, 404);
-    assert.equal((await app.api('GET', '/p/happy-meal')).status, 404);
+    assert.equal((await app.api('GET', '/p/meal-cu/')).status, 404);
+    assert.equal((await app.api('GET', '/p/happy-meal/')).status, 404);
   });
 });
 
@@ -225,12 +225,12 @@ describe('M5.1 xuất site tĩnh', () => {
     const dir = r.json.dir;
     for (const f of ['index.html', 'c/web/index.html', 'c/windows/index.html', 'p/happy/index.html', 'p/pet/index.html', 'p/happy-meal/index.html', '404.html', 'public.css', 'public.js', 'theme.js', 'sitemap.xml', 'robots.txt', 'manifest.json'])
       assert.ok(existsSync(join(dir, f)), f);
-    assert.ok(!existsSync(join(dir, 'p/nhap-rieng')) && !existsSync(join(dir, 'p/go-roi')));
+    assert.ok(!existsSync(join(dir, 'p/nhap-rieng/')) && !existsSync(join(dir, 'p/go-roi/')));
     assert.ok(!existsSync(dir + '.tmp'));
     const all = readdirSync(dir, { recursive: true }).filter(f => /\.(html|xml|txt|json)$/.test(f)).map(f => read(dir, f)).join('\n');
     assert.doesNotMatch(all, /Bản nháp riêng|Đã gỡ|devorbit-owner-token|owner-local/);
-    assert.match(read(dir, 'p/happy-meal/index.html'), /http-equiv="refresh" content="0; url=https:\/\/me\.github\.io\/DevOrbit\/p\/happy"/);
-    assert.match(read(dir, 'index.html'), /href="https:\/\/me\.github\.io\/DevOrbit\/public\.css"/);
+    assert.match(read(dir, 'p/happy-meal/index.html'), /http-equiv="refresh" content="0; url=https:\/\/me\.github\.io\/DevOrbit\/p\/happy\/"/);
+    assert.match(read(dir, 'index.html'), /href="https:\/\/me\.github\.io\/DevOrbit\/public\.css\?v=[0-9a-f]{8}"/);
     // Bản tĩnh: ô tìm ẩn sẵn (tắt JS => không có nút vô tác dụng), JS lọc trên trang theo data-k đã bỏ dấu.
     assert.match(read(dir, 'index.html'), /<form class="search"[^>]*role="search" data-live hidden>/);
     assert.match(read(dir, 'index.html'), /<li class="card[^"]*" data-k="[a-z0-9 .,:;\-–·!?()/&#;]+">/);
@@ -273,11 +273,11 @@ describe('M5.1 xuất site tĩnh', () => {
       }
       assert.deepEqual(bad, []);
       assert.deepEqual([...seen].map(u => u.slice(local.length)).sort(),
-        ['', 'c/web/', 'c/windows/', 'en/', 'en/c/web/', 'en/c/windows/', 'en/p/happy', 'en/p/pet', 'p/happy', 'p/pet', 'public.css', 'public.js', 'theme.js']);
+        ['', 'c/web/', 'c/windows/', 'en/', 'en/c/web/', 'en/c/windows/', 'en/p/happy/', 'en/p/pet/', 'p/happy/', 'p/pet/', 'public.css', 'public.js', 'theme.js']);
       // slug cũ đã duyệt (không được link tới) vẫn mở được và chuyển sang slug mới
       const old = await fetch(local + 'p/happy-meal/');
       assert.equal(old.status, 200);
-      assert.match(await old.text(), /url=https:\/\/me\.github\.io\/DevOrbit\/p\/happy"/);
+      assert.match(await old.text(), /url=https:\/\/me\.github\.io\/DevOrbit\/p\/happy\/"/);
       assert.equal((await fetch(local + 'p/khong-co/')).status, 404);
     } finally { await new Promise(ok => srv.close(ok)); }
   });

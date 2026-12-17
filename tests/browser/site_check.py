@@ -119,7 +119,7 @@ def run_public(browser):
             page.on('pageerror', lambda e: errs.append(str(e)))
             page.on('console', lambda m: m.type == 'error' and 'status of 404' not in m.text and errs.append(m.text))
             page.on('response', lambda r: r.status >= 400 and r.request.resource_type != 'document' and errs.append(f'{r.status} {r.url}'))
-            for path in ['/', '/c/web/', '/p/happy-meal', '/p/desktop-pet', '/khong-co']:
+            for path in ['/', '/c/web/', '/p/happy-meal/', '/p/desktop-pet/', '/khong-co']:
                 page.goto(BASE + path); page.wait_for_load_state('load')
                 page_checks(page, f'{path} @{w}', scheme)
                 if w == 360 and scheme == 'light':
@@ -127,7 +127,7 @@ def run_public(browser):
                     t = page.evaluate(TARGETS); check(f'{path} vùng chạm ≥ 44px', not t, '; '.join(t))
             check(f'không lỗi JS/CSP @{w} [{scheme}]', not errs, '; '.join(errs[:3]))
             if w == 1440 and scheme == 'light':
-                page.goto(BASE + '/p/happy-meal')
+                page.goto(BASE + '/p/happy-meal/')
                 seen, bad = focus_walk(page)
                 check('focus nhìn thấy trên mọi phần tử (Tab)', seen >= 8 and not bad, f'{seen} phần tử; thiếu: {bad}')
                 # M10.5: hệ thống sáng => trang sáng; bấm nút => tối, nhớ qua lần tải sau; bấm lại => sáng
@@ -147,7 +147,7 @@ def run_lightbox_video(browser):
       if (sb) navigator.sendBeacon = (u, d) => { if (typeof d === 'string') window.__ev.push(JSON.parse(d).kind); else if (d instanceof Blob) d.text().then(t => window.__ev.push(JSON.parse(t).kind)); return sb(u, d); };''')
     page = ctx.new_page(); beacons = []
     page.on('request', lambda r: '/api/public/events' in r.url and r.post_data and beacons.append(json.loads(r.post_data).get('kind')))
-    page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
+    page.goto(BASE + '/p/happy-meal/'); page.wait_for_load_state('load')
     # Q18: không tải video/iframe trước khi bấm; ảnh thư viện lazy
     check('Q18 chưa có iframe/video khi mở trang', page.locator('iframe, video').count() == 0)
     check('Q18 không request YouTube trước khi bấm', not any('youtube' in u for u in ctx.ext), str(ctx.ext))
@@ -163,7 +163,7 @@ def run_lightbox_video(browser):
         page.evaluate("location.hash = '#anh-1'"); page.wait_for_timeout(500)
         top = page.evaluate("(() => { const e = document.elementFromPoint(innerWidth / 2, 30); return !!(e && e.closest('.lightbox')); })()")
         check('lightbox phủ lên trên thanh menu', top)
-        page.evaluate("history.replaceState(null, '', location.pathname)"); page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
+        page.evaluate("history.replaceState(null, '', location.pathname)"); page.goto(BASE + '/p/happy-meal/'); page.wait_for_load_state('load')
     td = page.evaluate("getComputedStyle(document.querySelector('.btn')).transitionDuration")
     check('giảm chuyển động: không transition', td in ('0s', ''), td)
     # Lightbox bằng bàn phím
@@ -193,7 +193,7 @@ def run_lightbox_video(browser):
     ctx = new_ctx(browser); ctx.add_init_script('Object.defineProperty(navigator, "globalPrivacyControl", { get: () => true })')
     page = ctx.new_page(); sent = []
     page.on('request', lambda r: '/api/public/events' in r.url and sent.append(r.url))
-    page.goto(BASE + '/p/happy-meal'); page.wait_for_timeout(300)
+    page.goto(BASE + '/p/happy-meal/'); page.wait_for_timeout(300)
     check('GPC bật => không gửi sự kiện', not sent)
     ctx.close()
 
@@ -218,7 +218,7 @@ def run_showcase_ux(browser):
     for _ in range(50):  # wait_for_function dạng chuỗi bị CSP của WebKit chặn (eval)
         if not page.evaluate("document.documentElement.classList.contains('vt-local')"): break
         page.wait_for_timeout(100)
-    page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
+    page.goto(BASE + '/p/happy-meal/'); page.wait_for_load_state('load')
     ids = page.evaluate("[...document.querySelectorAll('.toc a')].map(a => a.getAttribute('href').slice(1))")
     check('mục lục: ≥ 3 mục, mục nào cũng có đích', len(ids) >= 3 and all(page.locator('#' + i).count() == 1 for i in ids), str(ids))
     # behavior 'instant': trang đặt scroll-behavior:smooth, Firefox cuộn mượt lâu hơn thời gian chờ
@@ -233,7 +233,7 @@ def run_showcase_ux(browser):
     check('không lỗi JS (tìm, mục lục, phím tắt)', not errs, '; '.join(errs[:3]))
     ctx.close()
     ctx = new_ctx(browser, viewport={'width': 390, 'height': 800})
-    page = ctx.new_page(); page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
+    page = ctx.new_page(); page.goto(BASE + '/p/happy-meal/'); page.wait_for_load_state('load')
     hidden0 = page.evaluate("getComputedStyle(document.querySelector('.dock')).visibility") == 'hidden'
     page.evaluate('scrollBy(0, 900)'); wait_until(page, "() => getComputedStyle(document.querySelector('.dock')).visibility === 'visible'")
     dock = page.locator('.dock .btn')
@@ -289,7 +289,7 @@ def run_slow_and_nojs(browser):
         cdp.send('Network.enable')
         cdp.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 400, 'downloadThroughput': 50 * 1024, 'uploadThroughput': 20 * 1024})
     ctx.route(BASE + '/public.js', lambda r: (time.sleep(1.5), r.continue_()))
-    t0 = time.time(); page.goto(BASE + '/p/desktop-pet', wait_until='domcontentloaded')
+    t0 = time.time(); page.goto(BASE + '/p/desktop-pet/', wait_until='domcontentloaded')
     href = page.locator('.p-hero .btn.primary').get_attribute('href')
     check('Q18 CTA có trước khi JS tải', href == 'https://dl.example.org/pet-1.0.exe', str(href))
     size = page.evaluate("document.documentElement.outerHTML.length")
@@ -297,7 +297,7 @@ def run_slow_and_nojs(browser):
     ctx.close()
     # Tắt JS: lightbox :target và CTA vẫn dùng được
     ctx = new_ctx(browser, java_script_enabled=False, viewport={'width': 390, 'height': 800})
-    page = ctx.new_page(); page.goto(BASE + '/p/happy-meal')
+    page = ctx.new_page(); page.goto(BASE + '/p/happy-meal/')
     page.click('#thumb-1'); check('tắt JS: lightbox mở bằng :target', page.locator('#anh-1').is_visible())
     page.click('#anh-1 .lb-close'); check('tắt JS: đóng lightbox', not page.locator('#anh-1').is_visible())
     check('tắt JS: video là link tới nguồn', page.locator('a.video-poster').get_attribute('href').startswith('https://www.youtube.com/watch?v='))
@@ -475,16 +475,16 @@ def run_two_sessions(browser):
     content = dict(d['content']); content['summary'] = 'Tóm tắt MỚI chưa duyệt'
     r = owner.request.patch(f'{BASE}/api/admin/drafts/{did}', headers={**H, 'if-match': str(d['revision'])}, data={'content': content})
     check('Q20 chủ sửa nháp', r.ok, str(r.status))
-    g.goto(BASE + '/p/happy-meal'); check('Q20 khách vẫn thấy bản đã duyệt', 'Tóm tắt MỚI' not in g.content() and 'Chọn món ăn nhanh' in g.content())
+    g.goto(BASE + '/p/happy-meal/'); check('Q20 khách vẫn thấy bản đã duyệt', 'Tóm tắt MỚI' not in g.content() and 'Chọn món ăn nhanh' in g.content())
     stale = owner.request.patch(f'{BASE}/api/admin/drafts/{did}', headers={**H, 'if-match': str(d['revision'])}, data={'content': content})
     check('Q20 sửa bằng revision cũ => 409', stale.status == 409, str(stale.status))
     rev = owner.request.get(f'{BASE}/api/admin/drafts/{did}', headers=H).json()['revision']
     owner.request.post(f'{BASE}/api/admin/drafts/{did}/approve', headers={**H, 'if-match': str(rev)}, data={})
-    g.goto(BASE + '/p/happy-meal'); check('Q20 duyệt xong khách thấy bản mới', 'Tóm tắt MỚI chưa duyệt' in g.content())
+    g.goto(BASE + '/p/happy-meal/'); check('Q20 duyệt xong khách thấy bản mới', 'Tóm tắt MỚI chưa duyệt' in g.content())
     hid = next(x['id'] for x in drafts if x['slug'] == 'ban-nhap-an')
     live = next(x for x in owner.request.get(f'{BASE}/api/admin/drafts/{hid}', headers=H).json()['revisions'] if x['state'] == 'published')
     owner.request.post(f"{BASE}/api/admin/revisions/{live['id']}/withdraw", headers=H, data={})
-    check('Q20 gỡ => khách nhận 404', g.goto(BASE + '/p/ban-nhap-an').status == 404)
+    check('Q20 gỡ => khách nhận 404', g.goto(BASE + '/p/ban-nhap-an/').status == 404)
     g.goto(BASE + '/'); check('Q20 gỡ => biến khỏi danh mục', 'Sẽ bị gỡ' not in g.content())
     owner.close(); guest.close()
 

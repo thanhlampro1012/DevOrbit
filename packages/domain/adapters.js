@@ -1,4 +1,5 @@
 // DevOrbit · packages/domain · adapter GitHub
+import { sniffImage, sniffVideo } from './media-pack.js';
 // Hai adapter (mock + GitHub thật) cùng HỢP ĐỒNG (Pha 2) — tests/contract.test.js chạy cùng bộ kiểm cho cả hai:
 //   repos() => [{provider_repo_id, name, url, is_private, default_branch}]
 //   syncRepo(providerRepoId, ownerId, { since, signal, jobId, attempt }) => {
@@ -244,26 +245,44 @@ export function createMockLinkChecker() {
   };
 }
 // Thật: HEAD, không tự theo redirect; redirect chỉ chấp nhận khi đích HTTPS trên host được duyệt (Q12).
-// Chưa xác minh trên mạng thật trong phiên kiểm thử (chỉ chạy bằng fetch giả lập).
+// Pha 3 — kiểm theo loại link (kind):
+//   image/video: Content-Type đúng loại (SVG bị chặn vì chứa được script), ≤ trần kích thước, và byte đầu (GET Range 0-63)
+//                đúng định dạng => trang HTML/đăng nhập giả ảnh bị từ chối;
+//   download:    không phải trang HTML (link tải trỏ về trang đăng nhập/lỗi), ≤ 2 GB;
+//   demo/source: chỉ cần 2xx sau redirect hợp lệ.
+// Máy chủ từ chối HEAD (405/501) => thử lại GET Range. Bật ở local bằng LINK_CHECK_REAL=true; prod luôn dùng checker này.
+// Tệp đính kèm GitHub Releases (github.com/<o>/<r>/releases/download/...) luôn redirect sang CDN của GitHub; host CDN đổi theo
+// thời gian (2026: release-assets.githubusercontent.com, trước đó objects.githubusercontent.com). Chỉ cho redirect TỪ link Releases.
+export const GITHUB_RELEASE_CDN = ['release-assets.githubusercontent.com', 'objects.githubusercontent.com'];
+const isReleaseAsset = u => { try { const x = new URL(u); return x.hostname === 'github.com' && /^\/[^/]+\/[^/]+\/releases\/download\//.test(x.pathname); } catch { return false; } };
+export const LINK_LIMITS = { image: 10 * 1024 * 1024, video: 200 * 1024 * 1024, download: 2 * 1024 * 1024 * 1024 };
+const MIME_OK = { image: /^image\/(jpeg|png|webp|gif|avif)$/, video: /^video\/(mp4|webm)$/ };
 export function createHttpLinkChecker({ fetchImpl = globalThis.fetch, timeoutMs = 8000 } = {}) {
+  const sniff = (kind, b) => kind === 'image' ? sniffImage(b) : sniffVideo(b);
   return {
     name: 'link-http', verified: false,
-    async check(url, hosts = []) {
+    async check(url, hosts = [], { kind = 'link' } = {}) {
       let current = url;
+      const release = isReleaseAsset(url);
       for (let hop = 0; hop < 3; hop++) {
-        let res;
+        let res, method = 'HEAD';
         try {
-          res = await fetchImpl(current, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+          res = await fetchImpl(current, { method, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+          if (res.status === 405 || res.status === 501) {
+            method = 'GET';
+            res = await fetchImpl(current, { method, redirect: 'manual', headers: { Range: 'bytes=0-63' }, signal: AbortSignal.timeout(timeoutMs) });
+          }
         } catch (e) {
           return { state: 'broken', note: e.name === 'TimeoutError' ? 'Hết thời gian chờ' : 'Không kết nối được' };
         }
-        if (res.status >= 200 && res.status < 300) return { state: 'ok', note: 'HTTP ' + res.status };
+        if (res.status >= 200 && res.status < 300) return verifyBody(res, current, kind, method);
         if (res.status >= 300 && res.status < 400) {
           const loc = res.headers.get('location');
           let next;
           try { next = new URL(loc, current); } catch { return { state: 'broken', note: 'Redirect lỗi' }; }
           // Redirect của GitHub Releases sang CDN có query ký tên: chấp nhận khi host được duyệt, không lưu URL đích.
-          if (next.protocol !== 'https:' || !hosts.includes(next.hostname)) return { state: 'broken', note: 'Redirect ra ngoài miền được duyệt: ' + next.hostname };
+          const ok = hosts.includes(next.hostname) || (release && GITHUB_RELEASE_CDN.includes(next.hostname));
+          if (next.protocol !== 'https:' || !ok) return { state: 'broken', note: 'Redirect ra ngoài miền được duyệt: ' + next.hostname };
           current = next.href;
           continue;
         }
@@ -272,4 +291,24 @@ export function createHttpLinkChecker({ fetchImpl = globalThis.fetch, timeoutMs 
       return { state: 'broken', note: 'Quá nhiều redirect' };
     }
   };
+  async function verifyBody(res, at, kind, method) {
+    const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const range = /\/(\d+)$/.exec(res.headers.get('content-range') || '');
+    const size = range ? Number(range[1]) : Number(res.headers.get('content-length'));
+    const note = 'HTTP ' + res.status + (type ? ' · ' + type : '') + (size > 0 ? ' · ' + size + ' B' : '');
+    if (LINK_LIMITS[kind] && size > LINK_LIMITS[kind]) return { state: 'broken', note: `Quá lớn cho ${kind} (${size} B > ${LINK_LIMITS[kind]} B)` };
+    if (kind === 'download' && /^text\/html$|xhtml/.test(type)) return { state: 'broken', note: 'Link tải trả về trang HTML (không phải tệp)' };
+    if (!MIME_OK[kind]) return { state: 'ok', note };
+    if (!MIME_OK[kind].test(type)) return { state: 'broken', note: `MIME không hợp lệ cho ${kind}: ${type || 'trống'}` };
+    let body;
+    try {
+      const r = method === 'GET' ? res : await fetchImpl(at, { method: 'GET', redirect: 'manual', headers: { Range: 'bytes=0-63' }, signal: AbortSignal.timeout(timeoutMs) });
+      if (!(r.status >= 200 && r.status < 300)) return { state: 'broken', note: 'Không đọc được nội dung: HTTP ' + r.status };
+      body = Buffer.from(await r.arrayBuffer()).subarray(0, 64);
+    } catch (e) {
+      return { state: 'broken', note: e.name === 'TimeoutError' ? 'Hết thời gian chờ khi đọc nội dung' : 'Không đọc được nội dung' };
+    }
+    if (!sniff(kind, body)) return { state: 'broken', note: `Nội dung không phải ${kind} (byte đầu sai định dạng)` };
+    return { state: 'ok', note };
+  }
 }

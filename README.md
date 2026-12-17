@@ -52,22 +52,23 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 | `npm run ops -- approve --dir <artifact> --by "<tên>"` | Duyệt artifact; phê duyệt gắn với digest của artifact |
 | `npm run ops -- sync [--repo <id>]` | Đồng bộ GitHub ngay (mọi repo đang kết nối, hoặc một repo); dùng được với Task Scheduler/cron. Xem runbook §7b2 |
 | `npm run deploy -- --dir <artifact>` | Đưa artifact đã duyệt vào staging cục bộ `dist/staging/live` |
-| `npm run smoke` | Crawl staging: tệp và SHA, sitemap, link nội bộ, 404 |
+| `npm run smoke` / `npm run smoke -- --check-external` | Crawl staging: tệp và SHA, sitemap, link nội bộ, srcset, ảnh đóng gói, 404 / thêm video và link ngoài qua mạng |
+| `npm run ops -- check-links` | Kiểm HTTP thật mọi link công khai (demo, tải, mã nguồn, video) của sản phẩm đang công khai |
 | `npm run rollback` | Quay staging về bản trước (bị chặn nếu bản cũ chứa sản phẩm đã gỡ) |
 | `npm run pages` / `npm run pages -- --push` | Chuẩn bị bản GitHub Pages (chạy thử) / đẩy lên `gh-pages` |
 | `python scripts/media_variants.py --check` | Kiểm ảnh WebP đi kèm đủ và mới |
 
-## Kết quả kiểm thử thực tế (2026-12-17, Windows 11, Node v26.14.0, Pha 2)
+## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, Pha 3)
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 308/308 đạt (gồm test bảo mật Pha 1; contract adapter, webhook, job bền vững Pha 2) |
+| `npm test` | 329/329 đạt (gồm test bảo mật Pha 1; contract adapter, webhook, job bền vững Pha 2; artifact đóng gói ảnh, SEO, kiểm link Pha 3) |
 | `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 47 tệp, unit 308/308, trình duyệt Edge 296/296, artifact, quét |
+| `npm run ci` | ĐẠT. Gồm lint 49 tệp, unit 329/329, trình duyệt Edge 296/296, artifact, quét |
 | `PW_BROWSER=firefox npm run test:browser` | 296/296 |
 | `PW_BROWSER=webkit npm run test:browser` | 296/296 trên Windows |
 | `npm run drill` | ĐẠT: 6 kịch bản, 22 lệnh CLI thật (`dist/drill/<thời điểm>/drill.log`) |
-| GitHub Actions (Linux) | **ĐỎ** từ commit `ab12049`. Job Node 24, Node 26 và Firefox xanh; job **WebKit** thất bại do các test giao diện phụ thuộc thời gian. Rủi ro P1 trong `planning/STATUS.md` |
+| GitHub Actions (Linux) | **XANH** từ `3e466f3` (4/4 job, kể cả WebKit). Pha 3 chưa push nên chưa chạy trên CI |
 
 ## Tích hợp thật
 

@@ -31,7 +31,7 @@ test('dung lượng byte mức M: v1=14, v10=213, quá => lỗi rõ ràng', () =
 import { decode, finderOk } from './helpers/qr-reader.js';
 
 test('đọc ngược: mọi mask (0–7) giải mã đúng chuỗi, RS khớp, finder/timing đúng', () => {
-  const url = 'https://me.github.io/DevOrbit/p/happy-meal?utm_source=fb&utm_medium=qr&utm_campaign=ra-mat';
+  const url = 'https://me.github.io/DevOrbit/p/happy-meal/?utm_source=fb&utm_medium=qr&utm_campaign=ra-mat';
   for (let k = 0; k < 8; k++) {
     const { modules, version } = qrMatrix(url, { mask: k });
     const n = modules.length;
@@ -58,7 +58,7 @@ test('đọc ngược: phiên bản 1–10 (có version info từ v7), UTF-8 ti�
   assert.equal(decode(qrMatrix('HELLO WORLD').modules).text, 'HELLO WORLD');
 });
 test('SVG: tĩnh, không script, có title, escape nội dung', () => {
-  const svg = qrSvg('https://a.vn/p/x', { title: 'QR <Happy> & "Meal"' });
+  const svg = qrSvg('https://a.vn/p/x/', { title: 'QR <Happy> & "Meal"' });
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
   assert.doesNotMatch(svg, /<script|on\w+=/i);
   assert.match(svg, /<title>QR &lt;Happy&gt; &amp; &quot;Meal&quot;<\/title>/);

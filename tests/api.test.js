@@ -301,20 +301,20 @@ describe('Q10/Q11/Q12/Q14/Q20 studio, xem thử, duyệt, gỡ, trang public', (
     assert.equal(r.status, 201);
     draftId = r.json.id;
     assert.equal((await app.api('POST', '/api/admin/drafts', { token, body: { slug: 'happy-meal', content: { name: 'Trùng' } } })).status, 409);
-    assert.equal((await app.api('GET', '/p/happy-meal')).status, 404);
+    assert.equal((await app.api('GET', '/p/happy-meal/')).status, 404);
     assert.equal((await app.api('GET', '/api/public/projects')).json.projects.length, 0);
     assert.doesNotMatch((await app.api('GET', '/sitemap.xml')).text, /happy-meal/);
   });
   test('xem thử không xuất bản', async () => {
     const r = await app.api('POST', `/api/admin/drafts/${draftId}/preview`, { token });
     assert.equal(r.status, 200);
-    assert.equal((await app.api('GET', '/p/happy-meal')).status, 404);
+    assert.equal((await app.api('GET', '/p/happy-meal/')).status, 404);
   });
   test('Q20: duyệt → khách thấy đúng revision đã duyệt', async () => {
     const d = await draft();
     const r = await app.api('POST', `/api/admin/drafts/${draftId}/approve`, { token, headers: { 'if-match': String(d.revision) } });
     assert.equal(r.status, 201);
-    const page = await app.api('GET', '/p/happy-meal');
+    const page = await app.api('GET', '/p/happy-meal/');
     assert.equal(page.status, 200);
     assert.match(page.text, /Happy Meal/);
     assert.match(page.headers.get('content-security-policy'), /default-src 'none'/);
@@ -324,7 +324,7 @@ describe('Q10/Q11/Q12/Q14/Q20 studio, xem thử, duyệt, gỡ, trang public', (
   test('Q10: sửa sau duyệt không tự lộ ra public', async () => {
     const d = await draft();
     assert.equal((await app.api('PATCH', '/api/admin/drafts/' + draftId, { token, headers: { 'if-match': String(d.revision) }, body: { content: { name: 'TEN-CHUA-DUYET' } } })).status, 200);
-    const page = await app.api('GET', '/p/happy-meal');
+    const page = await app.api('GET', '/p/happy-meal/');
     assert.doesNotMatch(page.text, /TEN-CHUA-DUYET/);
     assert.match(page.text, /Happy Meal/);
     const pub = (await app.api('GET', '/api/public/projects')).json.projects;
@@ -333,7 +333,7 @@ describe('Q10/Q11/Q12/Q14/Q20 studio, xem thử, duyệt, gỡ, trang public', (
   test('Q10: duyệt bản mới thay bản cũ, chỉ một bản công khai', async () => {
     const d = await draft();
     assert.equal((await app.api('POST', `/api/admin/drafts/${draftId}/approve`, { token, headers: { 'if-match': String(d.revision) } })).status, 201);
-    assert.match((await app.api('GET', '/p/happy-meal')).text, /TEN-CHUA-DUYET/);
+    assert.match((await app.api('GET', '/p/happy-meal/')).text, /TEN-CHUA-DUYET/);
     const revs = (await draft()).revisions;
     assert.equal(revs.filter(r => r.state === 'published').length, 1);
     assert.equal((await app.api('GET', '/api/public/projects')).json.projects.length, 1);
@@ -341,7 +341,7 @@ describe('Q10/Q11/Q12/Q14/Q20 studio, xem thử, duyệt, gỡ, trang public', (
   test('Q10/Q20: gỡ → khách 404, sitemap sạch', async () => {
     const rev = (await draft()).revisions.find(r => r.state === 'published');
     assert.equal((await app.api('POST', `/api/admin/revisions/${rev.id}/withdraw`, { token })).status, 200);
-    assert.equal((await app.api('GET', '/p/happy-meal')).status, 404);
+    assert.equal((await app.api('GET', '/p/happy-meal/')).status, 404);
     assert.equal((await app.api('GET', '/api/public/projects')).json.projects.length, 0);
     assert.doesNotMatch((await app.api('GET', '/sitemap.xml')).text, /happy-meal/);
   });
@@ -363,7 +363,7 @@ describe('Q10/Q11/Q12/Q14/Q20 studio, xem thử, duyệt, gỡ, trang public', (
     const d = (await app.api('GET', '/api/admin/drafts/' + r.json.id, { token })).json;
     const ap = await app.api('POST', `/api/admin/drafts/${r.json.id}/approve`, { token, headers: { 'if-match': String(d.revision) } });
     if (ap.status === 201) {
-      const page = (await app.api('GET', '/p/xss-test')).text;
+      const page = (await app.api('GET', '/p/xss-test/')).text;
       assert.doesNotMatch(page, /<script>alert/);
       assert.doesNotMatch(page, /<img src=x/);
       assert.doesNotMatch(page, /href="javascript:/i);
@@ -372,7 +372,7 @@ describe('Q10/Q11/Q12/Q14/Q20 studio, xem thử, duyệt, gỡ, trang public', (
     }
   });
   test('Q14: slug lạ / đường dẫn con → 404', async () => {
-    assert.equal((await app.api('GET', '/p/khong-ton-tai')).status, 404);
+    assert.equal((await app.api('GET', '/p/khong-ton-tai/')).status, 404);
     assert.equal((await app.api('GET', '/p/happy-meal/con')).status, 404);
   });
 });

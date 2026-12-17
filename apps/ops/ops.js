@@ -15,6 +15,8 @@ import { migrations, migrate } from '../../packages/domain/schema.js';
 import { scanSecrets } from '../../packages/domain/rules.js';
 import { createApp, dbLockPath, withdrawLedgerPath } from '../api/server.js';
 import { loadConfig } from '../../packages/domain/config.js';
+import { IMAGE_MIME, sniffImage } from '../../packages/domain/media-pack.js';
+import { createHttpLinkChecker } from '../../packages/domain/adapters.js';
 
 export class OpsError extends Error {}
 const fail = msg => { throw new OpsError(msg); };
@@ -181,10 +183,19 @@ export async function migrateDb({ dbFile, to = migrations.length, backupDir }) {
 
 // ---------- artifact ----------
 const FORBIDDEN = [/sourceMappingURL/, /data-preview|PREVIEW · chưa công bố/i, /\/api\/admin/];
+// Pha 3: ảnh đóng gói (assets/) là nhị phân: không quét chuỗi bí mật mà kiểm byte đầu đúng định dạng theo đuôi
+// (HTML/script đổi đuôi thành .jpg bị chặn). Tệp văn bản quét như cũ.
+const TEXT_FILE = /\.(html|css|js|json|xml|txt)$/i;
 export function scanArtifactFiles(files) {
   const problems = [];
   for (const [path, content] of files) {
     if (/\.map$/.test(path)) problems.push(`${path}: source map`);
+    if (!TEXT_FILE.test(path)) {
+      const e = (path.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+      if (!path.startsWith('assets/') || !IMAGE_MIME[e]) problems.push(`${path}: loại tệp không được phép trong artifact`);
+      else if (sniffImage(Buffer.from(content)) !== IMAGE_MIME[e]) problems.push(`${path}: nội dung không phải ảnh ${e}`);
+      continue;
+    }
     for (const s of scanSecrets(content)) problems.push(`${path}: ${s}`);
     for (const re of FORBIDDEN) if (re.test(content)) problems.push(`${path}: chứa ${re}`);
   }
@@ -204,6 +215,7 @@ export function buildArtifact({ dbFile, env = {}, outDir = 'dist/artifacts' }) {
   try {
     for (const [p, c] of out.files) { const full = join(tmp, 'site', p); mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, c); }
     const meta = { kind: 'devorbit-artifact', id, createdAt: new Date().toISOString(), base: out.manifest.base, products: out.manifest.products,
+      media: out.manifest.media,
       files: out.manifest.files.concat([{ path: 'manifest.json', bytes: Buffer.byteLength(out.files.get('manifest.json')), sha256: sha256(out.files.get('manifest.json')) }]),
       scan: { ok: true, rules: ['secrets/bait', 'source map', 'preview', 'admin API'] }, approved: false };
     writeFileSync(join(tmp, 'artifact.json'), JSON.stringify(meta, null, 1) + '\n');
@@ -227,7 +239,7 @@ export function verifyArtifact(dir) {
   const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [relative(site, join(d, e.name)).split(sep).join('/')]);
   const extra = walk(site).filter(p => !listed.has(p));
   if (extra.length) fail('Artifact có tệp lạ không trong manifest: ' + extra.join(', '));
-  const problems = scanArtifactFiles(walk(site).map(p => [p, readFileSync(join(site, p), 'utf8')]));
+  const problems = scanArtifactFiles(walk(site).map(p => [p, TEXT_FILE.test(p) ? readFileSync(join(site, p), 'utf8') : readFileSync(join(site, p))]));
   if (problems.length) fail('Quét lại thất bại: ' + problems.join('; '));
   return { meta, digest: sha256(readFileSync(metaFile)) };
 }
@@ -326,7 +338,9 @@ export function internalPath(url, base) {
   return u.origin === b.origin && u.pathname.startsWith(basePath) ? u.pathname : null;
 }
 
-export async function smoke({ target = 'dist/staging', dbFile } = {}) {
+// Pha 3: checkExternal => kiểm thêm video đã ghim (MIME/kích thước/byte đầu) và link ngoài trên trang (tải, demo, mã nguồn)
+// bằng checker HTTP thật (hoặc checker truyền vào cho test). Mặc định tắt: smoke chỉ kiểm nội bộ, không cần mạng.
+export async function smoke({ target = 'dist/staging', dbFile, checkExternal = false, checker, env = process.env } = {}) {
   const live = join(target, 'live');
   if (!existsSync(join(live, 'manifest.json'))) fail('Chưa có bản live ở ' + target);
   const man = JSON.parse(readFileSync(join(live, 'manifest.json'), 'utf8'));
@@ -355,7 +369,7 @@ export async function smoke({ target = 'dist/staging', dbFile } = {}) {
     const sitemap = await (await fetch(origin + basePath + 'sitemap.xml')).text();
     const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
     ok('sitemap có URL', locs.length > 0, locs.length);
-    const seen = new Set();
+    const seen = new Set(), external = new Set();
     const queue = [...locs];
     while (queue.length) {
       const url = queue.shift(), l = local(url);
@@ -365,6 +379,30 @@ export async function smoke({ target = 'dist/staging', dbFile } = {}) {
       ok('link ' + new URL(l).pathname, r.status === 200, r.status);
       const html = await r.text();
       for (const m of html.matchAll(/(?:href|src)="([^"#]+)"/g)) { const n = local(m[1]); if (n && !seen.has(n)) queue.push(m[1]); }
+      // Ảnh WebP nhiều cỡ trong srcset cũng phải có trong artifact (Pha 3).
+      for (const m of html.matchAll(/srcset="([^"]+)"/g)) for (const part of m[1].split(',')) {
+        const u = part.trim().split(/\s+/)[0]; const n = u && local(u); if (n && !seen.has(n)) queue.push(u);
+      }
+      for (const m of html.matchAll(/data-(?:ev="(?:download_click|demo_click|source_click)"[^>]*?href|video)="(https:[^"]+)"/g)) external.add(m[1].replace(/&amp;/g, '&'));
+    }
+    // Media đóng gói: mọi ảnh trong manifest.media có mặt trong danh sách tệp với cùng SHA-256 (đã tải + so ở trên).
+    const files = new Map(man.files.map(f => [f.path, f.sha256]));
+    const imgs = man.media?.images || [];
+    ok(`media đóng gói: ${imgs.length} ảnh khớp manifest`, imgs.every(i => files.get(i.path) === i.sha256), imgs.filter(i => files.get(i.path) !== i.sha256).map(i => i.path).slice(0, 3).join(', '));
+    if (checkExternal) {
+      const cfg = loadConfig({ APP_MODE: 'test', ...env });
+      const hosts = [...new Set([...cfg.allowedMediaHosts, ...cfg.allowedDownloadHosts])];
+      const ck = checker || createHttpLinkChecker();
+      for (const v of man.media?.videos || []) {
+        const r = await ck.check(v.url, hosts, { kind: 'video' });
+        ok('video ngoài ' + v.url, r.state === 'ok', r.note);
+        external.delete(v.url);
+      }
+      for (const u of external) {
+        if (u.startsWith('youtube:')) continue;
+        const r = await ck.check(u, hosts, { kind: /\.(mp4|webm)$/i.test(u) ? 'video' : 'link' });
+        ok('link ngoài ' + u, r.state === 'ok', r.note);
+      }
     }
     const nf = await fetch(origin + basePath + 'p/khong-ton-tai-' + rid() + '/');
     ok('404 cho trang không có', nf.status === 404);
@@ -374,7 +412,7 @@ export async function smoke({ target = 'dist/staging', dbFile } = {}) {
     }
   } finally { await new Promise(r => server.close(r)); }
   const failed = checks.filter(c => !c.ok);
-  log(join(target, 'smoke-log.jsonl'), { action: 'smoke', id: currentRelease(target), checks: checks.length, failed: failed.map(f => f.name) });
+  log(join(target, 'smoke-log.jsonl'), { action: 'smoke', id: currentRelease(target), checks: checks.length, failed: failed.map(f => f.name), external: checkExternal });
   return { ok: !failed.length, checks: checks.length, failed };
 }
 
@@ -385,6 +423,20 @@ function withdrawnSlugs(dbFile) {
     return db.prepare(`SELECT pd.slug FROM product_draft pd WHERE EXISTS (SELECT 1 FROM public_revision pr WHERE pr.draft_id = pd.id AND pr.state = 'withdrawn')
       AND NOT EXISTS (SELECT 1 FROM public_revision pr WHERE pr.draft_id = pd.id AND pr.state = 'published')`).all().map(r => r.slug);
   } finally { db.close(); }
+}
+
+// ---------- Kiểm link công khai (Pha 3): npm run ops -- check-links ----------
+// Kiểm demo / tải / mã nguồn / video của mọi sản phẩm đang published bằng checker HTTP THẬT (gọi mạng), ghi link_state
+// (link hỏng bị ẩn khỏi trang, link đã thu hồi giữ nguyên). ok=false khi còn link hỏng.
+export async function checkPublicLinks({ dbFile, env = process.env, checker } = {}) {
+  if (!dbFile || !existsSync(dbFile)) fail('Không thấy DB: ' + dbFile);
+  const config = loadConfig({ APP_MODE: 'test', ...env });
+  const app = createApp(config, { dbFile, seed: false, linkChecker: checker || createHttpLinkChecker() });
+  try {
+    const results = await app.checkPublishedLinks();
+    const broken = results.flatMap(p => p.links.filter(l => l.state !== 'ok' && l.state !== 'revoked').map(l => ({ slug: p.slug, url: l.url, kind: l.kind, note: l.note })));
+    return { ok: !broken.length, checker: app.linkCheckerInfo, products: results.length, links: results.reduce((n, p) => n + p.links.length, 0), broken, results };
+  } finally { app.closeStore(); }
 }
 
 // ---------- GitHub Pages (M8) ----------
