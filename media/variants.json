@@ -37,7 +37,17 @@
    960,
    1600
   ],
+  "covers/our-little-universe.jpg": [
+   480,
+   960,
+   1600
+  ],
   "covers/piewheel.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/remote-intern-finder.jpg": [
    480,
    960,
    1600
@@ -192,6 +202,31 @@
    960,
    1600
   ],
+  "screens/our-little-universe/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/our-little-universe/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/our-little-universe/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/our-little-universe/04.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/our-little-universe/05.jpg": [
+   480,
+   960,
+   1600
+  ],
   "screens/piewheel/01.jpg": [
    480,
    960,
@@ -214,6 +249,31 @@
   "screens/piewheel/05.jpg": [
    480,
    900
+  ],
+  "screens/remote-intern-finder/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/remote-intern-finder/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/remote-intern-finder/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/remote-intern-finder/04.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/remote-intern-finder/05.jpg": [
+   480,
+   960,
+   1600
   ],
   "screens/studyos/01.jpg": [
    480,
