@@ -47,6 +47,9 @@
     } else if (/^https:\/\//.test(src)) {
       el = document.createElement('video');
       el.src = src; el.controls = true; el.autoplay = true; el.preload = 'metadata';
+      el.playsInline = true; // iPhone: phát ngay trong khung, không bật toàn màn hình
+      var img = a.querySelector('img');
+      if (img) el.poster = img.currentSrc || img.src; // giữ khung hình trong lúc tải
       el.className = 'video-frame';
       el.addEventListener('error', function () { el.replaceWith(a); }); // lỗi phát => về poster + link nguồn
     } else return;
@@ -218,7 +221,7 @@
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('.card h3 a');
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    var hero = document.querySelector('.p-hero > .cover'); // từ trang chi tiết sang sản phẩm liên quan
+    var hero = document.querySelector('.p-hero .cover'); // từ trang chi tiết sang sản phẩm liên quan
     if (hero) hero.style.viewTransitionName = 'none';
     var img = coverOf(a.closest('.card'));
     if (img) img.style.viewTransitionName = 'cover';
@@ -235,7 +238,7 @@
     var vtDone = function (f) { e.viewTransition.finished.then(f, f); };
     vtDone(function () { root.classList.remove('vt'); });
     var from = window.navigation && navigation.activation && navigation.activation.from;
-    if (!from || !from.url || document.querySelector('.p-hero > .cover')) return;
+    if (!from || !from.url || document.querySelector('.p-hero .cover')) return;
     var path = new URL(from.url).pathname.replace(/\/?$/, '');
     var link = Array.prototype.find.call(document.querySelectorAll('.grid:not(.one) .card h3 a'), function (l) {
       return new URL(l.href).pathname.replace(/\/?$/, '') === path;
@@ -344,7 +347,7 @@
       if (!l) return;
       e.preventDefault();
       // Có ảnh bìa trong thẻ "tiếp theo" => bay thành ảnh bìa trang sau, giống khi bấm chuột
-      var hc = document.querySelector('.p-hero > .cover'), img = l.closest('.card') && coverOf(l.closest('.card'));
+      var hc = document.querySelector('.p-hero .cover'), img = l.closest('.card') && coverOf(l.closest('.card'));
       if (img) { if (hc) hc.style.viewTransitionName = 'none'; img.style.viewTransitionName = 'cover'; }
       location.href = l.href;
     }

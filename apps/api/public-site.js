@@ -105,10 +105,28 @@ function contactList(contacts) {
   return `<ul class="contact" aria-label="Liên hệ">${contacts.map(c => `<li><a class="btn ghost" href="${h(c.url)}"${c.url.startsWith('mailto:') ? '' : ' rel="noopener noreferrer me"'}>${h(c.label)}</a></li>`).join('')}</ul>`;
 }
 
+// Ảnh nhẹ: ảnh có trong media/variants.json được bọc <picture> với bản WebP nhiều cỡ (srcset + sizes);
+// trình duyệt không đọc WebP dùng ảnh JPG gốc trong <img>. CSS đặt picture{display:contents} nên bố cục/selector giữ nguyên.
+let VARIANTS = null;
+export function setMediaVariants(map) { VARIANTS = map instanceof Map ? map : null; }
+function srcsetOf(url) {
+  const ws = VARIANTS?.get(url);
+  if (!ws) return '';
+  const stem = url.slice(0, -4), full = ws[ws.length - 1];
+  return ws.map(w => `${stem}${w === full ? '' : '-' + w}.webp ${w}w`).join(', ');
+}
+function pic(url, attrs, sizes) {
+  const tag = `<img src="${h(url)}"${attrs}>`;
+  const ss = srcsetOf(url);
+  return ss ? `<picture><source type="image/webp" srcset="${h(ss)}" sizes="${sizes}">${tag}</picture>` : tag;
+}
+const SZ = { card: '(min-width:1000px) 540px, (min-width:640px) 50vw, 92vw', blur: '240px', poster: '(min-width:860px) 620px, 92vw',
+  hero: '(min-width:900px) 600px, 92vw', first: '(min-width:1120px) 1088px, 94vw', thumb: '(min-width:640px) 270px, 46vw', box: '100vw', pn: '120px' };
+
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
 function card(p, base, extra = '', linkAttr = '', cls = '') {
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
-  return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
+  return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? pic(p.cover, ' alt="" loading="lazy" width="400" height="225"', SZ.card) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
     <h3><a href="${h(abs(base, '/p/' + p.slug))}"${linkAttr}>${h(p.name)}</a></h3>
     <p>${h(p.summary)}</p>
     ${specLine(p)}<p>${badge(PLATFORM_LABEL[p.platform])} ${badge(STATUS_LABEL[p.status], 'st-' + p.status)}</p></li>`;
@@ -118,13 +136,13 @@ function card(p, base, extra = '', linkAttr = '', cls = '') {
 // tỉ lệ 16:9 (bìa có chữ — không cắt). Vẫn là .card: dùng chung link phủ cả khối, viền focus, ảnh bìa bay khi chuyển trang.
 // "Xem chi tiết" chỉ là hình dáng nút (aria-hidden) nằm dưới link phủ => bấm vào đâu cũng mở trang sản phẩm.
 function poster(p, base) {
-  return `<div class="card poster tone-${h(p.tone || 'blue')}">${p.cover ? `<div class="poster-bg" aria-hidden="true"><img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225"></div>` : ''}
+  return `<div class="card poster tone-${h(p.tone || 'blue')}">${p.cover ? `<div class="poster-bg" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" width="400" height="225"', SZ.blur)}</div>` : ''}
     <div class="poster-body">${p.category ? `<p class="eyebrow">${h(p.category)}</p>` : ''}
     <h3><a href="${h(abs(base, '/p/' + p.slug))}">${h(p.name)}</a></h3>
     <p class="poster-sum">${h(p.summary)}</p>
     <p>${badge(PLATFORM_LABEL[p.platform])} ${badge(STATUS_LABEL[p.status], 'st-' + p.status)}</p>
     <span class="btn primary" aria-hidden="true">Xem chi tiết</span></div>
-    <div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" width="1600" height="900">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div></div>`;
+    <div class="media">${p.cover ? pic(p.cover, ' alt="" width="1600" height="900"', SZ.poster) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div></div>`;
 }
 // Lưới bento (màn rộng, 6 cột): hàng 2 thẻ lớn (3+3) xen hàng 3 thẻ nhỏ (2+2+2), luôn lấp kín hàng cuối.
 // Kích thước tính theo đủ danh sách; khi đang lọc (một số thẻ ẩn) lưới mang .flat => trở về cột đều.
@@ -215,7 +233,7 @@ function videoBlock(p) {
   // Không iframe/video khi tải trang: chỉ poster + link. JS thay bằng trình phát sau khi khách bấm.
   return `<section id="video" aria-labelledby="video-h"><h2 id="video-h">Video demo${dur ? ` <small>(${dur})</small>` : ''}</h2>
     <a class="video-poster" data-ev="video_start" href="${h(sourceUrl)}" data-video="${h(p.video)}" data-title="${h(p.name)}" rel="noopener noreferrer">
-      ${p.poster ? `<img src="${h(p.poster)}" alt="Ảnh xem trước video ${h(p.name)}" loading="lazy" width="800" height="450">` : ''}
+      ${p.poster ? pic(p.poster, ` alt="Ảnh xem trước video ${h(p.name)}" loading="lazy" width="800" height="450"`, SZ.first) : ''}
       <span class="play">▶ Phát video</span></a>
     <p><a href="${h(sourceUrl)}" data-ev="video_start" rel="noopener noreferrer">Mở video ở nguồn</a></p>
     ${p.videoCaption ? `<details><summary>Nội dung video (thay thế)</summary><p>${h(p.videoCaption)}</p></details>` : ''}
@@ -226,10 +244,10 @@ function galleryBlock(p) {
   if (!p.media.length) return '';
   const n = p.media.length;
   // Ảnh đầu lớn trải hết bề ngang, các ảnh còn lại xếp một dải đều bên dưới (c<số ảnh còn lại> => số cột, không ảnh lẻ hàng).
-  const thumbs = p.media.map((m, i) => `<li><a id="thumb-${i + 1}" href="#anh-${i + 1}"><img src="${h(m.url)}" alt="${h(m.description)}" loading="lazy" width="${i ? 320 : 1600}" height="${i ? 180 : 900}"></a></li>`).join('');
+  const thumbs = p.media.map((m, i) => `<li><a id="thumb-${i + 1}" href="#anh-${i + 1}">${pic(m.url, ` alt="${h(m.description)}" loading="lazy" width="${i ? 320 : 1600}" height="${i ? 180 : 900}"`, i ? SZ.thumb : SZ.first)}</a></li>`).join('');
   // Lightbox bằng :target — chạy cả khi tắt JS. JS thêm phím ←/→/Esc, vuốt và trả focus.
   const boxes = p.media.map((m, i) => `<div class="lightbox" id="anh-${i + 1}" role="dialog" aria-modal="true" aria-label="Ảnh ${i + 1}/${n}: ${h(m.description)}" data-thumb="thumb-${i + 1}">
-      <figure><img src="${h(m.url)}" alt="${h(m.description)}" loading="lazy"><figcaption>${h(m.description)} · ${i + 1}/${n}</figcaption></figure>
+      <figure>${pic(m.url, ` alt="${h(m.description)}" loading="lazy"`, SZ.box)}<figcaption>${h(m.description)} · ${i + 1}/${n}</figcaption></figure>
       <nav class="lb-nav">${i > 0 ? `<a class="lb-prev" href="#anh-${i}">← Trước</a>` : ''}
       <a class="lb-close" href="#thumb-${i + 1}">Đóng (Esc)</a>${i < n - 1 ? `<a class="lb-next" href="#anh-${i + 2}">Sau →</a>` : ''}</nav></div>`).join('');
   return `<section id="gallery" aria-labelledby="gallery-h"><h2 id="gallery-h">Ảnh sản phẩm</h2><ul class="thumbs c${Math.min(n - 1, 9)}">${thumbs}</ul>${boxes}</section>`;
@@ -265,7 +283,7 @@ function specsBlock(p) {
 function pnLink(p, base, dir) {
   const href = h(abs(base, '/p/' + p.slug));
   const attrs = dir === 'next' ? `href="${href}" rel="next" aria-keyshortcuts="ArrowRight"` : `rel="prev" aria-keyshortcuts="ArrowLeft" href="${href}"`;
-  return `<a ${attrs} class="pn-${dir} tone-${h(p.tone || 'blue')}">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="160" height="90">` : ''}<span><small>${dir === 'next' ? 'Tiếp theo →' : '← Trước'}</small><b>${h(p.name)}</b></span></a>`;
+  return `<a ${attrs} class="pn-${dir} tone-${h(p.tone || 'blue')}">${p.cover ? pic(p.cover, ' alt="" loading="lazy" width="160" height="90"', SZ.pn) : ''}<span><small>${dir === 'next' ? 'Tiếp theo →' : '← Trước'}</small><b>${h(p.name)}</b></span></a>`;
 }
 
 // ---------- Trang chi tiết ----------
@@ -296,9 +314,9 @@ export function renderDetail({ pub, downloads = [], related = [], prev = null, n
   // Nút chính dính đáy màn hình trên điện thoại (cùng link, cùng sự kiện đo với nút ở hero).
   const dock = cta ? `<div class="dock"><a class="btn primary"${CTA_EVENT[cta.kind] ? ` data-ev="${CTA_EVENT[cta.kind]}"` : ''} href="${h(cta.href)}"${cta.kind === 'video' ? '' : ' rel="noopener noreferrer"'}>${h(cta.label)}</a></div>` : '';
   const body = `<article class="product">
-  ${pub.cover ? `<div class="backdrop" aria-hidden="true"><img src="${h(pub.cover)}" alt="" width="1600" height="900"></div>` : ''}
+  ${pub.cover ? `<div class="backdrop" aria-hidden="true">${pic(pub.cover, ' alt="" width="1600" height="900"', SZ.blur)}</div>` : ''}
   <header class="p-hero">
-    ${pub.cover ? `<img class="cover" src="${h(pub.cover)}" alt="Ảnh bìa ${h(pub.name)}" width="1600" height="900">` : ''}
+    ${pub.cover ? pic(pub.cover, ` class="cover" alt="Ảnh bìa ${h(pub.name)}" width="1600" height="900"`, SZ.hero) : ''}
     <p>${badge(PLATFORM_LABEL[pub.platform])} ${badge(STATUS_LABEL[pub.status], 'st-' + pub.status)}${pub.category ? ' ' + badge(pub.category, 'cat') : ''}</p>
     <h1>${h(pub.name)}</h1>
     <p class="lead">${h(pub.summary)}</p>

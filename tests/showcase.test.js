@@ -456,3 +456,56 @@ describe('M9.9 kiểm tra dữ liệu hồ sơ / thông số', () => {
     assert.equal(projectPublic([{ ...base, changelog: [{ date: '2026-01-02', notes: 'n' }] }])[0].changelog[0].version, '');
   });
 });
+
+describe('Ảnh WebP nhiều cỡ (media/variants.json)', () => {
+  let app, dir;
+  before(async () => {
+    const { writeFileSync } = await import('node:fs');
+    dir = mkdtempSync(join(tmpdir(), 'devorbit-var-'));
+    const file = join(dir, 'v.json');
+    writeFileSync(file, JSON.stringify({ base: 'https://cdn.example.org/media/', images: { 'covers/a.jpg': [480, 960, 1600], 'screens/a/01.jpg': [480, 1280], 'videos/a-poster.jpg': [480, 1280] } }));
+    app = await boot({ MEDIA_VARIANTS: file });
+    const a = await app.create('anh-nhe', { platform: 'web', status: 'released', cover: 'https://cdn.example.org/media/covers/a.jpg',
+      video: 'https://cdn.example.org/media/videos/a.mp4', poster: 'https://cdn.example.org/media/videos/a-poster.jpg' });
+    await app.api('POST', `/api/admin/drafts/${a.json.id}/media`, { token: app.token, body: { kind: 'image', url: 'https://cdn.example.org/media/screens/a/01.jpg', description: 'Ảnh một' } });
+    await app.api('POST', `/api/admin/drafts/${a.json.id}/media`, { token: app.token, body: { kind: 'image', url: 'https://cdn.example.org/khac.png', description: 'Ảnh ngoài manifest' } });
+    const b = await app.create('khong-manifest', { platform: 'web', status: 'released', cover: 'https://cdn.example.org/cover.png' });
+    for (const d of [a, b]) assert.equal((await app.approve(d.json.id)).status, 201);
+  });
+  after(async () => { await app.close(); rmSync(dir, { recursive: true, force: true }); });
+
+  test('ảnh trong manifest: <picture> + WebP srcset + sizes, <img> giữ JPG gốc làm dự phòng', async () => {
+    const t = (await app.api('GET', '/')).text;
+    assert.match(t, /<picture><source type="image\/webp" srcset="https:\/\/cdn\.example\.org\/media\/covers\/a-480\.webp 480w, https:\/\/cdn\.example\.org\/media\/covers\/a-960\.webp 960w, https:\/\/cdn\.example\.org\/media\/covers\/a\.webp 1600w" sizes="[^"]+"><img src="https:\/\/cdn\.example\.org\/media\/covers\/a\.jpg" alt="" loading="lazy" width="400" height="225"><\/picture>/);
+    const d = (await app.api('GET', '/p/anh-nhe')).text;
+    assert.match(d, /<picture><source type="image\/webp" srcset="[^"]*a-480\.webp 480w[^"]*"[^>]*><img src="[^"]*covers\/a\.jpg" class="cover" alt="Ảnh bìa anh-nhe"/);
+    assert.match(d, /screens\/a\/01-480\.webp 480w, https:\/\/cdn\.example\.org\/media\/screens\/a\/01\.webp 1280w/);
+    // Poster video cũng nhẹ đi; video vẫn chỉ tải khi khách bấm (không có thẻ <video> trong HTML).
+    assert.match(d, /<a class="video-poster"[^>]*>\s*<picture><source type="image\/webp" srcset="[^"]*videos\/a-poster-480\.webp 480w[^"]*"[^>]*><img src="[^"]*videos\/a-poster\.jpg" alt="Ảnh xem trước video/);
+    assert.doesNotMatch(d, /<video/);
+  });
+  test('ảnh ngoài manifest giữ nguyên <img> (không đoán tên tệp WebP)', async () => {
+    const d = (await app.api('GET', '/p/anh-nhe')).text;
+    assert.match(d, /<a id="thumb-2" href="#anh-2"><img src="https:\/\/cdn\.example\.org\/khac\.png"/);
+    const t = (await app.api('GET', '/p/khong-manifest')).text;
+    assert.match(t, /<div class="backdrop" aria-hidden="true"><img src="https:\/\/cdn\.example\.org\/cover\.png"/);
+    assert.match(t, /<header class="p-hero">\s*<img src="https:\/\/cdn\.example\.org\/cover\.png" class="cover"/);
+  });
+  test('manifest sai (URL không https, bề rộng giảm dần, tên lạ) => từ chối', async () => {
+    const { loadMediaVariants } = await import('../packages/domain/config.js');
+    const { writeFileSync } = await import('node:fs');
+    const f = join(dir, 'bad.json');
+    for (const m of [{ base: 'http://x.org/', images: {} }, { base: 'https://x.org/', images: { 'a.jpg': [960, 480] } }, { base: 'https://x.org/', images: { '../a.jpg': [480] } }])
+      { writeFileSync(f, JSON.stringify(m)); assert.throws(() => loadMediaVariants(f), /variants\.json/); }
+  });
+  test('repo: mọi ảnh JPG trong media/ có đủ bản WebP đã khai báo', async () => {
+    const { readFileSync, existsSync, readdirSync } = await import('node:fs');
+    const root = new URL('../media/', import.meta.url);
+    const m = JSON.parse(readFileSync(new URL('variants.json', root), 'utf8'));
+    const walk = d => readdirSync(new URL(d, root), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + e.name + '/') : e.name.endsWith('.jpg') ? [d + e.name] : []);
+    const jpgs = [...walk('covers/'), ...walk('screens/')];
+    assert.deepEqual(jpgs.filter(r => !m.images[r]), [], 'ảnh chưa có bản WebP: chạy python scripts/media_variants.py');
+    for (const [rel, ws] of Object.entries(m.images)) for (const w of ws)
+      assert.ok(existsSync(new URL(rel.slice(0, -4) + (w === ws.at(-1) ? '' : '-' + w) + '.webp', root)), rel + ' ' + w);
+  });
+});

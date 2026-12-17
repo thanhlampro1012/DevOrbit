@@ -1,0 +1,254 @@
+{
+ "base": "https://raw.githubusercontent.com/thanhlampro1012/DevOrbit/main/media/",
+ "quality": 86,
+ "images": {
+  "covers/desktop-pet.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/eclipse-ascension.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/happy-meal.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/horizon.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/linh-lam-english.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/make-tour-plan.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/money-management.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/piewheel.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/studyos.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/desktop-pet/01.jpg": [
+   480,
+   960,
+   1100
+  ],
+  "screens/desktop-pet/02.jpg": [
+   480,
+   960,
+   1100
+  ],
+  "screens/desktop-pet/03.jpg": [
+   480,
+   960,
+   1100
+  ],
+  "screens/desktop-pet/04.jpg": [
+   480,
+   960,
+   1100
+  ],
+  "screens/desktop-pet/05.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/eclipse-ascension/01.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "screens/eclipse-ascension/02.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "screens/eclipse-ascension/03.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "screens/eclipse-ascension/04.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "screens/eclipse-ascension/05.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "screens/happy-meal/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/happy-meal/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/happy-meal/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/horizon-somewhere-away/01.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "screens/horizon-somewhere-away/02.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "screens/horizon-somewhere-away/03.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "screens/horizon-somewhere-away/04.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "screens/linh-lam-english/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/linh-lam-english/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/linh-lam-english/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/linh-lam-english/04.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/make-tour-plan/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/make-tour-plan/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/make-tour-plan/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/make-tour-plan/04.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/make-tour-plan/05.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/money-management/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/money-management/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/money-management/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/piewheel/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/piewheel/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/piewheel/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/piewheel/04.jpg": [
+   480,
+   900
+  ],
+  "screens/piewheel/05.jpg": [
+   480,
+   900
+  ],
+  "screens/studyos/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/studyos/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/studyos/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/studyos/04.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/studyos/05.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "videos/eclipse-ascension-poster.jpg": [
+   480,
+   960,
+   1280
+  ],
+  "videos/horizon-poster.jpg": [
+   480,
+   960,
+   1280
+  ]
+ }
+}

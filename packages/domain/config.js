@@ -5,6 +5,22 @@ import { readFileSync, existsSync } from 'node:fs';
 
 const DEFAULT_DB = () => fileURLToPath(new URL('../../.local/devorbit.db', import.meta.url));
 const DEFAULT_PROFILE = () => fileURLToPath(new URL('../../site-profile.json', import.meta.url));
+const DEFAULT_VARIANTS = () => fileURLToPath(new URL('../../media/variants.json', import.meta.url));
+
+// Bản WebP nhiều cỡ (do scripts/media_variants.py tạo). Chỉ ảnh có trong manifest mới được thêm srcset;
+// thiếu file => null (trang dùng thẳng ảnh gốc). Bề rộng phải là số nguyên dương tăng dần.
+export function loadMediaVariants(file) {
+  if (!file || !existsSync(file)) return null;
+  const m = JSON.parse(readFileSync(file, 'utf8'));
+  if (typeof m.base !== 'string' || !/^https:\/\/[^\s"'<>]+\/$/.test(m.base)) throw new Error('media/variants.json: base phải là URL https kết thúc bằng /');
+  const images = new Map();
+  for (const [rel, ws] of Object.entries(m.images || {})) {
+    if (!/^[a-z0-9/_-]+\.jpg$/.test(rel) || !Array.isArray(ws) || !ws.length || ws.some((w, i) => !Number.isInteger(w) || w <= 0 || (i && w <= ws[i - 1])))
+      throw new Error('media/variants.json: mục không hợp lệ ' + rel.slice(0, 60));
+    images.set(m.base + rel, ws);
+  }
+  return images;
+}
 
 // Hồ sơ công khai của tác giả (câu giới thiệu + kênh liên hệ chủ dự án tự cung cấp). Không phải bí mật.
 // SITE_PROFILE = đường dẫn file; local/prod mặc định đọc site-profile.json ở gốc repo nếu có; test chỉ đọc khi chỉ định.
@@ -87,6 +103,7 @@ function optional(env) {
     analyticsRatePerMin: Math.max(1, Number(env.ANALYTICS_RATE_PER_MIN) || 300),
     siteAuthor: env.SITE_AUTHOR || '',
     siteProfile: loadSiteProfile(env.SITE_PROFILE || (env.APP_MODE === 'test' ? '' : DEFAULT_PROFILE())),
+    mediaVariants: loadMediaVariants(env.MEDIA_VARIANTS || (env.APP_MODE === 'test' ? '' : DEFAULT_VARIANTS())),
     // Đăng nhập Google (M8): Client ID web từ Google Cloud Console. Chủ sở hữu khớp theo OWNER_UID (sub Google);
     // ở local được dùng OWNER_EMAIL (email đã xác minh) khi chưa biết sub. Không có => chỉ token mock (local).
     googleClientId: (env.GOOGLE_CLIENT_ID || '').trim(),

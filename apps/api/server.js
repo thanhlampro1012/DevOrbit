@@ -17,7 +17,7 @@ import {
 } from '../../packages/domain/rules.js';
 import { createMockGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch } from './public-site.js';
+import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -31,6 +31,7 @@ const ADMIN_DIR = fileURLToPath(new URL('../admin/', import.meta.url));
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 
 export function createApp(config, { dbFile, seed = true, adapter, linkChecker } = {}) {
+  setMediaVariants(config.mediaVariants); // ảnh WebP nhiều cỡ (null => chỉ ảnh gốc)
   const DB_PATH = dbFile || config.dbFile;
   const store = openStore(DB_PATH, { seed });
   // Sổ gỡ (M7.1, Q17): ghi NGOÀI DB, chỉ nối thêm. Khôi phục backup cũ đọc sổ này để không làm sản phẩm đã gỡ sống lại.
