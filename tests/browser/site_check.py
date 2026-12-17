@@ -73,6 +73,11 @@ def focus_walk(page, steps=30):
         if not info['ok']: bad.append(info['tag'])
     return seen, bad[:5]
 
+def wait_until(page, fn, ms=3000):
+    # Chờ điều kiện thay vì chờ cố định: lọc có hiệu ứng chuyển cảnh, máy bận thì lâu hơn. Hết giờ => để check bên dưới báo lỗi.
+    try: page.wait_for_function(fn, timeout=ms)
+    except Exception: pass
+
 def page_checks(page, label, scheme):
     o = page.evaluate(OVERFLOW)
     check(f'{label} [{scheme}] không tràn ngang', o <= 1, f'tràn {o}px')
@@ -134,7 +139,7 @@ def run_lightbox_video(browser):
     ctx = new_ctx(browser, viewport={'width': 390, 'height': 800}, reduced_motion='reduce')
     # WebKit không lộ thân của sendBeacon cho Playwright: ghi lại nội dung ngay tại lời gọi (vẫn gửi thật).
     ctx.add_init_script('''window.__ev = []; const sb = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
-      if (sb) navigator.sendBeacon = (u, d) => { if (d instanceof Blob) d.text().then(t => window.__ev.push(JSON.parse(t).kind)); return sb(u, d); };''')
+      if (sb) navigator.sendBeacon = (u, d) => { if (typeof d === 'string') window.__ev.push(JSON.parse(d).kind); else if (d instanceof Blob) d.text().then(t => window.__ev.push(JSON.parse(t).kind)); return sb(u, d); };''')
     page = ctx.new_page(); beacons = []
     page.on('request', lambda r: '/api/public/events' in r.url and r.post_data and beacons.append(json.loads(r.post_data).get('kind')))
     page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
@@ -197,10 +202,10 @@ def run_showcase_ux(browser):
     total = page.evaluate(VIS)
     page.locator('body').click(position={'x': 2, 'y': 300}); page.keyboard.press('/')
     check('phím "/" => focus ô tìm', page.evaluate('document.activeElement.id') == 'q')
-    page.keyboard.type('thu cung'); page.wait_for_timeout(600)  # không dấu vẫn khớp "Thú cưng"
+    page.keyboard.type('thu cung'); wait_until(page, '() => ' + VIS + ' === 1')  # không dấu vẫn khớp "Thú cưng"
     check('tìm tức thì không dấu, không tải lại trang', page.evaluate(VIS) == 1 and 'q=thu+cung' in page.url and total > 1, f'{total} -> {page.evaluate(VIS)} {page.url}')
     check('số đếm cập nhật', page.locator('.count').inner_text().startswith('1 / '), page.locator('.count').inner_text())
-    page.locator('#q').fill('khongcosanphamnay'); page.wait_for_timeout(600)
+    page.locator('#q').fill('khongcosanphamnay'); wait_until(page, "() => !document.querySelector('.empty').hidden")
     check('không khớp => báo trống', page.locator('.empty').is_visible() and page.evaluate(VIS) == 0)
     page.locator('#q').fill(''); page.wait_for_timeout(600)
     check('xóa từ khóa => đủ thẻ, URL sạch', page.evaluate(VIS) == total and 'q=' not in page.url)

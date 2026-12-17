@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   // ---- Giao diện sáng/tối: lựa chọn đã lưu > cài đặt hệ thống. Tắt JS => giao diện tối mặc định, nút ẩn. ----
-  var THEME_KEY = 'devorbit-theme', html = document.documentElement, wakeStars = null;
+  var THEME_KEY = 'devorbit-theme', html = document.documentElement, wakeStars = null, atlasCtl = null;
   var lightMq = window.matchMedia && matchMedia('(prefers-color-scheme: light)');
   var savedTheme = function () { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } };
   var isLight = function () { return html.getAttribute('data-theme') === 'light'; };
@@ -24,6 +24,7 @@
       themeBtn.setAttribute('aria-label', label); themeBtn.title = label;
     }
     if (t === 'dark' && wakeStars) wakeStars();
+    if (t === 'light' && atlasCtl) atlasCtl.on();
   };
   setTheme(html.getAttribute('data-theme') || savedTheme() || (lightMq && lightMq.matches ? 'light' : 'dark'));
   if (lightMq && lightMq.addEventListener) lightMq.addEventListener('change', function (e) { if (!savedTheme()) setTheme(e.matches ? 'light' : 'dark'); });
@@ -47,7 +48,8 @@
     if (!ep || !slug || optOut) return;
     var body = JSON.stringify({ slug: slug, kind: kind, campaign: campaign });
     try {
-      if (navigator.sendBeacon && navigator.sendBeacon(ep, new Blob([body], { type: 'text/plain' }))) return;
+      // Gửi chuỗi (không phải Blob): WebKit đọc Blob bất đồng bộ, chuyển trang sớm => beacon gửi đi với thân rỗng (mất lượt).
+      if (navigator.sendBeacon && navigator.sendBeacon(ep, body)) return;
       fetch(ep, { method: 'POST', body: body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(function () {});
     } catch (x) { /* đo lường không được làm hỏng trang */ }
   }
@@ -452,6 +454,85 @@
       location.href = l.href;
     }
   });
+
+  // ---- Bản đồ sao (giao diện sáng): bầu trời vẽ bằng mực trên giấy — lưới tọa độ quanh thiên cực (ngoài khung, trên-phải),
+  // sao theo cấp sáng (chấm / chấm có vòng / chữ thập), vài chòm sao nối nét mảnh. Cả trời quay rất chậm quanh thiên cực;
+  // giảm chuyển động => vẽ tĩnh một lần. Chỉ chạy khi đang ở giao diện sáng và tab đang hiện.
+  atlasCtl = (function () {
+    var cosmos = document.querySelector('.cosmos');
+    if (!cosmos || !document.createElement('canvas').getContext) return null;
+    var INK = '29,45,82', cv = null, g = null, W = 0, H = 0, P = null, A0 = 0, SPAN = 0, stars = [], links = [], rot = 0, last = 0, drawn = 0, looping = false;
+    var build = function () {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      P = { x: W * 0.86, y: -H * 0.45 };
+      // Vùng quạt quanh thiên cực phủ kín khung hình (+ lề) => sao trôi ra mép này thì vòng lại ở mép kia, ngoài tầm nhìn
+      var cs = [[0, 0], [W, 0], [0, H], [W, H]].map(function (c) { return [Math.hypot(c[0] - P.x, c[1] - P.y), Math.atan2(c[1] - P.y, c[0] - P.x)]; });
+      var rMin = Math.max(0, Math.min.apply(null, cs.map(function (c) { return c[0]; })) - 40), rMax = Math.max.apply(null, cs.map(function (c) { return c[0]; })) + 40;
+      var aMin = Math.min.apply(null, cs.map(function (c) { return c[1]; })), aMax = Math.max.apply(null, cs.map(function (c) { return c[1]; }));
+      A0 = aMin - 0.5; SPAN = aMax - aMin + 1;
+      var n = Math.min(320, Math.round(W * H / 4600)); stars = [];
+      for (var i = 0; i < n; i++) {
+        var m = Math.pow(Math.random(), 3.2); // phần lớn sao mờ, ít sao sáng — như cấp sao thật
+        stars.push({ r: Math.sqrt(rMin * rMin + Math.random() * (rMax * rMax - rMin * rMin)), a: A0 + Math.random() * SPAN, m: m });
+      }
+      // Chòm sao: mỗi sao sáng nối tới 1–2 sao sáng gần nhất (khoảng cách không đổi khi quay)
+      var bright = stars.filter(function (s) { return s.m > 0.42; }), lim = Math.min(W, H) * 0.22; links = [];
+      bright.forEach(function (s, i) {
+        var near = bright.map(function (o, j) { return [j, Math.hypot(s.r * Math.cos(s.a) - o.r * Math.cos(o.a), s.r * Math.sin(s.a) - o.r * Math.sin(o.a))]; })
+          .filter(function (d) { return d[0] > i && d[1] < lim; }).sort(function (x, y) { return x[1] - y[1]; }).slice(0, i % 3 === 0 ? 2 : 1);
+        near.forEach(function (d) { links.push([s, bright[d[0]], d[1]]); });
+      });
+    };
+    var pos = function (s) {
+      var a = A0 + ((s.a - A0 + rot) % SPAN + SPAN) % SPAN;
+      return [P.x + s.r * Math.cos(a), P.y + s.r * Math.sin(a)];
+    };
+    var draw = function () {
+      g.clearRect(0, 0, W, H); g.lineCap = 'round';
+      // Lưới: vòng xích vĩ (nét đứt) + đường xích kinh mỗi 15° (quay cùng trời)
+      g.strokeStyle = 'rgba(' + INK + ',.1)'; g.lineWidth = 1; g.setLineDash([2, 6]);
+      var step = Math.max(W, H) * 0.16;
+      for (var k = 1; k * step < Math.hypot(W, H) * 1.6; k++) { g.beginPath(); g.arc(P.x, P.y, k * step, 0, 6.2832); g.stroke(); }
+      g.setLineDash([]); g.strokeStyle = 'rgba(' + INK + ',.07)';
+      for (var q = 0; q < 24; q++) { var ang = q * 0.2618 + rot; g.beginPath(); g.moveTo(P.x, P.y); g.lineTo(P.x + Math.cos(ang) * 4000, P.y + Math.sin(ang) * 4000); g.stroke(); }
+      // Chòm sao
+      g.strokeStyle = 'rgba(' + INK + ',.2)'; g.lineWidth = 0.8;
+      links.forEach(function (l) {
+        var p1 = pos(l[0]), p2 = pos(l[1]);
+        if (Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) > l[2] + 2) return; // một đầu vừa vòng sang mép kia: bỏ nét
+        g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
+      });
+      // Sao: cấp mờ = chấm nhỏ; sáng = chấm + vòng; rất sáng = thêm chữ thập
+      stars.forEach(function (s) {
+        var p = pos(s), x = p[0], y = p[1];
+        if (x < -10 || y < -10 || x > W + 10 || y > H + 10) return;
+        g.fillStyle = 'rgba(' + INK + ',' + (0.28 + s.m * 0.6) + ')';
+        g.beginPath(); g.arc(x, y, 0.6 + s.m * 2.2, 0, 6.2832); g.fill();
+        if (s.m > 0.42) { g.strokeStyle = 'rgba(' + INK + ',.45)'; g.lineWidth = 0.7; g.beginPath(); g.arc(x, y, 3.2 + s.m * 2.6, 0, 6.2832); g.stroke(); }
+        if (s.m > 0.8) { g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.moveTo(x, y - 9); g.lineTo(x, y + 9); g.stroke(); }
+      });
+    };
+    var frame = function (now) {
+      if (!isLight() || document.hidden) { looping = false; return; }
+      if (last) rot += Math.min(100, now - last) * 0.000006; // ~0,34°/giây: thấy trôi khi để ý, không gây chú ý
+      last = now;
+      if (now - drawn > 50) { drawn = now; draw(); } // ~20 khung/giây là đủ cho chuyển động chậm thế này
+      requestAnimationFrame(frame);
+    };
+    var on = function () {
+      if (!cv) {
+        cv = document.createElement('canvas'); cv.className = 'atlas'; g = cv.getContext('2d');
+        cosmos.insertBefore(cv, cosmos.firstChild); build();
+        window.addEventListener('resize', function () { build(); draw(); }, { passive: true });
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) on(); });
+      }
+      if (still) { draw(); return; }
+      if (!looping && isLight()) { looping = true; last = 0; drawn = 0; requestAnimationFrame(frame); }
+    };
+    return { on: on };
+  })();
+  if (atlasCtl && isLight()) atlasCtl.on();
 
   var share = document.querySelector('.share-btn');
   if (share) {

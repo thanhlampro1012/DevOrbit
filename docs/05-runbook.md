@@ -190,7 +190,8 @@ Lỗi hay gặp:
 - **Giao diện sáng/tối (M10.5).**
   - `apps/public/theme.js` là script chặn rất nhỏ trong `<head>`. Nó đặt `html[data-theme]` trước khi trang vẽ, theo thứ tự: lựa chọn đã lưu (`localStorage` khoá `devorbit-theme`), rồi cài đặt hệ thống.
   - Nút ☀/☾ trên thanh menu do `public.js` bật lên. Khi tắt JS, nút ẩn và trang giữ giao diện tối.
-  - Màu giao diện sáng nằm trong khối `M10.5` cuối `public.css`. Thêm màu viết cứng mới cho nền tối thì nhớ thêm luật `[data-theme="light"]` tương ứng.
+  - Giao diện sáng là "Bản đồ sao" (M10.6): giấy kem, mực xanh. Canvas `.atlas` trong `public.js` vẽ lưới tọa độ, chòm sao và sao, rồi quay chậm (khi giảm chuyển động thì vẽ tĩnh). Hành tinh và quỹ đạo kiểu nét khắc nằm trong CSS.
+  - Màu giao diện sáng nằm trong khối `M10.5–10.6` cuối `public.css`. Thêm màu viết cứng mới cho nền tối thì nhớ thêm luật `[data-theme="light"]` tương ứng.
   - Test trình duyệt kiểm tương phản AA ở cả hai chế độ.
 
 ## 7d. Đếm lượt xem trang live (GoatCounter, M10.2)
