@@ -151,7 +151,8 @@ Lỗi hay gặp:
 
 ## 7b. GitHub thật (M8)
 
-- **Cách nhanh (local):** tạo fine-grained token tại GitHub → Settings → Developer settings → Fine-grained tokens. Chỉ chọn các repo cần theo dõi, quyền **Read-only**: Metadata, Issues, Checks. Ghi vào `.env` thành `GITHUB_TOKEN=…`. Đây là **bí mật**: không dán vào chat, không commit.
+- **Cách nhanh (local):** tạo fine-grained token tại GitHub → Settings → Developer settings → Fine-grained tokens. Chỉ chọn các repo cần theo dõi, quyền **Read-only**: Metadata, Issues, Contents (commit, release), Pull requests, Dependabot alerts, Checks. Ghi vào `.env` thành `GITHUB_TOKEN=…`. Đây là **bí mật**: không dán vào chat, không commit.
+- **Thiếu quyền nào thì báo đúng quyền đó (Pha 2).** Ví dụ token không đọc được Checks hoặc Dependabot alerts: đồng bộ vẫn chạy cho phần còn lại. Tab Repo hiện **THIẾU QUYỀN**, còn Quality hiện "Chưa có dữ liệu (thiếu quyền …)" và gate **chưa đạt**. Không bao giờ hiện "không có lỗi" khi chưa đọc được. Token cá nhân thường không đọc được check-run của repo riêng; muốn có CI thì dùng GitHub App.
 - **Prod:** dùng GitHub App (`GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY_PATH`) với cùng quyền chỉ đọc.
 - Ánh xạ issue sang việc:
 
@@ -166,6 +167,65 @@ Lỗi hay gặp:
 
   Pull request không được tính là việc. Việc bạn đã nghiệm thu sẽ không bị tụt trạng thái khi đồng bộ lại.
 - Ở **Cài đặt** trong admin, dòng GitHub hiện `github-token` hoặc `github-app`, kèm thời điểm gọi API thành công gần nhất.
+
+## 7b2. Đồng bộ GitHub: job, webhook, lệnh tay (Pha 2)
+
+**Job đồng bộ** lưu trong SQLite (bảng `sync_run`). Trạng thái:
+
+| Trạng thái | Nghĩa |
+|---|---|
+| `queued` → `running` | Đang chờ / đang đọc GitHub |
+| `retrying` | Lỗi tạm (429, 5xx, timeout); chờ tới `next_run_at` rồi thử lại, tối đa 4 lần |
+| `success` / `stale` | Xong / xong nhưng nguồn báo dữ liệu cũ |
+| `throttled` / `timeout` / `failed` | Hết lượt thử; dữ liệu cũ giữ nguyên |
+| `permission-lost` | Mất quyền hoặc repo bị xóa; ngừng đọc, không xóa gì |
+| `cancelled` | Chủ hủy, hoặc repo bị ngắt kết nối |
+
+- **Tắt server giữa chừng:** khi khởi động lại, server tự nhận lại job `queued`/`running`/`retrying` và chạy tiếp. Lần thử bị gián đoạn vẫn được tính. Nhật ký có dòng `sync.resume`.
+- **Hủy:** nút **Hủy** ở tab Repo, hoặc `POST /api/admin/jobs/<jobId>/cancel`. Request đang chạy bị ngắt; kết quả về muộn bị bỏ.
+- **Không chạy chồng:** mỗi repo chỉ có một job hoạt động, kể cả khi server và lệnh tay cùng chạy.
+- **Bị cắt:** chạm `GITHUB_MAX_PAGES` (mặc định 5 trang × 100 mục) thì job có cờ `truncated`, tab Repo hiện **BỊ CẮT**, gate **chưa đạt**. Tăng `GITHUB_MAX_PAGES` rồi đồng bộ lại.
+- **Watermark:** lần đồng bộ đầy đủ (không cắt, không thiếu quyền) ghi mốc thời gian. Lần sau chỉ lấy issue/commit/PR thay đổi từ mốc đó.
+
+**Lệnh tay** (chạy được cả khi server đang chạy):
+
+```powershell
+npm run ops -- sync                 # mọi repo đang kết nối
+npm run ops -- sync --repo r-meal   # một repo (id nội bộ, xem tab Repo)
+```
+
+Lệnh in JSON kết quả từng repo và thoát mã 1 nếu có repo không thành công. Chưa có `GITHUB_TOKEN` thì local dùng mock (ghi rõ "giả lập"); prod thì từ chối.
+
+Chạy định kỳ bằng **Task Scheduler** (Windows), ví dụ mỗi giờ:
+
+```powershell
+schtasks /Create /TN "DevOrbit sync" /SC HOURLY /TR "cmd /c cd /d D:\GITHUB\DevOrbit && npm run ops -- sync >> .local\sync.log 2>&1"
+```
+
+Linux/macOS dùng cron: `0 * * * * cd /srv/devorbit && npm run ops -- sync >> .local/sync.log 2>&1`.
+
+**Webhook GitHub** (`POST /api/webhooks/github`, công khai, không cần đăng nhập). Cần Admin/API có HTTPS (mục 7e). Chưa thử với GitHub thật: NOT RUN.
+
+1. Tạo secret ngẫu nhiên, ghi vào `.env` thành `GITHUB_WEBHOOK_SECRET=…`. Đây là **bí mật**.
+
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+2. Ở repo GitHub: **Settings → Webhooks → Add webhook**:
+   - Payload URL: `https://admin.example.io/api/webhooks/github`
+   - Content type: `application/json` (dạng `form` cũng nhận)
+   - Secret: đúng giá trị trên
+   - Sự kiện: Pushes, Issues, Pull requests, Check runs, Releases, Dependabot alerts
+3. GitHub gửi `ping` ngay: tab **Recent Deliveries** phải báo 200.
+
+Server làm gì với mỗi request:
+- Thiếu `GITHUB_WEBHOOK_SECRET` → 503, ở mọi chế độ. Không bao giờ nhận webhook không ký.
+- Chữ ký `X-Hub-Signature-256` sai hoặc thiếu → 401. Server so HMAC-SHA256 trên byte thô bằng `timingSafeEqual`.
+- `X-GitHub-Delivery` đã gặp trong cửa sổ `WEBHOOK_REPLAY_DAYS` (mặc định 7 ngày) → 200 `duplicate`, không tạo job. Job đã tạo còn giữ mã delivery mãi, nên replay cũ hơn cửa sổ cũng không tạo job mới. Lưu ý: nút **Redeliver** của GitHub gửi lại đúng mã cũ, nên sẽ bị bỏ qua; muốn đồng bộ lại thì bấm **Đồng bộ** trong admin.
+- Repo chưa nhập, hoặc đã ngắt kết nối → 200 `ignored`. Chỉ repo bạn đã chọn mới được đồng bộ.
+- Nội dung payload là dữ liệu không tin cậy: server chỉ đọc `repository.id`.
+- Giới hạn 300 request/phút mỗi IP và 2 MB mỗi request.
 
 ## 7c. Nội dung trang: ảnh WebP, video demo, nhật ký thay đổi, hồ sơ (M10)
 
@@ -302,6 +362,7 @@ Xem `.env.example`. File này ghi rõ phạm vi (local, test hoặc prod), biế
 Ở prod, bắt buộc có `OWNER_UID`, `GOOGLE_CLIENT_ID`, `PUBLIC_BASE_URL` (HTTPS) và `ADMIN_ORIGIN`. Thiếu một trong bốn thì server từ chối khởi động. `npm start` tự đọc `.env` nếu có.
 Prod còn bắt buộc có GitHub (`GITHUB_TOKEN` hoặc bộ GitHub App). Nếu cố ý chạy không có GitHub, đặt `GITHUB_DISABLED=true`: nhập và đồng bộ repo khi đó trả 503, và **không bao giờ** dùng dữ liệu giả lập. Prod không nạp dữ liệu demo và không nhận token mock.
 Biến Pha 1: `SESSION_TTL_HOURS`, `TRUST_PROXY`, `API_BASE_URL`, `BIND_HOST` (prod, nên `127.0.0.1` sau proxy) và `GITHUB_DISABLED`. Xem mục 7e.
+Biến Pha 2: `GITHUB_WEBHOOK_SECRET` (bí mật; trống thì webhook trả 503), `WEBHOOK_REPLAY_DAYS` (1..30, mặc định 7) và `GITHUB_MAX_PAGES`. Xem mục 7b2.
 
 ## 9. Sự cố thường gặp
 

@@ -388,24 +388,41 @@ async function projectOptions() {
 
 // ---------- REPO · ĐỒNG BỘ (Q03 Q04) ----------
 async function loadRepos() {
-  const [repos, available, jobs] = await Promise.all([
+  const [repos, available, proj, jobs] = await Promise.all([
     req('GET', '/repos'),
     req('POST', '/repos/import', {}).catch(() => ({ available: [] })),
-    req('GET', '/projects')
+    req('GET', '/projects'),
+    req('GET', '/jobs?limit=15').catch(() => [])
   ]);
-  const projList = (await req('GET', '/projects')).projects;
+  const projList = proj.projects;
+  const ACTIVE = ['queued', 'running', 'retrying'];
+  const PERM = { checks: 'Checks', contents: 'Contents', pull_requests: 'Pull requests', dependabot_alerts: 'Dependabot alerts' };
+  // Pha 2: không tuyên bố dữ liệu đầy đủ khi bị cắt hoặc thiếu quyền.
+  const dataNote = r => [
+    r.truncated ? '<span class="badge bad">BỊ CẮT</span> <span class="note">chạm GITHUB_MAX_PAGES — dữ liệu chưa đầy đủ</span>' : '',
+    r.missingPermissions?.length ? `<span class="badge warn">THIẾU QUYỀN</span> <span class="note">${esc(r.missingPermissions.map(p => PERM[p] || p).join(', '))}</span>` : ''
+  ].filter(Boolean).join(' ');
+  const jobLine = j => j ? `<span class="pill">${esc(j.state)}</span>${j.attempt > 1 ? ` <span class="note">lần ${esc(String(j.attempt))}</span>` : ''}` : '';
   $('#tab-repos').innerHTML = `
     <h2>Repo đã kết nối (${repos.length})</h2>
     <div class="card table-wrap"><table><tr><th>Repo</th><th>Tên</th><th>Riêng tư</th><th>Trạng thái</th><th>Thao tác</th></tr>
     ${repos.map(r => `<tr><td><b>${esc(r.name)}</b> <span class="note">${esc(r.provider_repo_id)}</span></td>
       <td>${esc(r.name)}</td><td>${r.is_private ? 'Riêng tư' : 'Công khai'}</td>
-      <td>${r.last_sync ? esc(r.last_sync) : 'chưa đồng bộ'}${r.disconnected ? ' <span class="badge bad">ĐÃ NGẮT</span>' : ''}</td>
+      <td>${r.last_sync ? esc(r.last_sync) : 'chưa đồng bộ'}${r.disconnected ? ' <span class="badge bad">ĐÃ NGẮT</span>' : ''}
+        ${jobLine(r.lastJob)} ${dataNote(r)}</td>
       <td class="row">
         <button data-sync="${esc(r.id)}" data-job="${esc(r.id)}">Đồng bộ</button>
         ${r.disconnected
           ? `<button data-reconnect="${esc(r.id)}" class="primary">Nối lại</button>`
           : `<button data-disconnect="${esc(r.id)}" class="danger">Ngắt</button>`}
       </td></tr>`).join('')}</table></div>
+    <h2>Job đồng bộ gần đây</h2>
+    <div class="card table-wrap"><table><tr><th>Job</th><th>Repo</th><th>Trạng thái</th><th>Lần thử</th><th>Ghi chú</th><th>Thao tác</th></tr>
+    ${jobs.map(j => `<tr><td><code>${esc(j.id)}</code></td><td>${esc(j.repo_id || '')}</td><td><span class="pill">${esc(j.state)}</span></td>
+      <td>${esc(String(j.attempt ?? 0))}</td>
+      <td>${j.truncated ? '<span class="badge bad">BỊ CẮT</span> ' : ''}${esc(j.incomplete_reason || j.error || '')}${j.next_run_at && ACTIVE.includes(j.state) ? ` <span class="note">chạy lại lúc ${esc(j.next_run_at)}</span>` : ''}</td>
+      <td>${ACTIVE.includes(j.state) ? `<button data-cancel="${esc(j.id)}" class="danger">Hủy</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="note">Chưa có job</td></tr>'}
+    </table></div>
     <h2>Repo có thể nhập (${available.available?.length ?? 0})</h2>
     <div class="card"><div class="row">
       ${available.available?.map(a => `<label class="row" style="width:auto"><input type="checkbox" class="pickRepo" value="${esc(a.provider_repo_id)}" style="width:auto"> ${esc(a.name)}${a.is_private ? ' (riêng tư)' : ''}</label>`).join('') || '<span class="note">Hết</span>'}
@@ -419,8 +436,14 @@ async function loadRepos() {
     const out = await req('POST', `/repos/${b.dataset.sync}/sync`);
     flash('Job ' + out.jobId + ' · ' + out.state, true);
     if (out.jobId) setTimeout(() => {
-      req('GET', `/jobs/${out.jobId}`).then(j => flash('Job ' + j.id + ' → ' + j.state + (j.error ? ' · ' + j.error : ''), j.state !== 'failed')).catch(() => {});
+      req('GET', `/jobs/${out.jobId}`).then(j => {
+        flash('Job ' + j.id + ' → ' + j.state + (j.error ? ' · ' + j.error : '') + (j.incomplete_reason ? ' · ' + j.incomplete_reason : ''), !['failed', 'permission-lost', 'throttled', 'timeout'].includes(j.state));
+        loadRepos();
+      }).catch(() => {});
     }, 700);
+  }));
+  document.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', async () => {
+    const j = await req('POST', `/jobs/${b.dataset.cancel}/cancel`); flash('Job ' + j.id + ' → ' + j.state, true); loadRepos();
   }));
   document.querySelectorAll('[data-disconnect]').forEach(b => b.addEventListener('click', async () => {
     await req('POST', `/repos/${b.dataset.disconnect}/disconnect`); flash('Đã ngắt ' + b.dataset.disconnect); loadRepos();
@@ -774,17 +797,24 @@ async function loadQuality() {
   const proj = await req('GET', '/projects');
   const pid = api.projectId || proj.projects[0]?.id;
   const q = await req('GET', `/projects/${pid}/quality`);
+  // Pha 2: loại dữ liệu không đọc được (thiếu quyền / chưa đồng bộ / chưa gắn repo) => nói rõ, không hiện "không có".
+  const cov = kind => q.coverage?.[kind] && q.coverage[kind].state !== 'ok' ? q.coverage[kind] : null;
+  const missingNote = kind => `<p class="note" data-coverage="${esc(kind)}">${esc(cov(kind).text)}</p>`;
   $('#tab-quality').innerHTML = `
     <h2>Chất lượng · ${esc(pid)}</h2>
     <div class="card"><div class="row">
       <span class="badge ${q.gate.ok ? 'ok' : 'bad'}">GATE: ${q.gate.ok ? 'ĐẠT' : 'CHƯA ĐẠT'}</span>
       ${q.gate.reasons.map(r => `<span class="pill">${esc(r)}</span>`).join('')}</div></div>
+    ${q.truncatedRepos?.length ? `<p class="card"><span class="badge bad">DỮ LIỆU BỊ CẮT</span> ${esc(q.truncatedRepos.join(', '))} chạm GITHUB_MAX_PAGES — số liệu dưới đây chưa đầy đủ.</p>` : ''}
     <div class="grid">
       <div class="card kpi"><b>${q.openBugs.length}</b><span>Lỗi mở</span></div>
       <div class="card kpi"><b>${q.criticalBugs}</b><span>P0/P1</span></div>
-      <div class="card kpi"><b>${q.checks.length}</b><span>CI chạy</span></div>
+      <div class="card kpi"><b>${cov('checks') ? '—' : q.checks.length}</b><span>CI chạy</span></div>
+      <div class="card kpi"><b>${cov('alerts') ? '—' : q.alerts.length}</b><span>Cảnh báo thư viện</span></div>
       <div class="card kpi"><b>${q.tests.length}</b><span>Bộ test</span></div>
     </div>
+    <h2>CI trên SHA mới nhất</h2>
+    ${cov('checks') ? missingNote('checks') : `<ul>${q.checks.slice(0, 20).map(c => `<li><span class="state ${c.status === 'success' ? 'done' : c.status === 'failure' ? 'blocked' : 'doing'}">${esc(c.status)}</span> ${esc(c.name)} <code>${esc(c.sha?.slice(0, 8))}</code></li>`).join('') || '<li class="note">Chưa có lần chạy CI nào trên nhánh mặc định</li>'}</ul>`}
     <h2>Lỗi</h2>
     <div class="card"><table><tr><th>Câu</th><th>Độ nghiêm</th><th>Trạng thái</th><th>Thao tác</th></tr>
     ${q.openBugs.map(b => `<tr><td>${esc(b.title)}</td><td><span class="pill">${esc(b.severity)}</span></td>
@@ -795,9 +825,13 @@ async function loadQuality() {
       <select id="newBugSev" aria-label="Mức nghiêm trọng"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
       <button id="newBug">Thêm lỗi</button></div></div>
     <h2>Cảnh báo thư viện</h2>
-    <ul>${q.alerts.map(a => `<li><span class="pill">${esc(a.pkg)}</span> ${esc(a.severity)} — ${esc(a.message || '')}</li>`).join('') || '<li class="note">Không có</li>'}</ul>
+    ${cov('alerts') ? missingNote('alerts') : `<ul>${q.alerts.map(a => `<li><span class="pill">${esc(a.pkg)}</span> ${esc(a.severity)} — ${esc(a.message || '')}</li>`).join('') || '<li class="note">Không có cảnh báo đang mở (đã đọc đủ quyền)</li>'}</ul>`}
+    <h2>Pull request (cập nhật gần nhất)</h2>
+    ${cov('pulls') ? missingNote('pulls') : `<ul>${q.pulls.map(p => `<li><span class="pill">${esc(p.state || '')}</span> #${esc(String(p.number))} ${esc(p.title || '')}</li>`).join('') || '<li class="note">Không có pull request</li>'}</ul>`}
+    <h2>Bản phát hành</h2>
+    ${cov('releases') ? missingNote('releases') : `<ul>${q.releases.map(r => `<li><b>${esc(r.tag)}</b> <span class="pill">${esc(r.channel)}</span> ${esc(String(r.assets))} tệp${r.unverified ? ` · <span class="badge warn">${esc(String(r.unverified))} chưa kiểm chứng</span>` : ''}</li>`).join('') || '<li class="note">Chưa có bản phát hành</li>'}</ul>`}
     <h2>Timeline commit (gần nhất)</h2>
-    <ul>${q.timeline.map(t => `<li><code>${esc(t.sha?.slice(0, 8))}</code> ${esc(t.msg || '')} — ${esc(t.author || '')} · ${esc(t.ts || '')}</li>`).join('') || '<li class="note">Chưa có (chưa đồng bộ commit)</li>'}</ul>
+    ${cov('commits') ? missingNote('commits') : `<ul>${q.timeline.map(t => `<li><code>${esc(t.sha?.slice(0, 8))}</code> ${esc(t.msg || '')} — ${esc(t.author || '')} · ${esc(t.ts || '')}</li>`).join('') || '<li class="note">Không có commit</li>'}</ul>`}
     <p class="note">Gate release: P0/P1 mở, CI SHA, test bỏ qua, quyền, bản tải chưa kiểm chứng (Q08).</p>`;
   document.querySelectorAll('[data-fixbug]').forEach(b => b.addEventListener('click', async () => {
     // cập nhật state bug (route PATCH /bugs/:id chưa có -> dùng bug create + note)

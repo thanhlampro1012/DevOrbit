@@ -441,6 +441,19 @@ def run_kanban_nav(browser):
     check('Q06 cảm ứng: chuyển sang review bằng ô chọn', items()['Việc chạm cảm ứng']['state'] == 'review', items()['Việc chạm cảm ứng']['state'])
     check('Q06 Kanban mobile không tràn trang', pg.evaluate(OVERFLOW) <= 1, str(pg.evaluate(OVERFLOW)))
     m.close()
+    # Pha 2: repo thiếu quyền (mock desktop-pet: Checks + Dependabot) => Quality nói rõ "Chưa có dữ liệu (thiếu quyền …)",
+    # tab Repo gắn nhãn THIẾU QUYỀN — không bao giờ hiện "không có cảnh báo".
+    job = ctx.request.post(BASE + '/api/admin/repos/r-pet/sync', headers=H).json()['jobId']
+    for _ in range(100):
+        if ctx.request.get(BASE + '/api/admin/jobs/' + job, headers=H).json()['state'] not in ('queued', 'running', 'retrying'): break
+        page.wait_for_timeout(50)
+    page.goto(BASE + '/admin#/quality?p=p-pet'); page.wait_for_selector('[data-coverage=alerts]', timeout=5000)
+    qt = page.inner_text('#tab-quality')
+    check('Pha 2 Quality: thiếu quyền => "Chưa có dữ liệu (thiếu quyền Dependabot alerts …)"', 'Chưa có dữ liệu (thiếu quyền Dependabot alerts' in qt and 'Không có cảnh báo' not in qt, qt[:300])
+    check('Pha 2 Quality: gate CHƯA ĐẠT vì thiếu quyền', 'CHƯA ĐẠT' in qt and 'Thiếu quyền' in qt)
+    page_checks(page, 'admin/quality thiếu quyền @1280', 'light')
+    page.click('[data-tab=repos]'); page.wait_for_selector('#tab-repos table')
+    check('Pha 2 Repo: nhãn THIẾU QUYỀN + bảng job gần đây', 'THIẾU QUYỀN' in page.inner_text('#tab-repos') and 'Job đồng bộ gần đây' in page.inner_text('#tab-repos'))
     ctx.close()
 
 def run_two_sessions(browser):

@@ -136,6 +136,10 @@ function optional(env) {
     // Sau reverse proxy HTTPS (Nginx/Caddy/Cloudflare Tunnel): đọc IP khách từ X-Forwarded-For. Mặc định tắt (tin socket).
     trustProxy: env.TRUST_PROXY === 'true',
     // Admin ở origin khác API (vd. admin.x.com gọi api.x.com): khai báo rõ; CORS chỉ mở cho đúng ADMIN_ORIGIN.
-    apiBaseUrl: (env.API_BASE_URL || '').replace(/\/+$/, '')
+    apiBaseUrl: (env.API_BASE_URL || '').replace(/\/+$/, ''),
+    // Pha 2: BÍ MẬT ký webhook GitHub (HMAC-SHA256). Trống => POST /api/webhooks/github trả 503 (mọi chế độ).
+    githubWebhookSecret: env.GITHUB_WEBHOOK_SECRET || '',
+    // Cửa sổ chống trùng/replay theo X-GitHub-Delivery (ngày), 1..30, mặc định 7.
+    webhookReplayDays: Math.min(30, Math.max(1, Math.round(Number(env.WEBHOOK_REPLAY_DAYS) || 7)))
   };
 }

@@ -1,4 +1,4 @@
-# DevOrbit · HANDOFF (cập nhật 2026-12-17, sau Pha 1 — khóa biên production, bảo mật phiên)
+# DevOrbit · HANDOFF (cập nhật 2026-12-17, sau Pha 2 — GitHub integration, webhook, job bền vững)
 
 > Nguồn sự thật chi tiết theo từng mốc: `planning/STATUS.md`. File này chỉ tóm tắt để người/AI sau bắt nhịp nhanh.
 
@@ -9,7 +9,7 @@
 - **(a) Website công khai tĩnh** trên GitHub Pages. Trang này chỉ hiện bản đã được duyệt.
 - **(b) Admin + API** cho chủ sở hữu. Phần này **chỉ chạy trên máy** (`127.0.0.1:4173`), lưu dữ liệu bằng SQLite ở `.local/`, chưa đưa lên mạng.
 
-Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS). Chưa push Pha 1. Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`.
+Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Chưa push Pha 2. Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`.
 
 ## 2. Trạng thái hiện tại (đã kiểm 2026-12-17)
 
@@ -24,9 +24,9 @@
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
 - **Test trên máy (Windows, Node v26.14.0):**
-  - `npm test`: 261/261 (Pha 1 thêm `tests/security.test.js`).
-  - `npm run ci` đạt: lint 44 tệp, unit 261/261, trình duyệt Edge 291/291, artifact, quét.
-  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 291/291.
+  - `npm test`: 307/307 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`).
+  - `npm run ci` đạt: lint 47 tệp, unit 307/307, trình duyệt Edge 296/296, artifact, quét.
+  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 296/296.
   - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
 - **⚠ CI trên GitHub Actions đang ĐỎ** từ commit `ab12049` (lần xanh cuối: `babaf68`).
@@ -63,6 +63,7 @@ Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local P
 
 1. Sửa job WebKit trên GitHub Actions (P1): thay các chờ cố định bằng chờ điều kiện, tái hiện trên Linux.
 1a. Sau Pha 1: đăng nhập Google một lần ở `http://localhost:4173/admin` để xác nhận JWKS với Google thật (R8). Phiên cũ đã bị vô hiệu khi lên migration v7, nên cần đăng nhập lại.
+1b. Sau Pha 2: thêm quyền Contents, Pull requests, Dependabot alerts cho `GITHUB_TOKEN`, chạy `npm run ops -- sync`, xem tab Quality (R10).
 2. Chia sẻ link (CV, LinkedIn). Sau vài ngày, xem GoatCounter.
 3. Tùy chọn:
    - thêm hướng dẫn SmartScreen ("More info → Run anyway") vào mục Bắt đầu của 3 bản tải;

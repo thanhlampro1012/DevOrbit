@@ -73,6 +73,7 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; }
 .badge.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 15%, transparent); }
 .badge.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, transparent); }
+.badge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
 @media (max-width: 720px) {
   .board { grid-template-columns: repeat(2, minmax(170px, 1fr)); }
   .tabs { flex-direction: column; }

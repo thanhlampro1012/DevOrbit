@@ -11,12 +11,14 @@
 //   smoke    [--target DIR] [--db FILE]              crawl bản live: tệp, sitemap, link, 404, bản đã gỡ
 //   pages    [--remote URL] [--push] [--target DIR]  GitHub Pages: kiểm lại bản staging + smoke, chuẩn bị dist/pages/<id>;
 //                                                    CHỈ khi có --push mới đẩy nhánh gh-pages (công khai lên Internet)
+//   sync     [--repo ID] [--db FILE]                 đồng bộ GitHub ngay (mọi repo đang kết nối, hoặc một repo) — dùng được
+//                                                    với Task Scheduler/cron; exit 1 nếu có repo không thành công
 //   changelog [--apply] [--db FILE]                  đọc GitHub Releases của repo nguồn => thêm phiên bản mới vào BẢN NHÁP
 //                                                    (chưa duyệt); liệt kê commit mới làm gợi ý. GITHUB_TOKEN (nếu có) chỉ để tăng hạn mức
 // PUBLIC_BASE_URL quyết định URL tuyệt đối trong artifact. Chỉ lệnh pages --push đẩy lên Internet.
 import { loadConfig } from '../../packages/domain/config.js';
 import {
-  OpsError, backupDb, verifyBackup, listBackups, restoreDb, migrateDb, buildArtifact, approveArtifact, deployArtifact, rollback, smoke, publishPages
+  OpsError, backupDb, verifyBackup, listBackups, restoreDb, migrateDb, buildArtifact, approveArtifact, deployArtifact, rollback, smoke, publishPages, syncRepos
 } from './ops.js';
 import { syncChangelog, githubClient } from './changelog.js';
 
@@ -47,11 +49,15 @@ try {
       if (opt.push !== true) console.error('Chạy thử: chưa đẩy gì. Thêm --push để đăng lên nhánh gh-pages.');
       break;
     }
+    case 'sync': {
+      const r = await syncRepos({ dbFile: db(), repo: opt.repo === true ? undefined : opt.repo, env: process.env });
+      print(r); if (!r.ok) process.exitCode = 1; break;
+    }
     case 'changelog':
       print(await syncChangelog({ dbFile: db(), apply: opt.apply === true, gh: githubClient({ token: process.env.GITHUB_TOKEN || '' }) }));
       break;
     default:
-      console.error('Lệnh: backup | verify | list | restore | migrate | artifact | approve | deploy | rollback | smoke | pages | changelog (xem đầu tệp apps/ops/cli.js)');
+      console.error('Lệnh: backup | verify | list | restore | migrate | artifact | approve | deploy | rollback | smoke | pages | sync | changelog (xem đầu tệp apps/ops/cli.js)');
       process.exitCode = 2;
   }
 } catch (e) {

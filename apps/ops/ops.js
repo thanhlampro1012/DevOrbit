@@ -432,3 +432,44 @@ export async function publishPages({ target = 'dist/staging', dbFile, remote, br
   log(join(target, 'pages-log.jsonl'), { action: push ? 'pages.push' : 'pages.prepare', id, base, approvedBy: approval.by, commit: result.commit || null });
   return result;
 }
+
+// ---------- Đồng bộ thủ công (Pha 2): npm run ops -- sync [--repo <id>] ----------
+// Chạy được từ terminal hoặc Task Scheduler/cron, kể cả khi server đang chạy (SQLite WAL + busy_timeout; mỗi repo
+// chỉ một job hoạt động — kiểm trong DB nên server và CLI không chạy chồng). Nhận lại job dở dang của tiến trình đã chết.
+// Không có credential: prod từ chối; local/test dùng mock (ghi rõ trong kết quả).
+export async function syncRepos({ dbFile, repo, env = process.env, adapter } = {}) {
+  const { openStore } = await import('../api/store.js');
+  const { createSyncEngine, ACTIVE_STATES } = await import('../api/sync.js');
+  const { createGitHubAdapter, createMockGitHubAdapter } = await import('../../packages/domain/adapters.js');
+  const prod = env.APP_MODE === 'prod';
+  const gh = adapter || createGitHubAdapter(env);
+  if (!gh && prod) fail('Prod: thiếu GITHUB_TOKEN hoặc GitHub App — không đồng bộ bằng dữ liệu giả');
+  const source = gh || createMockGitHubAdapter();
+  if (!existsSync(dbFile)) fail('Không thấy DB: ' + dbFile);
+  const owner = env.OWNER_UID || 'owner-local';
+  const store = openStore(dbFile, { seed: false });
+  const engine = createSyncEngine(store, source, { retryBaseMs: Number(env.SYNC_RETRY_BASE_MS) || 1000 });
+  try {
+    const db = store.db;
+    const resumed = engine.resume();
+    const ids = repo ? [repo] : db.prepare('SELECT id FROM repository WHERE owner_id = ? AND disconnected = 0 ORDER BY id').all(owner).map(r => r.id);
+    if (repo && !db.prepare('SELECT 1 FROM repository WHERE owner_id = ? AND id = ?').get(owner, repo)) fail('Repo không kết nối: ' + repo);
+    const results = [];
+    for (const id of ids) {
+      let out;
+      try { out = engine.startSync(owner, id, { actor: 'cli', manual: true }); }
+      catch (e) { results.push({ repo: id, state: 'refused', error: e.message }); continue; }
+      const j = await engine.waitFor(owner, out.jobId);
+      results.push({ repo: id, jobId: j.id, state: j.state, attempt: j.attempt, truncated: j.truncated, missingPermissions: j.missingPermissions,
+        incompleteReason: j.incomplete_reason || null, error: j.error || null, joined: !!out.duplicate });
+    }
+    // Job được nhận lại sau khởi động: chờ xong để không bỏ dở khi CLI thoát.
+    for (const j of db.prepare(`SELECT id, owner_id FROM sync_run WHERE runner = ? AND state IN (${ACTIVE_STATES.map(() => '?').join(',')})`).all(engine.runner, ...ACTIVE_STATES))
+      await engine.waitFor(j.owner_id, j.id);
+    const ok = results.every(r => r.state === 'success' || r.state === 'stale');
+    return { ok, adapter: source.name + (gh ? '' : ' (giả lập — chưa có GITHUB_TOKEN/GitHub App)'), owner, resumed, results };
+  } finally {
+    engine.stop();
+    store.db.close();
+  }
+}

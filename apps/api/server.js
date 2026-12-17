@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync, statSync, appendFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { openStore, HttpError, audit, nowIso, checkIfMatch, listItems } from './store.js';
 import { createAuthService, tokenFrom, SESSION_COOKIE } from './auth.js';
 import { createSyncEngine } from './sync.js';
@@ -15,7 +15,7 @@ import { loadConfig } from '../../packages/domain/config.js';
 import {
   projectPublic, releaseGate, scopeProgress, findCycle, normalize, esc as h, scanSecrets, cleanUrl, videoSourceOk
 } from '../../packages/domain/rules.js';
-import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker } from '../../packages/domain/adapters.js';
+import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
 import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, LANGS, langPath } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
@@ -46,6 +46,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   const fallbackAdapter = () => config.mode === 'prod' ? createDisabledGitHubAdapter() : createMockGitHubAdapter();
   const repoSource = adapter?.repos ? adapter : fallbackAdapter();
   const engine = createSyncEngine(store, adapter || repoSource, { retryBaseMs: config.syncRetryBaseMs ?? 1000 });
+  // Pha 2: job đồng bộ dở dang (server tắt giữa chừng) được nhận lại khi khởi động — không bị bỏ rơi.
+  engine.resume();
   const TEMPLATE = readTemplate();
   // local/test: kiểm link giả lập (không gọi mạng). prod: HEAD thật — chưa xác minh trên mạng thật.
   const links = linkChecker || (config.demo ? createMockLinkChecker() : createHttpLinkChecker());
@@ -231,7 +233,9 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
 
   // Ghép Buffer rồi mới giải mã UTF-8 (ghép chuỗi theo chunk làm vỡ ký tự tiếng Việt nằm giữa 2 chunk).
   // Quá giới hạn: bỏ phần thừa nhưng vẫn đọc hết để client nhận được 413; quá 8 lần mới cắt kết nối.
-  function readBody(req, limit) {
+  function readBody(req, limit) { return readBodyBuf(req, limit).then(b => b.toString('utf8')); }
+  // Bytes thô (webhook: HMAC phải tính trên đúng byte GitHub gửi, không qua giải mã/mã hóa lại).
+  function readBodyBuf(req, limit) {
     return new Promise((resolve, reject) => {
       const chunks = []; let size = 0;
       req.on('data', c => {
@@ -239,7 +243,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
         if (size <= limit) chunks.push(c);
         else if (size > limit * 8) { req.destroy(); reject(new HttpError(413, 'Nội dung quá lớn')); }
       });
-      req.on('end', () => size > limit ? reject(new HttpError(413, 'Nội dung quá lớn')) : resolve(Buffer.concat(chunks).toString('utf8')));
+      req.on('end', () => size > limit ? reject(new HttpError(413, 'Nội dung quá lớn')) : resolve(Buffer.concat(chunks)));
       req.on('error', reject);
     });
   }
@@ -360,7 +364,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     const repos = db.prepare(`SELECT r.*, MIN(pr.project_id) AS linkedProject, MIN(pr.label) AS repoLabel
       FROM repository r LEFT JOIN project_repo pr ON pr.repo_id = r.id AND pr.owner_id = r.owner_id
       WHERE r.owner_id = ? GROUP BY r.id`).all(o);
-    json(res, 200, repos);
+    // Pha 2: kèm job gần nhất + quyền thiếu + cờ bị cắt để UI cảnh báo, không tuyên bố dữ liệu đầy đủ.
+    const lastJob = db.prepare('SELECT id, state, attempt, truncated, error, incomplete_reason, finished_at FROM sync_run WHERE owner_id = ? AND repo_id = ? ORDER BY created_at DESC LIMIT 1');
+    json(res, 200, repos.map(r => ({ ...r, truncated: !!r.truncated, missingPermissions: r.missing_permissions ? JSON.parse(r.missing_permissions) : [],
+      lastJob: lastJob.get(o, r.id) || null })));
   });
   route('POST', '/api/admin/repos/import', async (req, res, ctx, body) => {
     const o = ctx.principal.id;
@@ -402,15 +409,22 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     engine.reconnect(ctx.principal.id, ctx.params.repoId, ctx.principal.id);
     json(res, 200, { ok: true });
   });
+  route('GET', '/api/admin/jobs', (req, res, ctx) => {
+    json(res, 200, engine.listJobs(ctx.principal.id, { limit: Number(ctx.query.get('limit')) || 30 }));
+  });
   route('GET', '/api/admin/jobs/:jobId', (req, res, ctx) => {
     const row = engine.getJob(ctx.principal.id, ctx.params.jobId);
     json(res, 200, row);
   });
+  // Pha 2: hủy job đang chờ/chạy/thử lại. Đã kết thúc => 409.
+  route('POST', '/api/admin/jobs/:jobId/cancel', (req, res, ctx) => {
+    json(res, 200, engine.cancel(ctx.principal.id, ctx.params.jobId, ctx.principal.id));
+  });
   route('GET', '/api/admin/repos/:repoId/syncs', (req, res, ctx) => {
     json(res, 200, engine.syncHistory(ctx.principal.id, ctx.params.repoId));
   });
-  // Webhook (Q03): trùng request_id thì bỏ qua, không ghi đè trạng thái mới.
-  // Prod: bắt buộc xác minh chữ ký webhook phía server (chưa xác minh — thiếu hạ tầng).
+  // Kích hoạt đồng bộ thủ công bằng phiên chủ (Q03): trùng request_id thì bỏ qua. Webhook THẬT của GitHub đi
+  // route công khai riêng POST /api/webhooks/github (ký HMAC) — xem githubWebhook().
   route('POST', '/api/admin/repos/webhook', (req, res, ctx, body) => {
     const o = ctx.principal.id;
     const requestId = body?.requestId || ctx.rawBodyKey;
@@ -663,19 +677,42 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     const tests = db.prepare('SELECT * FROM test_run WHERE owner_id = ? AND project_id = ?').all(o, ctx.params.id);
     const bugs = db.prepare("SELECT * FROM bug WHERE owner_id = ? AND project_id = ? AND state = 'open'").all(o, ctx.params.id);
     const critical = bugs.filter(b => b.severity === 'P0' || b.severity === 'P1');
-    const alerts = ph ? db.prepare(`SELECT * FROM package_alert WHERE owner_id = ? AND repo_id IN (${ph}) AND state = 'open'`).all(o, ...repoIds) : [];
+    const alerts = ph ? db.prepare(`SELECT * FROM package_alert WHERE owner_id = ? AND repo_id IN (${ph}) AND state = 'open' ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END`).all(o, ...repoIds) : [];
     const timeline = ph ? db.prepare(`SELECT sha, msg, author, ts FROM commit_log WHERE owner_id = ? AND repo_id IN (${ph}) ORDER BY ts DESC LIMIT 20`).all(o, ...repoIds) : [];
+    const pulls = ph ? db.prepare(`SELECT number, title, state, head_sha, url, updated_at, repo_id FROM pull_request WHERE owner_id = ? AND repo_id IN (${ph}) ORDER BY updated_at DESC LIMIT 20`).all(o, ...repoIds) : [];
+    const releases = ph ? db.prepare(`SELECT r.id, r.tag, r.channel, r.created_at, r.repo_id,
+        (SELECT COUNT(*) FROM asset a WHERE a.release_id = r.id) assets,
+        (SELECT COUNT(*) FROM asset a WHERE a.release_id = r.id AND a.state IN ('unverified','broken')) unverified
+      FROM release r WHERE r.owner_id = ? AND r.repo_id IN (${ph}) ORDER BY r.created_at DESC LIMIT 10`).all(o, ...repoIds) : [];
     const latestSha = timeline[0]?.sha ?? checks[0]?.sha ?? null;
     const ciStatus = latestSha ? (checks.find(c => c.sha === latestSha)?.status || 'unknown') : 'unknown';
-    const assets = ph ? db.prepare(`SELECT a.state FROM asset a WHERE a.owner_id = ?`).all(o).map(a => a) : [];
+    // Bản tải của CHÍNH dự án này (trước đây lấy mọi asset của chủ).
+    const assets = ph ? db.prepare(`SELECT a.state FROM asset a JOIN release r ON r.id = a.release_id WHERE a.owner_id = ? AND r.repo_id IN (${ph})`).all(o, ...repoIds) : [];
+    // Pha 2: độ phủ dữ liệu theo từng loại — thiếu quyền/chưa đồng bộ thì nói rõ, KHÔNG hiện "không có lỗi".
+    const repos = ph ? db.prepare(`SELECT id, name, last_sync, missing_permissions, truncated FROM repository WHERE owner_id = ? AND id IN (${ph})`).all(o, ...repoIds)
+      .map(r => ({ ...r, missing: r.missing_permissions ? JSON.parse(r.missing_permissions) : [] })) : [];
+    const PERM = { checks: 'checks', commits: 'contents', pulls: 'pull_requests', releases: 'contents', alerts: 'dependabot_alerts' };
+    const coverage = Object.fromEntries(Object.entries(PERM).map(([kind, perm]) => {
+      if (!repos.length) return [kind, { state: 'no-repo', text: 'Chưa có dữ liệu (chưa gắn repo)' }];
+      const lacking = repos.filter(r => r.missing.includes(perm));
+      if (lacking.length) return [kind, { state: 'missing', permission: perm, text: `Chưa có dữ liệu (thiếu quyền ${permissionLabel(perm)} ở ${lacking.map(r => r.name).join(', ')})` }];
+      const never = repos.filter(r => !r.last_sync);
+      if (never.length === repos.length) return [kind, { state: 'never', text: 'Chưa có dữ liệu (chưa đồng bộ)' }];
+      if (never.length) return [kind, { state: 'partial', text: 'Thiếu một phần (chưa đồng bộ: ' + never.map(r => r.name).join(', ') + ')' }];
+      return [kind, { state: 'ok', text: null }];
+    }));
+    const missingPermissions = [...new Set(repos.flatMap(r => r.missing))].map(permissionLabel);
+    const truncatedRepos = repos.filter(r => r.truncated).map(r => r.name);
     const gate = releaseGate({
       openCriticalBugs: critical.length,
       ciStatus,
       skippedTests: tests.reduce((s, t) => s + (Number(t.skipped) || 0), 0),
-      missingPermissions: repoIds.length ? [] : ['repository (chưa gắn repo)'],
+      missingPermissions: repoIds.length ? missingPermissions : ['repository (chưa gắn repo)'],
+      truncated: truncatedRepos.length > 0,
       assets
     });
-    json(res, 200, { checks, tests, openBugs: bugs, criticalBugs: critical.length, alerts, timeline, ciOnSha: latestSha, gate });
+    json(res, 200, { checks, tests, openBugs: bugs, criticalBugs: critical.length, alerts, timeline, pulls, releases, ciOnSha: latestSha,
+      coverage, missingPermissions, truncatedRepos, gate });
   });
   route('GET', '/api/admin/projects/:id/bugs', (req, res, ctx) => {
     const o = ctx.principal.id;
@@ -1127,6 +1164,50 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   });
 
   // ==================== ROUTER ====================
+  // ==================== WEBHOOK GITHUB (Pha 2) ====================
+  // Công khai (GitHub gọi, không có phiên chủ) nên mọi thứ dựa vào chữ ký:
+  // 1. Thiếu GITHUB_WEBHOOK_SECRET => 503 (không bao giờ nhận webhook không ký). 2. X-Hub-Signature-256 = HMAC-SHA256
+  // trên BYTE THÔ, so bằng timingSafeEqual. 3. X-GitHub-Delivery chưa thấy trong cửa sổ chống replay (sau khi ký đúng mới
+  // ghi, để kẻ lạ không "chiếm" trước mã delivery). 4. Chỉ đồng bộ repo chủ đã nhập + đang kết nối. Payload là dữ liệu
+  // không tin cậy: chỉ đọc repository.id, không thực thi/không lưu nội dung.
+  const WEBHOOK_EVENTS = new Set(['push', 'issues', 'issue_comment', 'pull_request', 'check_run', 'check_suite', 'workflow_run', 'release', 'dependabot_alert', 'repository', 'create', 'delete', 'label']);
+  const allowWebhook = createRateLimiter({ max: 300 });
+  async function githubWebhook(req, res) {
+    if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return json(res, 405, { error: 'Chỉ nhận POST' }); }
+    if (!allowWebhook(clientIp(req) + '|gh-webhook')) throw new HttpError(429, 'Webhook quá nhiều, đợi 1 phút');
+    const secret = config.githubWebhookSecret;
+    if (!secret) throw new HttpError(503, 'Webhook GitHub chưa cấu hình (thiếu GITHUB_WEBHOOK_SECRET)');
+    const raw = await readBodyBuf(req, 2 * 1024 * 1024);
+    const given = Buffer.from(String(req.headers['x-hub-signature-256'] || ''));
+    const expected = Buffer.from('sha256=' + createHmac('sha256', secret).update(raw).digest('hex'));
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw new HttpError(401, 'Chữ ký webhook không hợp lệ');
+    const delivery = String(req.headers['x-github-delivery'] || '');
+    if (!/^[A-Za-z0-9-]{8,100}$/.test(delivery)) throw new HttpError(400, 'Thiếu hoặc sai X-GitHub-Delivery');
+    const event = String(req.headers['x-github-event'] || '').slice(0, 50);
+    let payload;
+    try {
+      const text = raw.toString('utf8');
+      // GitHub gửi JSON hoặc form (content_type=form: payload=<json>) — cả hai đều đã được ký ở trên.
+      payload = /application\/x-www-form-urlencoded/i.test(String(req.headers['content-type'] || '')) ? JSON.parse(new URLSearchParams(text).get('payload') || '') : JSON.parse(text);
+    } catch { throw new HttpError(400, 'Payload webhook không phải JSON hợp lệ'); }
+    const now = Date.now();
+    db.prepare('DELETE FROM webhook_delivery WHERE received_at < ?').run(new Date(now - config.webhookReplayDays * 86_400_000).toISOString());
+    const owner = siteOwner();
+    const fresh = db.prepare('INSERT OR IGNORE INTO webhook_delivery(delivery_id, owner_id, event, received_at, result) VALUES (?,?,?,?,?)')
+      .run(delivery, owner, event, new Date(now).toISOString(), 'received');
+    if (!fresh.changes) return json(res, 200, { duplicate: true, note: 'Delivery đã nhận trong cửa sổ chống replay — bỏ qua' });
+    const note = (result, repoId = null) => db.prepare('UPDATE webhook_delivery SET result = ?, repo_id = ? WHERE delivery_id = ?').run(result, repoId, delivery);
+    if (event === 'ping') { note('pong'); return json(res, 200, { ok: true, pong: true }); }
+    if (!WEBHOOK_EVENTS.has(event)) { note('ignored: sự kiện ' + event); return json(res, 200, { ignored: true, reason: 'Sự kiện không dùng: ' + event }); }
+    const ghId = Number(payload?.repository?.id);
+    const repo = Number.isSafeInteger(ghId) && ghId > 0
+      ? db.prepare('SELECT * FROM repository WHERE owner_id = ? AND provider_repo_id = ?').get(owner, 'gh:' + ghId) : null;
+    if (!repo || repo.disconnected) { note('ignored: repo chưa chọn'); return json(res, 200, { ignored: true, reason: 'Repo chưa được chọn kết nối' }); }
+    const out = engine.startSync(owner, repo.id, { requestId: 'gh:' + delivery, actor: 'webhook' });
+    note(out.duplicate ? 'merged: ' + out.jobId : 'queued: ' + out.jobId, repo.id);
+    json(res, out.duplicate ? 200 : 202, out);
+  }
+
   const handle = function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname;
@@ -1143,6 +1224,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
             return res.end();
           }
         }
+        if (path === '/api/webhooks/github') return await githubWebhook(req, res);
         // Xác thực trước khi đọc body: khách lạ không đẩy được 1 MB vào route quản trị.
         let principal = null, owner = null, session = null;
         if (path.startsWith('/api/admin') && path !== '/api/admin/auth/login' && path !== '/api/admin/auth/config') {
@@ -1213,7 +1295,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
       }
     })();
   };
-  handle.closeStore = () => { try { db.close(); } catch { /* đã đóng */ } };
+  handle.closeStore = () => { engine.stop(); try { db.close(); } catch { /* đã đóng */ } };
+  handle.engine = engine;
   handle.buildStaticSite = buildStaticSite; // dùng cho pipeline artifact (apps/ops) — chỉ dữ liệu đã duyệt
   handle.dbPath = DB_PATH;
   return handle;

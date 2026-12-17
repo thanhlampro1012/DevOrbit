@@ -109,6 +109,54 @@ export const migrations = [
     down: db => db.exec(`CREATE TABLE session_v4(owner_id TEXT NOT NULL REFERENCES owner(id), id TEXT PRIMARY KEY, uid TEXT NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);
       DROP INDEX IF EXISTS idx_session_owner; DROP TABLE session; ALTER TABLE session_v4 RENAME TO session;
       CREATE INDEX IF NOT EXISTS idx_session_owner ON session(owner_id, uid);`)
+  },
+  {
+    // Pha 2: job đồng bộ bền vững (queued → running → retrying → kết thúc) sống qua restart; dữ liệu Quality thật.
+    // - sync_run: số lần thử, lúc chạy lại, cờ bị cắt (chạm GITHUB_MAX_PAGES), quyền thiếu, tiến trình đang chạy (runner = pid).
+    // - repository: watermark (lần đồng bộ ĐẦY ĐỦ gần nhất) + quyền thiếu + cờ bị cắt của lần gần nhất.
+    // - webhook_delivery: chống trùng/replay theo X-GitHub-Delivery.
+    // - package_alert: bỏ UNIQUE(owner_id, pkg) (2 repo cùng gói, hoặc 2 cảnh báo cùng gói, từng ghi đè nhau).
+    // - pull_request: thời điểm cập nhật + link.
+    version: 8,
+    up: db => db.exec(`
+      ALTER TABLE sync_run ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sync_run ADD COLUMN next_run_at TEXT;
+      ALTER TABLE sync_run ADD COLUMN truncated INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sync_run ADD COLUMN missing_permissions TEXT;
+      ALTER TABLE sync_run ADD COLUMN incomplete_reason TEXT;
+      ALTER TABLE sync_run ADD COLUMN actor TEXT;
+      ALTER TABLE sync_run ADD COLUMN runner TEXT;
+      CREATE INDEX IF NOT EXISTS idx_sync_active ON sync_run(owner_id, repo_id, state);
+      ALTER TABLE repository ADD COLUMN sync_watermark TEXT;
+      ALTER TABLE repository ADD COLUMN missing_permissions TEXT;
+      ALTER TABLE repository ADD COLUMN truncated INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE pull_request ADD COLUMN url TEXT;
+      ALTER TABLE pull_request ADD COLUMN updated_at TEXT;
+      CREATE TABLE IF NOT EXISTS webhook_delivery(delivery_id TEXT PRIMARY KEY, owner_id TEXT, repo_id TEXT, event TEXT, received_at TEXT NOT NULL, result TEXT);
+      CREATE INDEX IF NOT EXISTS idx_webhook_at ON webhook_delivery(received_at);
+      CREATE TABLE package_alert_v8(owner_id TEXT NOT NULL, repo_id TEXT NOT NULL REFERENCES repository(id), id TEXT PRIMARY KEY, pkg TEXT NOT NULL, severity TEXT NOT NULL, message TEXT, state TEXT NOT NULL DEFAULT 'open', url TEXT, updated_at TEXT);
+      INSERT INTO package_alert_v8(owner_id, repo_id, id, pkg, severity, message, state) SELECT owner_id, repo_id, id, pkg, severity, message, state FROM package_alert;
+      DROP TABLE package_alert; ALTER TABLE package_alert_v8 RENAME TO package_alert;
+      CREATE INDEX IF NOT EXISTS idx_alert_repo ON package_alert(owner_id, repo_id, state);`),
+    // Đường lui: bỏ cột/bảng mới. package_alert về UNIQUE(owner_id, pkg): giữ một cảnh báo mỗi gói (INSERT OR IGNORE).
+    down: db => db.exec(`
+      CREATE TABLE package_alert_v1(owner_id TEXT NOT NULL, repo_id TEXT NOT NULL REFERENCES repository(id), id TEXT PRIMARY KEY, pkg TEXT NOT NULL, severity TEXT NOT NULL, message TEXT, state TEXT NOT NULL DEFAULT 'open', UNIQUE(owner_id, pkg));
+      INSERT OR IGNORE INTO package_alert_v1(owner_id, repo_id, id, pkg, severity, message, state) SELECT owner_id, repo_id, id, pkg, severity, message, state FROM package_alert;
+      DROP INDEX IF EXISTS idx_alert_repo; DROP TABLE package_alert; ALTER TABLE package_alert_v1 RENAME TO package_alert;
+      DROP INDEX IF EXISTS idx_webhook_at; DROP TABLE IF EXISTS webhook_delivery;
+      ALTER TABLE pull_request DROP COLUMN updated_at;
+      ALTER TABLE pull_request DROP COLUMN url;
+      ALTER TABLE repository DROP COLUMN truncated;
+      ALTER TABLE repository DROP COLUMN missing_permissions;
+      ALTER TABLE repository DROP COLUMN sync_watermark;
+      DROP INDEX IF EXISTS idx_sync_active;
+      ALTER TABLE sync_run DROP COLUMN runner;
+      ALTER TABLE sync_run DROP COLUMN actor;
+      ALTER TABLE sync_run DROP COLUMN incomplete_reason;
+      ALTER TABLE sync_run DROP COLUMN missing_permissions;
+      ALTER TABLE sync_run DROP COLUMN truncated;
+      ALTER TABLE sync_run DROP COLUMN next_run_at;
+      ALTER TABLE sync_run DROP COLUMN attempt;`)
   }
 ];
 

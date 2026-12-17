@@ -20,7 +20,7 @@ function setup(script, opts = {}) {
   const adapter = { async syncRepo(id, owner, ctx) { calls.push(ctx.attempt); const s = script[Math.min(calls.length - 1, script.length - 1)];
     const v = typeof s === 'function' ? await s() : s; if (v instanceof Error) throw v; return v; } };
   const engine = createSyncEngine(store, adapter, { retries: 3, retryBaseMs: 10, sleep: async ms => { sleeps.push(ms); }, ...opts });
-  const done = async jobId => { for (let i = 0; i < 200; i++) { const j = engine.getJob(O, jobId); if (!['running', 'retrying'].includes(j.state)) return j; await new Promise(r => setTimeout(r, 5)); } throw new Error('job treo'); };
+  const done = async jobId => { for (let i = 0; i < 200; i++) { const j = engine.getJob(O, jobId); if (!['queued', 'running', 'retrying'].includes(j.state)) return j; await new Promise(r => setTimeout(r, 5)); } throw new Error('job treo'); };
   const count = () => store.db.prepare('SELECT COUNT(*) n FROM work_item WHERE owner_id = ?').get(O).n;
   return { store, db: store.db, engine, calls, sleeps, done, count };
 }

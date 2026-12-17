@@ -252,12 +252,14 @@ export function scanSecrets(text) {
 
 // Cổng phát hành: chặn khi còn P0/P1 mở, CI SHA ứng viên chưa đạt,
 // test bỏ qua hoặc thiếu quyền (cảnh báo), chưa kiểm chứng bản tải.
-export function releaseGate({ openCriticalBugs, ciStatus, skippedTests, missingPermissions, assets }) {
+export function releaseGate({ openCriticalBugs, ciStatus, skippedTests, missingPermissions, assets, truncated = false }) {
   const reasons = [];
   if (openCriticalBugs > 0) reasons.push(`Còn ${openCriticalBugs} lỗi P0/P1 đang mở`);
   if (ciStatus !== 'success') reasons.push(ciStatus ? `CI ${ciStatus} trên SHA ứng viên` : 'Chưa có kết quả CI trên SHA ứng viên');
   if (skippedTests > 0) reasons.push(`Có ${skippedTests} kiểm thử bị bỏ qua`);
   if (missingPermissions.length) reasons.push(`Thiếu quyền: ${missingPermissions.join(', ')}`);
+  // Pha 2: dữ liệu đồng bộ bị cắt (chạm GITHUB_MAX_PAGES) => không đủ căn cứ để nói "sẵn sàng".
+  if (truncated) reasons.push('Dữ liệu đồng bộ chưa đầy đủ (bị cắt ở GITHUB_MAX_PAGES)');
   const badAssets = assets.filter(a => a.state === 'unverified' || a.state === 'broken');
   if (badAssets.length) reasons.push(`Có ${badAssets.length} bản tải chưa kiểm chứng hoặc hỏng`);
   return { ok: reasons.length === 0, reasons };

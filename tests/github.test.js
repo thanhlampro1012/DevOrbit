@@ -120,10 +120,12 @@ describe('M8 adapter GitHub thật: syncRepo()', () => {
     const r = await a.syncRepo('gh:42');
     assert.deepEqual(r.checks, []);
   });
-  test('repo riêng tư, PAT không có quyền Checks (check-runs 403) => vẫn đồng bộ issue, không có check', async () => {
+  test('repo riêng tư, PAT không có quyền Checks (check-runs 403) => vẫn đồng bộ issue; checks = null + thiếu quyền (không phải "không có")', async () => {
     const a = createGitHubAdapter({ GITHUB_TOKEN: 't' }, { fetchImpl: fakeFetch(okRoutes({ 'GET /repositories/42/commits/main/check-runs': { status: 403, body: { message: 'Resource not accessible by personal access token' } } })) });
     const r = await a.syncRepo('gh:42');
-    assert.deepEqual(r.checks, []);
+    assert.equal(r.checks, null, 'Pha 2: thiếu quyền => null, không phải [] (UI không được hiện "không có lỗi")');
+    assert.ok(r.missingPermissions.includes('checks'));
+    assert.match(r.incompleteReason, /thiếu quyền Checks/);
     assert.ok(r.items.length > 0);
   });
   test('hết hạn mức ở check-runs (403 + remaining 0) vẫn là lỗi 429 để thử lại, không bị nuốt', async () => {
@@ -200,7 +202,7 @@ describe('M8 tích hợp: API dùng adapter thật (fetch giả)', () => {
       const repo = (await api('GET', '/api/admin/repos', null, tok)).json.find(r => r.provider_repo_id === 'gh:42');
       assert.equal(repo.is_private, 0);
       await api('POST', '/api/admin/repos/assign', { repoIds: [repo.id], projectId: 'p-happy' }, tok);
-      const wait = async jobId => { for (let i = 0; i < 200; i++) { const j = (await api('GET', '/api/admin/jobs/' + jobId, null, tok)).json; if (!['running', 'retrying'].includes(j.state)) return j; await new Promise(r => setTimeout(r, 10)); } };
+      const wait = async jobId => { for (let i = 0; i < 200; i++) { const j = (await api('GET', '/api/admin/jobs/' + jobId, null, tok)).json; if (!['queued', 'running', 'retrying'].includes(j.state)) return j; await new Promise(r => setTimeout(r, 10)); } };
       const j1 = await wait((await api('POST', `/api/admin/repos/${repo.id}/sync`, null, tok)).json.jobId);
       assert.equal(j1.state, 'success', j1.error);
       const items = (await api('GET', '/api/admin/projects/p-happy/items', null, tok)).json.board.flatMap(c => c.items);

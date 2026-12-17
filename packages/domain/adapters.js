@@ -1,37 +1,78 @@
 // DevOrbit · packages/domain · adapter GitHub
-// Hai adapter cùng hợp đồng: syncRepo(owner, repo, ctx) => {items, cursor}.
+// Hai adapter (mock + GitHub thật) cùng HỢP ĐỒNG (Pha 2) — tests/contract.test.js chạy cùng bộ kiểm cho cả hai:
+//   repos() => [{provider_repo_id, name, url, is_private, default_branch}]
+//   syncRepo(providerRepoId, ownerId, { since, signal, jobId, attempt }) => {
+//     repo, items, checks, commits, pulls, releases, alerts,   // mảng; null = KHÔNG BIẾT (thiếu quyền) — khác [] = "không có"
+//     missingPermissions: ['checks'|'contents'|'pull_requests'|'dependabot_alerts'],
+//     incompleteReason: string|null, truncated: bool, truncatedParts: [..], cursor, stale }
+//   since: watermark ISO (lần đồng bộ đầy đủ gần nhất) — adapter được phép trả nhiều hơn (mock trả tất cả).
+//   truncated: chạm trần trang (GITHUB_MAX_PAGES) => dữ liệu KHÔNG đầy đủ; sync không tiến watermark.
 // Mock: chạy local không cần network. Real: cần credential GitHub App/Installation,
 // chưa xác minh khi chưa có quyền — mọi kết quả từ real phải gắn "chưa xác minh"
 // vào báo cáo (docs/03, START.md).
 
+import { createHash } from 'node:crypto';
 import { mockRepos, mockWorkItems } from './fixtures.js';
 
 // Pha 1: prod với GITHUB_DISABLED=true — không dữ liệu giả, mọi thao tác GitHub trả 503 rõ ràng (không âm thầm dùng mock).
 export function createDisabledGitHubAdapter() {
-  const off = () => { const e = new Error('GitHub đang tắt (GITHUB_DISABLED=true)'); e.status = 503; e.expose = true; throw e; };
+  const off = () => { const e = new Error('GitHub đang tắt (GITHUB_DISABLED=true)'); e.status = 503; e.expose = true; e.disabled = true; throw e; };
   return { name: 'disabled', repos: async () => off(), syncRepo: async () => off() };
 }
 
-export function createMockGitHubAdapter() {
+// Cắt danh sách theo trang như GitHub (per_page, trần số trang) — mock và test dùng chung để kiểm "truncated".
+export function paginate(list, { pageSize = 100, maxPages = 5 } = {}) {
+  const cap = pageSize * maxPages;
+  return { list: list.slice(0, cap), truncated: list.length > cap };
+}
+const PERM_LABEL = { checks: 'Checks', contents: 'Contents (commit, release)', pull_requests: 'Pull requests', dependabot_alerts: 'Dependabot alerts' };
+export const permissionLabel = p => PERM_LABEL[p] || p;
+export function incompleteReason(missing, truncatedParts) {
+  const out = [];
+  if (missing.length) out.push('thiếu quyền ' + missing.map(permissionLabel).join(', '));
+  if (truncatedParts.length) out.push('bị cắt ở trần trang (' + truncatedParts.join(', ') + ') — tăng GITHUB_MAX_PAGES');
+  return out.length ? out.join('; ') : null;
+}
+
+// Mock: dữ liệu cố định theo tên repo (không gọi mạng). desktop-pet mô phỏng token THIẾU quyền Checks + Dependabot
+// (checks/alerts = null) để UI/Quality luôn có ca "Chưa có dữ liệu (thiếu quyền …)" để kiểm.
+export function createMockGitHubAdapter({ pageSize = 100, maxPages = 5, repos = mockRepos } = {}) {
   let calls = 0;
+  const sha = (name, i) => createHash('sha1').update(name + ':' + i).digest('hex');
   return {
     name: 'mock',
-    repos: () => mockRepos,
-    async syncRepo(providerRepoId) {
+    repos: () => repos,
+    async syncRepo(providerRepoId, ownerId, ctx = {}) {
       calls++;
-      const repo = mockRepos.find(r => r.provider_repo_id === providerRepoId);
+      if (ctx.signal?.aborted) throw Object.assign(new Error('Đã hủy'), { name: 'AbortError' });
+      const repo = repos.find(r => r.provider_repo_id === providerRepoId);
       if (!repo) throw Object.assign(new Error('Repo không tồn tại hoặc đã bị xóa'), { status: 404 });
       const words = repo.name.toLowerCase().split(/-|_/).filter(w => w.length >= 3);
-      const items = mockWorkItems.filter(i => words.some(w => i.project.toLowerCase().includes(w)));
+      const source = mockWorkItems.filter(i => words.some(w => i.project.toLowerCase().includes(w)));
+      const now = new Date().toISOString();
+      const restricted = repo.name === 'desktop-pet';
+      const truncatedParts = [];
+      const page = (part, list) => { const r = paginate(list, { pageSize, maxPages }); if (r.truncated) truncatedParts.push(part); return r.list; };
+      const items = page('issues', source.map((i, n) => ({
+        id: `mock-${repo.name}-${n}`,
+        title: i.title, state: i.state,
+        weight: i.weight, evidence: i.evidence, reviewer: i.reviewer,
+        blockedReason: i.blockedReason, cancelReason: i.cancelReason
+      })));
+      const commits = page('commits', [0, 1, 2].map(i => ({ sha: sha(repo.name, i), msg: ['Sửa lỗi lọc', 'Thêm kiểm thử', 'Khởi tạo'][i], author: 'mock', ts: new Date(Date.parse(now) - i * 3_600_000).toISOString() })));
+      const missingPermissions = restricted ? ['checks', 'dependabot_alerts'] : [];
       return {
-        repo: { ...repo, lastSync: new Date().toISOString() },
-        items: items.map((i, n) => ({
-          id: `mock-${repo.name}-${n}`,
-          title: i.title, state: i.state === 'accepted' ? 'accepted' : i.state === 'blocked' ? 'blocked' : i.state === 'cancelled' ? 'cancelled' : i.state,
-          weight: i.weight, evidence: i.evidence, reviewer: i.reviewer,
-          blockedReason: i.blockedReason, cancelReason: i.cancelReason
-        })),
-        checks: repo.name === 'desktop-pet' ? [] : [{ sha: 'a'.repeat(40), name: 'ci', status: 'success', concludedAt: new Date().toISOString() }],
+        repo: { ...repo, lastSync: now },
+        items,
+        checks: restricted ? null : [{ sha: commits[0]?.sha || 'a'.repeat(40), name: 'ci', status: 'success', concludedAt: now }],
+        commits,
+        pulls: page('pulls', [{ number: 1, title: 'Mock PR: cập nhật giao diện', state: 'open', headSha: commits[0]?.sha || null, url: repo.url + '/pull/1', updatedAt: now }]),
+        releases: page('releases', [{ tag: 'v0.1.0', sha: commits[2]?.sha || null, channel: 'prerelease', createdAt: now,
+          assets: [{ id: `mock-asset-${repo.name}-1`, name: repo.name + '-0.1.0.zip', size: 1024, sha256: createHash('sha256').update(repo.name).digest('hex'), url: repo.url + '/releases/download/v0.1.0/' + repo.name + '-0.1.0.zip' }] }]),
+        alerts: restricted ? null : page('alerts', [{ id: `mock-alert-${repo.name}-1`, pkg: 'mock-lib', severity: 'low', message: 'Ví dụ cảnh báo (giả lập)', url: repo.url + '/security/dependabot/1', state: 'open' }]),
+        missingPermissions,
+        incompleteReason: incompleteReason(missingPermissions, truncatedParts),
+        truncated: truncatedParts.length > 0, truncatedParts,
         cursor: `mock:${calls}`,
         stale: calls < 2
       };
@@ -66,16 +107,18 @@ export function createGitHubAdapter(env = process.env, { fetchImpl = globalThis.
     return appToken.token;
   }
 
-  async function call(path, { method = 'GET', bearer } = {}) {
+  async function call(path, { method = 'GET', bearer, signal } = {}) {
     const token = bearer || env.GITHUB_TOKEN || await installationToken();
     let res;
     try {
       res = await fetchImpl(path.startsWith('https://') ? path : BASE + path, {
         method,
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'DevOrbit' },
-        signal: AbortSignal.timeout(15000)
+        // Hủy job (Pha 2) => ngắt request đang chạy; vẫn giữ trần 15 s.
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000)
       });
     } catch (e) {
+      if (signal?.aborted) throw Object.assign(new Error('Đã hủy'), { name: 'AbortError' });
       throw Object.assign(new Error(e.name === 'TimeoutError' ? 'GitHub timeout' : 'Không kết nối được GitHub'), { status: e.name === 'TimeoutError' ? 408 : 0 });
     }
     if (!res.ok) {
@@ -91,38 +134,85 @@ export function createGitHubAdapter(env = process.env, { fetchImpl = globalThis.
     return { body: res.status === 204 ? null : await res.json(), next: /<([^>]+)>;\s*rel="next"/.exec(res.headers.get('link') || '')?.[1] || null };
   }
 
-  async function paged(path, pick = b => b) {
-    const out = []; let url = path;
-    for (let n = 0; url && n < MAX_PAGES; n++) { const r = await call(url); out.push(...pick(r.body)); url = r.next; }
-    return out;
+  // Theo Link rel="next" tới trần MAX_PAGES. Còn trang sau mà hết lượt => truncated (KHÔNG giả là đủ).
+  // stop(item): dừng sớm khi danh sách sắp theo thời gian đã đi qua watermark (PR không có tham số since).
+  async function paged(path, { pick = b => b, signal, stop } = {}) {
+    const list = []; let url = path, n = 0;
+    for (; url && n < MAX_PAGES; n++) {
+      const r = await call(url, { signal });
+      const page = pick(r.body) || [];
+      const cut = stop ? page.findIndex(stop) : -1;
+      if (cut >= 0) { list.push(...page.slice(0, cut)); return { list, truncated: false }; }
+      list.push(...page); url = r.next;
+    }
+    return { list, truncated: !!url };
   }
 
   const repoRow = r => ({ provider_repo_id: 'gh:' + r.id, name: r.name, url: r.html_url, is_private: r.private ? 1 : 0, default_branch: r.default_branch || 'main' });
   const numId = id => { const m = /^gh:(\d+)$/.exec(String(id)); if (!m) throw Object.assign(new Error('Repo không thuộc GitHub thật: ' + id), { status: 404 }); return m[1]; };
 
   adapter.repos = async () => env.GITHUB_TOKEN
-    ? (await paged('/user/repos?affiliation=owner&sort=updated&per_page=100')).map(repoRow)
-    : (await paged('/installation/repositories?per_page=100', b => b.repositories)).map(repoRow);
+    ? (await paged('/user/repos?affiliation=owner&sort=updated&per_page=100')).list.map(repoRow)
+    : (await paged('/installation/repositories?per_page=100', { pick: b => b.repositories })).list.map(repoRow);
 
-  adapter.syncRepo = async (providerRepoId) => {
+  const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
+
+  adapter.syncRepo = async (providerRepoId, ownerId, { since = null, signal } = {}) => {
     const id = numId(providerRepoId);
-    const repo = (await call(`/repositories/${id}`)).body;
-    const issues = (await paged(`/repositories/${id}/issues?state=all&per_page=100&sort=updated&direction=desc`)).filter(i => !i.pull_request);
-    const items = issues.map(issueToItem(id));
-    let checks = [];
-    try {
-      const head = encodeURIComponent(repo.default_branch);
-      const runs = (await call(`/repositories/${id}/commits/${head}/check-runs?per_page=100`)).body.check_runs || [];
-      checks = runs.map(c => ({ sha: c.head_sha, name: String(c.name).slice(0, 100),
+    const repo = (await call(`/repositories/${id}`, { signal })).body;
+    const head = encodeURIComponent(repo.default_branch || 'main');
+    const sinceQ = since ? '&since=' + encodeURIComponent(since) : '';
+    const missing = [], truncatedParts = [];
+    // Tài nguyên phụ: 403/404 = thiếu quyền (hoặc tính năng tắt) => null + ghi missingPermissions, KHÔNG phải "không có".
+    // 409 = repo rỗng => []. (403 do hết hạn mức đã thành 429 ở call() nên vẫn được thử lại.) Lỗi khác ném ra.
+    const part = async (name, perm, fn) => {
+      try {
+        const r = await fn();
+        if (r.truncated) truncatedParts.push(name);
+        return r.list;
+      } catch (e) {
+        if (e.status === 409) return [];
+        if (e.status === 403 || e.status === 404) { if (!missing.includes(perm)) missing.push(perm); return null; }
+        throw e;
+      }
+    };
+    // Issue là dữ liệu chính: thiếu quyền Issues => lỗi cả job (permission-lost), không âm thầm bỏ qua.
+    const iss = await paged(`/repositories/${id}/issues?state=all&per_page=100&sort=updated&direction=desc${sinceQ}`, { signal });
+    if (iss.truncated) truncatedParts.push('issues');
+    const items = iss.list.filter(i => !i.pull_request).map(issueToItem(id));
+    const checks = await part('checks', 'checks', async () => {
+      // fine-grained PAT cá nhân thường KHÔNG đọc được check-runs repo riêng (chỉ GitHub App) => thiếu quyền Checks.
+      const runs = (await call(`/repositories/${id}/commits/${head}/check-runs?per_page=100`, { signal })).body.check_runs || [];
+      return { list: runs.map(c => ({ sha: c.head_sha, name: String(c.name).slice(0, 100),
         status: c.status !== 'completed' ? 'pending' : c.conclusion === 'success' || c.conclusion === 'skipped' || c.conclusion === 'neutral' ? 'success' : 'failure',
-        concludedAt: c.completed_at || null }));
-    } catch (e) {
-      // 404/409: repo rỗng/không có commit. 403: token không có quyền Checks — fine-grained PAT cá nhân KHÔNG cấp được
-      // quyền này (chỉ GitHub App), nên repo riêng tư luôn 403 dù repo + issue đọc được. Bỏ qua check, vẫn đồng bộ issue.
-      // (403 do hết hạn mức đã thành 429 ở call() nên không lọt vào đây.)
-      if (e.status !== 404 && e.status !== 409 && e.status !== 403) throw e;
-    }
-    return { repo: { ...repoRow(repo), lastSync: new Date(now()).toISOString() }, items, checks, cursor: 'gh:' + new Date(now()).toISOString(), stale: false };
+        concludedAt: c.completed_at || null })), truncated: false };
+    });
+    const commits = await part('commits', 'contents', async () => {
+      const r = await paged(`/repositories/${id}/commits?sha=${head}&per_page=100${sinceQ}`, { signal });
+      return { ...r, list: r.list.map(c => ({ sha: c.sha, msg: clean(String(c.commit?.message || '').split('\n')[0], 200),
+        author: clean(c.commit?.author?.name || c.author?.login || '', 100), ts: c.commit?.author?.date || c.commit?.committer?.date || null })) };
+    });
+    const pulls = await part('pulls', 'pull_requests', async () => {
+      const r = await paged(`/repositories/${id}/pulls?state=all&per_page=100&sort=updated&direction=desc`, { signal, stop: since ? p => p.updated_at < since : null });
+      return { ...r, list: r.list.map(p => ({ number: p.number, title: clean(p.title, 200), state: p.merged_at ? 'merged' : p.state,
+        headSha: p.head?.sha || null, url: p.html_url || null, updatedAt: p.updated_at || null })) };
+    });
+    const releases = await part('releases', 'contents', async () => {
+      const r = await paged(`/repositories/${id}/releases?per_page=100`, { signal });
+      return { ...r, list: r.list.filter(x => !x.draft).map(x => ({ tag: clean(x.tag_name, 100), sha: null, channel: x.prerelease ? 'prerelease' : 'stable',
+        createdAt: x.published_at || x.created_at, assets: (x.assets || []).map(a => ({ id: 'gh-asset-' + a.id, name: clean(a.name, 200), size: a.size ?? null,
+          // digest "sha256:<hex>" do GitHub tính khi tải lên (nếu có); không có => chưa kiểm chứng.
+          sha256: /^sha256:([a-f0-9]{64})$/.exec(a.digest || '')?.[1] || null, url: a.browser_download_url || null })) })) };
+    });
+    const alerts = await part('alerts', 'dependabot_alerts', async () => {
+      const r = await paged(`/repositories/${id}/dependabot/alerts?state=open&per_page=100`, { signal });
+      return { ...r, list: r.list.map(a => ({ id: `gh-${id}-alert-${a.number}`, pkg: clean(a.dependency?.package?.name || '?', 100),
+        severity: clean(a.security_advisory?.severity || a.security_vulnerability?.severity || 'unknown', 20),
+        message: clean(a.security_advisory?.summary || '', 200), url: a.html_url || null, state: 'open' })) };
+    });
+    return { repo: { ...repoRow(repo), lastSync: new Date(now()).toISOString() }, items, checks, commits, pulls, releases, alerts,
+      missingPermissions: missing, incompleteReason: incompleteReason(missing, truncatedParts),
+      truncated: truncatedParts.length > 0, truncatedParts, cursor: 'gh:' + new Date(now()).toISOString(), stale: false };
   };
   return adapter;
 }
