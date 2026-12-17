@@ -174,6 +174,18 @@ Lỗi hay gặp:
   - `tagline` (≤ 160 ký tự), `contacts` (https/mailto, tối đa 5).
   - `about`: tối đa 3 đoạn, mỗi đoạn ≤ 400 ký tự, các đoạn cách nhau bằng một dòng trống.
   - Chưa có `about` thì trang chủ chỉ hiện khối "Công nghệ đã dùng", gộp từ stack của các sản phẩm đã duyệt.
+  - `en.tagline`, `en.about`: bản tiếng Anh cho trang `/en/`, cùng giới hạn như trên. Thiếu thì `/en/` dùng chữ gốc.
+- **Trang tiếng Anh (`/en/`, M10.4):** mỗi trang có hai bản, tiếng Việt ở gốc và tiếng Anh dưới `/en/`. Nút VI/EN nằm trên thanh trên; trang có `hreflang` và sitemap có đủ hai bản.
+  - Bản dịch nằm trong nội dung bản nháp ở khóa `en`, gồm `name`, `category`, `summary`, `body`, `features`, `gettingStarted`, `requirements`, `limits`, `faq`, `videoCaption`, `stack`.
+  - `media` và `changelog` trong `en` là mảng chữ, xếp theo đúng thứ tự ảnh và mục thay đổi của bản gốc.
+  - Bản dịch đi cùng lần duyệt, giới hạn độ dài như bản gốc. Trường nào thiếu bản dịch thì `/en/` giữ chữ gốc.
+- **Xoá bản nháp:** gọi `DELETE /api/admin/drafts/:id` (có `If-Match`). Bản nháp đang công khai hoặc đang gắn chiến dịch thì bị từ chối (409); cần gỡ bản công khai trước rồi mới xoá.
+- **Bản tải game/app (M10.4):** build trên máy rồi đăng lên GitHub Releases dưới dạng prerelease, kênh `beta`.
+  - Eclipse Ascension đăng ở release của repo game.
+  - HORIZON và Desktop Pet là repo riêng tư, nên đăng ở release của repo DevOrbit (`horizon-v…`, `desktop-pet-v…`): khách tải được file chạy, mã nguồn vẫn riêng tư.
+  - Game Godot: `Godot_v4.7.2_console.exe --headless --path <dự án> --import`, sau đó `--export-release "Windows Desktop" <exe>`, rồi nén exe + pck + license Godot.
+  - Desktop Pet: chạy `scripts/package.ps1` trong repo của app.
+  - Khai báo `size` và `sha256` của file đã đăng trong `downloads`.
 
 ## 7d. Đếm lượt xem trang live (GoatCounter, M10.2)
 

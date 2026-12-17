@@ -336,7 +336,7 @@
       var raw = input.value.trim().slice(0, 80), q = norm(raw), n = 0;
       cards.forEach(function (c) { var on = !q || c.getAttribute('data-k').indexOf(q) >= 0; c.hidden = !on; if (on) n++; });
       if (cards[0]) cards[0].parentElement.classList.toggle('flat', n < cards.length); // đang lọc => lưới đều, hết lọc => bento
-      if (count) count.textContent = n + ' / ' + count.getAttribute('data-total') + ' sản phẩm';
+      if (count) count.textContent = n + ' / ' + count.getAttribute('data-total') + ' ' + (count.getAttribute('data-unit') || 'sản phẩm');
       if (empty) empty.hidden = n > 0;
       var u = new URL(location.href);
       if (raw) u.searchParams.set('q', raw); else u.searchParams.delete('q');
@@ -428,7 +428,7 @@
     share.addEventListener('click', function () {
       var url = share.getAttribute('data-url');
       if (navigator.share) { navigator.share({ title: share.getAttribute('data-title'), url: url }).catch(function () {}); return; }
-      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { share.textContent = 'Đã sao chép'; });
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { share.textContent = share.getAttribute('data-done') || 'Đã sao chép'; });
       else { var i = document.getElementById('share-url'); i.select(); }
     });
   }

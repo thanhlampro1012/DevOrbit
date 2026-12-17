@@ -582,3 +582,53 @@ describe('Ảnh WebP nhiều cỡ (media/variants.json)', () => {
       assert.ok(existsSync(new URL(rel.slice(0, -4) + (w === ws.at(-1) ? '' : '-' + w) + '.webp', root)), rel + ' ' + w);
   });
 });
+
+// ---------- Hai ngôn ngữ: /en/ ----------
+describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () => {
+  let app;
+  before(async () => { app = await boot(); });
+  after(async () => { await app.close(); });
+  test('bản dịch đi cùng lần duyệt; thiếu bản dịch thì trang /en/ giữ chữ gốc; hreflang + nút đổi ngôn ngữ', async () => {
+    const a = (await app.create('song-ngu', { platform: 'web', status: 'released', features: ['Lợi ích một'], changelog: [{ date: '2026-12-17', notes: 'Ghi chú gốc' }],
+      en: { summary: 'English summary', features: ['First benefit'], changelog: ['English note'] } })).json.id;
+    const b = (await app.create('chua-dich', { platform: 'web', status: 'released' })).json.id;
+    assert.equal((await app.approve(a)).status, 201);
+    assert.equal((await app.approve(b)).status, 201);
+    const vi = (await app.api('GET', '/p/song-ngu')).text, en = (await app.api('GET', '/en/p/song-ngu')).text;
+    assert.match(vi, /<html lang="vi">/); assert.match(vi, /Tóm tắt song-ngu/); assert.match(vi, /Lợi ích một/);
+    assert.match(en, /<html lang="en">/); assert.match(en, /English summary/); assert.match(en, /First benefit/); assert.match(en, /English note/);
+    assert.match(en, /Dec 17, 2026/); assert.doesNotMatch(en, /Tóm tắt song-ngu/);
+    for (const [page, other] of [[vi, '/en/p/song-ngu'], [en, '/p/song-ngu']]) {
+      assert.match(page, /hreflang="vi" href="[^"]*\/p\/song-ngu"/); assert.match(page, /hreflang="en" href="[^"]*\/en\/p\/song-ngu"/);
+      assert.match(page, new RegExp(`<a class="lang" href="[^"]*${other.replace(/\//g, '\\/')}"`));
+    }
+    // Link nội bộ trên trang /en/ giữ ở /en/ (không văng về bản tiếng Việt), trừ nút đổi ngôn ngữ và hreflang.
+    const internal = [...en.matchAll(/<a (?!class="lang")[^>]*href="(http:\/\/[^"]+)"/g)].map(m => new URL(m[1]).pathname).filter(p => !/\.(css|js)$/.test(p));
+    assert.ok(internal.length && internal.every(p => p.startsWith('/en/')), internal.join(' '));
+    assert.match((await app.api('GET', '/en/p/chua-dich')).text, /Tóm tắt chua-dich/);
+    const home = (await app.api('GET', '/en/')).text;
+    assert.match(home, /Featured|Catalog/); assert.match(home, /data-unit="products"/);
+    assert.equal((await app.api('GET', '/en/p/khong-co')).status, 404);
+    assert.match((await app.api('GET', '/en/p/khong-co')).text, /<html lang="en">[\s\S]*Lost in orbit/);
+    assert.match((await app.api('GET', '/sitemap.xml')).text, /\/en\/p\/song-ngu/);
+  });
+  test('bản dịch sai kiểu / quá dài => không duyệt được (422), bản dịch không làm đổi hash bản cũ', () => {
+    const base = { slug: 'a', name: 'A', category: 'X', summary: 'S', body: 'B', state: 'published', approved: true, sample: false };
+    assert.equal('en' in projectPublic([base])[0], false);
+    assert.throws(() => projectPublic([{ ...base, en: 'x' }]), /object/);
+    assert.throws(() => projectPublic([{ ...base, en: { summary: 'x'.repeat(201) } }]));
+    assert.deepEqual(projectPublic([{ ...base, en: { summary: 'Hi', features: ['F'], stack: ['Rust'] } }])[0].en, { summary: 'Hi', features: ['F'], stack: ['Rust'] });
+    assert.throws(() => projectPublic([{ ...base, en: { stack: ['x'.repeat(41)] } }]));
+  });
+  test('site-profile: en.tagline / en.about dùng luật như bản gốc; thiếu en => không có khóa', async () => {
+    const { loadSiteProfile } = await import('../packages/domain/config.js');
+    const { writeFileSync } = await import('node:fs');
+    const d = mkdtempSync(join(tmpdir(), 'devorbit-prof-')), f = join(d, 'p.json');
+    try {
+      writeFileSync(f, JSON.stringify({ tagline: 'Gốc', about: 'Học vấn: X', en: { tagline: 'Root', about: 'Education: X' } }));
+      assert.deepEqual(loadSiteProfile(f).en, { tagline: 'Root', about: ['Education: X'] });
+      writeFileSync(f, JSON.stringify({ tagline: 'Gốc' })); assert.equal('en' in loadSiteProfile(f), false);
+      writeFileSync(f, JSON.stringify({ en: { about: 'a\n\nb\n\nc\n\nd' } })); assert.throws(() => loadSiteProfile(f), /en\.about/);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+});

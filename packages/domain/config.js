@@ -39,12 +39,18 @@ export function loadSiteProfile(file) {
     return { label: text(c.label, 20, 'label'), url };
   });
   // about: đoạn giới thiệu, các đoạn cách nhau bằng một dòng trống; tối đa 3 đoạn, mỗi đoạn ≤ 400 ký tự.
-  const about = raw.about ? text(raw.about, 1200, 'about').split(/\n\s*\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
-  if (about.length > 3 || about.some(s => s.length > 400)) throw new Error('site-profile: about tối đa 3 đoạn, mỗi đoạn ≤ 400 ký tự');
+  const paras = (v, what) => {
+    const out = v ? text(v, 1200, what).split(/\n\s*\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
+    if (out.length > 3 || out.some(s => s.length > 400)) throw new Error(`site-profile: ${what} tối đa 3 đoạn, mỗi đoạn ≤ 400 ký tự`);
+    return out;
+  };
+  const about = paras(raw.about, 'about');
+  // en: bản tiếng Anh cho trang /en/ (chủ dự án duyệt trong tệp này); thiếu => trang /en/ dùng chữ gốc.
+  const en = raw.en && typeof raw.en === 'object' ? { tagline: raw.en.tagline ? text(raw.en.tagline, 160, 'en.tagline') : '', about: paras(raw.en.about, 'en.about') } : null;
   // goatcounter: mã site GoatCounter (đếm lượt xem ẩn danh, không cookie); trống => không đếm. Thành tên miền <mã>.goatcounter.com nên chỉ nhận ký tự an toàn.
   const goatcounter = raw.goatcounter ? String(raw.goatcounter).trim().toLowerCase() : '';
   if (goatcounter && !/^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/.test(goatcounter)) throw new Error('site-profile: goatcounter chỉ gồm chữ thường, số, gạch ngang');
-  return { tagline, contacts, about, goatcounter };
+  return { tagline, contacts, about, goatcounter, ...(en ? { en } : {}) };
 }
 
 export function loadConfig(env = process.env) {

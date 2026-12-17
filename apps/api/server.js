@@ -17,7 +17,7 @@ import {
 } from '../../packages/domain/rules.js';
 import { createMockGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter } from './public-site.js';
+import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, LANGS, langPath } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -130,7 +130,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   const platformsWithItems = (pubs) => PLATFORM_KEYS.filter(k => pubs.some(p => p.platform === k));
   function sitemapXml(items) {
     const pubs = items.map(x => x.pub), base = config.publicBaseUrl;
-    const urls = [abs(base, '/'), ...platformsWithItems(pubs).map(k => abs(base, `/c/${k}/`)), ...pubs.map(p => abs(base, '/p/' + p.slug))];
+    const paths = ['/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => '/p/' + p.slug)];
+    const urls = LANGS.flatMap(l => paths.map(x => abs(base, langPath(l, x))));
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + urls.map(u => `<url><loc>${h(u)}</loc></url>`).join('\n') + '\n</urlset>\n';
   }
@@ -139,23 +140,27 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   // Đo lường (M5.2): trang của máy chủ gửi về /api/public/events cùng origin; bản tĩnh chỉ khi có ANALYTICS_ENDPOINT.
   const analyticsEndpoint = (staticSite) => !config.analyticsEnabled ? null
     : config.analyticsEndpoint || (staticSite ? null : '/api/public/events');
-  function detailPage(x, items, { staticSite = false } = {}) {
+  function detailPage(x, items, { staticSite = false, lang = 'vi' } = {}) {
     const related = items.map(i => i.pub).filter(p => p.slug !== x.pub.slug && p.platform === x.pub.platform && p.status === 'released').slice(0, 3);
     // Trước / tiếp theo theo đúng thứ tự trang chủ, quay vòng (chỉ khi có từ 2 sản phẩm).
     const order = catalogOrder(items.map(i => i.pub)), i = order.findIndex(p => p.slug === x.pub.slug), n = order.length;
     const nav = n > 1 && i >= 0 ? { prev: order[(i - 1 + n) % n], next: order[(i + 1) % n] } : {};
-    return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite) });
+    return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite), lang });
   }
   function buildStaticSite() {
     const base = config.publicBaseUrl, items = publishedItems(), pubs = items.map(x => x.pub);
     const files = new Map();
-    files.set('index.html', renderCatalog({ items: pubs, author: author(), base, normalize, staticSite: true, profile: config.siteProfile }));
-    for (const k of platformsWithItems(pubs)) files.set(`c/${k}/index.html`, renderCatalog({ items: pubs, author: author(), base, cat: k, normalize, staticSite: true, profile: config.siteProfile }));
-    for (const x of items) files.set(`p/${x.pub.slug}/index.html`, detailPage(x, items, { staticSite: true }));
-    // Slug cũ đã duyệt: trang chuyển hướng (meta refresh + canonical), chỉ khi sản phẩm còn công khai.
-    for (const r of db.prepare('SELECT slug, draft_id FROM slug_redirect WHERE owner_id = ?').all(siteOwner())) {
-      const to = items.find(x => x.rev.draft_id === r.draft_id);
-      if (to && !files.has(`p/${r.slug}/index.html`)) files.set(`p/${r.slug}/index.html`, renderRedirect(base, '/p/' + to.pub.slug));
+    // Mỗi ngôn ngữ một cây trang: tiếng Việt ở gốc, tiếng Anh dưới en/ (cùng bản đã duyệt).
+    for (const lang of LANGS) {
+      const dir = langPath(lang, '/').slice(1);
+      files.set(dir + 'index.html', renderCatalog({ items: pubs, author: author(), base, normalize, staticSite: true, profile: config.siteProfile, lang }));
+      for (const k of platformsWithItems(pubs)) files.set(`${dir}c/${k}/index.html`, renderCatalog({ items: pubs, author: author(), base, cat: k, normalize, staticSite: true, profile: config.siteProfile, lang }));
+      for (const x of items) files.set(`${dir}p/${x.pub.slug}/index.html`, detailPage(x, items, { staticSite: true, lang }));
+      // Slug cũ đã duyệt: trang chuyển hướng (meta refresh + canonical), chỉ khi sản phẩm còn công khai.
+      for (const r of db.prepare('SELECT slug, draft_id FROM slug_redirect WHERE owner_id = ?').all(siteOwner())) {
+        const to = items.find(x => x.rev.draft_id === r.draft_id);
+        if (to && !files.has(`${dir}p/${r.slug}/index.html`)) files.set(`${dir}p/${r.slug}/index.html`, renderRedirect(base, langPath(lang, '/p/' + to.pub.slug)));
+      }
     }
     files.set('404.html', render404(base));
     files.set('public.css', readFileSync(join(PUBLIC_DIR, 'public.css'), 'utf8'));
@@ -694,6 +699,23 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     audit(db, o, ctx.principal.id, 'draft.update', ctx.params.id);
     json(res, 200, { ok: true, revision: db.prepare('SELECT revision FROM product_draft WHERE id = ?').get(ctx.params.id).revision, note: 'Sửa sau duyệt phải tạo revision mới' });
   });
+  // Xoá hẳn bản nháp (vd. bản mẫu tạo thử). Chỉ khi không còn bản đang công khai và không gắn chiến dịch: gỡ trước rồi mới xoá.
+  route('DELETE', '/api/admin/drafts/:id', (req, res, ctx) => {
+    const o = ctx.principal.id;
+    checkIfMatch(db, 'product_draft', ctx.params.id, o, ctx.headers?.['if-match']);
+    const id = ctx.params.id;
+    if (db.prepare("SELECT 1 FROM public_revision WHERE owner_id = ? AND draft_id = ? AND state = 'published'").get(o, id)) throw new HttpError(409, 'Bản nháp đang công khai: gỡ (withdraw) trước khi xoá');
+    if (db.prepare('SELECT 1 FROM campaign WHERE owner_id = ? AND draft_id = ?').get(o, id)) throw new HttpError(409, 'Bản nháp đang gắn chiến dịch: xoá chiến dịch trước');
+    const slug = db.prepare('SELECT slug FROM product_draft WHERE id = ? AND owner_id = ?').get(id, o).slug;
+    db.exec('BEGIN');
+    try {
+      for (const t of ['media', 'link_state', 'slug_redirect', 'public_revision']) db.prepare(`DELETE FROM ${t} WHERE owner_id = ? AND draft_id = ?`).run(o, id);
+      db.prepare('DELETE FROM product_draft WHERE id = ? AND owner_id = ?').run(id, o);
+      audit(db, o, ctx.principal.id, 'draft.delete', id, JSON.stringify({ slug }));
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    json(res, 200, { ok: true, deleted: id });
+  });
   route('POST', '/api/admin/drafts/:id/preview', (req, res, ctx) => {
     const o = ctx.principal.id;
     const row = db.prepare('SELECT * FROM product_draft WHERE id = ? AND owner_id = ?').get(ctx.params.id, o);
@@ -1011,20 +1033,19 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     const projects = publishedItems().map(x => ({ ...x.pub, downloads: x.downloads, revision: x.rev.content_hash }));
     json(res, 200, { projects, preview: config.demo });
   });
-  route('GET', '/', (req, res, ctx) => {
+  // Mỗi trang công khai có hai bản: tiếng Việt ở gốc, tiếng Anh dưới /en (cùng nội dung đã duyệt).
+  const homePage = lang => (req, res, ctx) => {
     // ?cat= giữ tương thích cũ; đường dẫn chuẩn là /c/<nền tảng>/
     const cat = ctx.query.get('cat') || '';
     const items = publishedItems().map(x => x.pub);
-    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: PLATFORM_KEYS.includes(cat) ? cat : '', q: (ctx.query.get('q') || '').slice(0, 80), normalize, profile: config.siteProfile }));
-  });
-  const categoryPage = (req, res, ctx) => {
-    if (!PLATFORM_KEYS.includes(ctx.params.cat)) return publicHtml(res, 404, render404(config.publicBaseUrl));
-    const items = publishedItems().map(x => x.pub);
-    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: ctx.params.cat, q: (ctx.query.get('q') || '').slice(0, 80), normalize, profile: config.siteProfile }));
+    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: PLATFORM_KEYS.includes(cat) ? cat : '', q: (ctx.query.get('q') || '').slice(0, 80), normalize, profile: config.siteProfile, lang }));
   };
-  route('GET', '/c/:cat', categoryPage);
-  route('GET', '/c/:cat/', categoryPage);
-  route('GET', '/p/:slug', (req, res, ctx) => {
+  const categoryPage = lang => (req, res, ctx) => {
+    if (!PLATFORM_KEYS.includes(ctx.params.cat)) return publicHtml(res, 404, render404(config.publicBaseUrl, lang));
+    const items = publishedItems().map(x => x.pub);
+    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: ctx.params.cat, q: (ctx.query.get('q') || '').slice(0, 80), normalize, profile: config.siteProfile, lang }));
+  };
+  const productPage = lang => (req, res, ctx) => {
     const o = siteOwner();
     const items = publishedItems();
     // Tra theo slug của bản ĐÃ DUYỆT (snapshot), không theo slug bản nháp.
@@ -1032,11 +1053,19 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     if (!live) {
       // Slug cũ đã duyệt => 301 sang slug mới. Bản đã gỡ hoặc slug lạ => 404 (Q14/Q20), không lộ bản nháp.
       const to = redirectTarget(o, ctx.params.slug, items);
-      if (to) { res.writeHead(301, { Location: abs(config.publicBaseUrl, '/p/' + to), 'Cache-Control': 'public, max-age=300' }); return res.end(); }
-      return publicHtml(res, 404, render404(config.publicBaseUrl));
+      if (to) { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/p/' + to)), 'Cache-Control': 'public, max-age=300' }); return res.end(); }
+      return publicHtml(res, 404, render404(config.publicBaseUrl, lang));
     }
-    publicHtml(res, 200, detailPage(live, items));
-  });
+    publicHtml(res, 200, detailPage(live, items, { lang }));
+  };
+  for (const lang of LANGS) {
+    const pre = langPath(lang, '');
+    route('GET', pre || '/', homePage(lang));
+    if (pre) route('GET', pre + '/', homePage(lang));
+    route('GET', pre + '/c/:cat', categoryPage(lang));
+    route('GET', pre + '/c/:cat/', categoryPage(lang));
+    route('GET', pre + '/p/:slug', productPage(lang));
+  }
   route('GET', '/sitemap.xml', (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
     res.end(sitemapXml(publishedItems()));

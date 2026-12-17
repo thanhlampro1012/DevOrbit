@@ -625,3 +625,21 @@ footer.site a { color:var(--fg); }
   .poster.alt .poster-body { grid-column:2; }
   .poster.alt .media { grid-column:1; }
 }
+/* Nút đổi ngôn ngữ (VI/EN): chip viền mảnh cạnh menu, chữ đơn cách; vùng bấm vẫn ≥ 44px */
+.site-nav a.lang { padding:0 12px; font:600 .82rem/1 ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace; letter-spacing:.04em; }
+.site-nav a.lang span { padding:5px 8px; border:1px solid rgba(205,217,229,.24); border-radius:999px; }
+.site-nav a.lang:hover span { border-color:rgba(205,217,229,.45); }
+/* Thanh trên điện thoại: logo + Sản phẩm + GitHub + VI/EN trên một hàng, chữ không bị ngắt */
+.brand, .site-nav a { white-space:nowrap; }
+.brand { flex:none; }
+@media (max-width:479px) {
+  .bar { gap:6px; padding:6px 10px; }
+  .site-nav { gap:0; }
+  .site-nav a { padding:0 9px; font-size:.9rem; }
+  .site-nav a.lang { padding:0 4px; }
+}
+@media (max-width:359px) {
+  .bar { padding:6px 6px 6px 10px; }
+  .brand { gap:6px; font-size:1rem; }
+  .site-nav a { padding:0 7px; font-size:.86rem; }
+}

@@ -344,6 +344,19 @@ describe('Q10/Q11/Q12/Q14/Q20 studio, xem thử, duyệt, gỡ, trang public', (
     assert.equal((await app.api('GET', '/api/public/projects')).json.projects.length, 0);
     assert.doesNotMatch((await app.api('GET', '/sitemap.xml')).text, /happy-meal/);
   });
+  test('xoá bản nháp: chặn khi đang công khai, gỡ rồi mới xoá hẳn', async () => {
+    const id = (await app.api('POST', '/api/admin/drafts', { token, body: { slug: 'xoa-thu', content: { name: 'Xoá thử', summary: 'Bản tạm' } } })).json.id;
+    const get = async () => (await app.api('GET', '/api/admin/drafts/' + id, { token })).json;
+    assert.equal((await app.api('POST', `/api/admin/drafts/${id}/approve`, { token, headers: { 'if-match': String((await get()).revision) } })).status, 201);
+    assert.equal((await app.api('DELETE', '/api/admin/drafts/' + id, { token })).status, 409);
+    const live = (await get()).revisions.find(r => r.state === 'published');
+    assert.equal((await app.api('POST', `/api/admin/revisions/${live.id}/withdraw`, { token })).status, 200);
+    assert.equal((await app.api('DELETE', '/api/admin/drafts/' + id, { token, headers: { 'if-match': '999' } })).status, 409);
+    const del = await app.api('DELETE', '/api/admin/drafts/' + id, { token, headers: { 'if-match': String((await get()).revision) } });
+    assert.equal(del.status, 200);
+    assert.equal((await app.api('GET', '/api/admin/drafts/' + id, { token })).status, 404);
+    assert.ok(!(await app.api('GET', '/api/admin/drafts', { token })).json.some(d => d.slug === 'xoa-thu'));
+  });
   test('Q11/Q12: nội dung HTML/script bị escape, URL javascript: không thành link', async () => {
     const r = await app.api('POST', '/api/admin/drafts', { token, body: { slug: 'xss-test', content: { name: '<script>alert(1)</script>', summary: '<img src=x onerror=alert(1)>', demo: 'javascript:alert(1)' } } });
     const d = (await app.api('GET', '/api/admin/drafts/' + r.json.id, { token })).json;
