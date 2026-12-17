@@ -41,11 +41,12 @@ a { color:var(--link); text-underline-offset:3px; }
     radial-gradient(1px 1px at 86% 72%, rgba(205,217,229,.6), transparent 60%),
     radial-gradient(1px 1px at 22% 88%, rgba(205,217,229,.45), transparent 60%),
     radial-gradient(120% 80% at 50% -10%, #2b3340 0%, var(--bg) 55%, var(--bg-deep) 100%); }
-.cosmos canvas { position:absolute; inset:0; width:100%; height:100%; }
+.cosmos canvas { position:absolute; inset:0; width:100%; height:100%; animation:fadeIn .6s ease-out both; }
+@keyframes fadeIn { from { opacity:0; } }
 .aurora { position:absolute; width:70vmax; height:70vmax; border-radius:50%; opacity:.55; will-change:transform; }
-.aurora.a1 { left:-25vmax; top:-30vmax; background:radial-gradient(closest-side, rgba(83,155,245,.32), transparent); animation:drift1 26s ease-in-out infinite alternate; }
-.aurora.a2 { right:-30vmax; top:-10vmax; background:radial-gradient(closest-side, rgba(152,110,226,.30), transparent); animation:drift2 32s ease-in-out infinite alternate; }
-.aurora.a3 { left:10vmax; bottom:-45vmax; background:radial-gradient(closest-side, rgba(87,171,90,.14), transparent); animation:drift1 38s ease-in-out infinite alternate-reverse; }
+.aurora.a1 { left:-25vmax; top:-30vmax; background:radial-gradient(closest-side, rgba(83,155,245,.42), rgba(83,155,245,.1) 60%, transparent); animation:drift1 26s ease-in-out infinite alternate; }
+.aurora.a2 { right:-30vmax; top:-10vmax; background:radial-gradient(closest-side, rgba(152,110,226,.42), rgba(219,97,162,.1) 62%, transparent); animation:drift2 32s ease-in-out infinite alternate; }
+.aurora.a3 { left:10vmax; bottom:-45vmax; background:radial-gradient(closest-side, rgba(87,171,190,.2), rgba(152,110,226,.08) 60%, transparent); animation:drift1 38s ease-in-out infinite alternate-reverse; }
 /* Ánh sáng theo con trỏ (JS đặt --px/--py) */
 .cosmos::after { content:""; position:absolute; inset:0; background:radial-gradient(600px circle at var(--px,50%) var(--py,30%), rgba(83,155,245,.07), transparent 60%); }
 @keyframes drift1 { to { transform:translate3d(12vmax,8vmax,0) scale(1.15); } }
@@ -127,12 +128,24 @@ h2::after { content:""; flex:1; height:1px; align-self:center; min-width:24px;
   transform:translate3d(calc(var(--hx,0) * -28px), calc(var(--hy,0) * -20px), 0); transition:transform .9s var(--ease-out); }
 /* Hành tinh: khối cầu có vùng tối (terminator), viền khí quyển và vành đai đi vòng ra SAU rồi ra TRƯỚC thân */
 .planet { position:absolute; inset:31%; border-radius:50%;
-  background:radial-gradient(circle at 32% 28%,#b4d3ff 0%,#5d93e1 16%,#34539a 38%,#1d2742 62%,#111722 80%);
-  box-shadow:inset -26px -22px 50px rgba(5,8,14,.75), inset 6px 6px 18px rgba(180,211,255,.25), 0 0 50px rgba(83,155,245,.35), 0 0 140px rgba(152,110,226,.22); }
-.planet::before, .planet::after { content:""; position:absolute; left:-42%; right:-42%; top:50%; height:34%; translate:0 -50%; rotate:-18deg; border-radius:50%;
-  border:2px solid rgba(160,196,250,.5); box-shadow:0 0 18px rgba(83,155,245,.35), inset 0 0 14px rgba(152,110,226,.3); }
+  /* Hành tinh khí: các dải mây (lớp trên, trôi chậm) phủ lên khối cầu có vùng tối và viền khí quyển */
+  background:
+    radial-gradient(circle at 30% 26%,rgba(220,235,255,.55) 0%,rgba(180,211,255,0) 34%),
+    radial-gradient(circle at 70% 72%,rgba(5,8,14,.85) 0%,rgba(5,8,14,0) 58%),
+    repeating-linear-gradient(-18deg,rgba(185,155,240,0) 0 7%,rgba(185,155,240,.22) 9%,rgba(143,188,249,.08) 12%,rgba(160,196,250,0) 15%,rgba(214,170,140,.16) 19%,rgba(160,196,250,0) 23%),
+    radial-gradient(circle at 32% 28%,#b4d3ff 0%,#5d93e1 16%,#34539a 38%,#1d2742 62%,#111722 80%);
+  background-size:100% 100%,100% 100%,240% 240%,100% 100%;
+  box-shadow:inset -26px -22px 50px rgba(5,8,14,.75), inset 8px 7px 16px rgba(190,215,255,.38), 0 0 0 1px rgba(143,188,249,.18),
+    0 0 60px rgba(83,155,245,.45), 0 0 160px rgba(152,110,226,.3); }
+/* Vành đai nhiều lớp (vành chính sáng, khe tối, vành ngoài mờ) thay cho một nét viền */
+.planet::before, .planet::after { content:""; position:absolute; left:-48%; right:-48%; top:50%; height:38%; translate:0 -50%; rotate:-18deg; border-radius:50%;
+  background:radial-gradient(closest-side,transparent 58%,rgba(160,196,250,.16) 61%,rgba(190,215,255,.62) 66%,rgba(160,196,250,.35) 70%,rgba(10,12,18,.2) 72%,
+    rgba(185,155,240,.45) 75%,rgba(160,196,250,.18) 84%,rgba(185,155,240,.3) 90%,transparent 96%);
+  filter:drop-shadow(0 0 10px rgba(83,155,245,.45)); }
 .planet::before { z-index:-1; }
 .planet::after { z-index:1; clip-path:inset(50% 0 0 0); }
+@media (prefers-reduced-motion: no-preference) { .planet { animation:bands 60s linear infinite; } }
+@keyframes bands { to { background-position:0 0,0 0,240% 0,0 0; } }
 .orbits span { position:absolute; inset:0; border-radius:50%; border:1px solid rgba(205,217,229,.12); animation:spin 40s linear infinite; }
 .orbits span:nth-child(2) { inset:60px; border-color:rgba(83,155,245,.22); animation-duration:28s; animation-direction:reverse; }
 .orbits span:nth-child(3) { inset:130px; border-color:rgba(152,110,226,.28); animation-duration:18s; background:radial-gradient(closest-side,rgba(83,155,245,.25),transparent); }
