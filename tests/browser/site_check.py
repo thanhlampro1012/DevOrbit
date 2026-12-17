@@ -13,8 +13,8 @@ CHANNEL = os.environ.get('PW_CHANNEL', 'msedge')
 # PW_BROWSER=firefox|webkit chạy engine khác (sau "python -m playwright install firefox webkit").
 ENGINE = os.environ.get('PW_BROWSER', 'chromium')
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
-# 360/390/768/1440 theo Q16; 640 = màn 1280 phóng to 200%.
-WIDTHS = [360, 390, 640, 768, 1440]
+# 360/390/768/1440 theo Q16; Pha 4 thêm 320 (điện thoại nhỏ = màn 1280 phóng 400%) và 1024; 640 = màn 1280 phóng to 200%.
+WIDTHS = [320, 360, 390, 640, 768, 1024, 1440]
 fails, oks = [], 0
 
 def check(name, cond, detail=''):
@@ -180,6 +180,19 @@ def run_lightbox_video(browser):
     check('→ sang ảnh 2', page.evaluate("location.hash") == '#anh-2')
     page.keyboard.press('Escape'); page.wait_for_timeout(100)
     check('Esc đóng, focus về ảnh nhỏ 2', page.evaluate("document.activeElement.id") == 'thumb-2' and not page.locator('#anh-2').is_visible())
+    # Pha 4: xem nhiều ảnh không chồng lịch sử (location.replace); bấm nền tối => đóng, focus về ảnh nhỏ
+    h0 = page.evaluate('history.length')
+    page.focus('#thumb-1'); page.keyboard.press('Enter'); page.wait_for_timeout(100)
+    page.keyboard.press('ArrowRight'); page.wait_for_timeout(100)
+    page.click('#anh-2 .lb-next'); page.wait_for_timeout(100)
+    page.keyboard.press('ArrowLeft'); page.wait_for_timeout(100)
+    check('Pha 4 lightbox: →, bấm Sau, ← không thêm mục lịch sử', page.evaluate('location.hash') == '#anh-2' and page.evaluate('history.length') <= h0 + 1, f"{page.evaluate('location.hash')} {h0} -> {page.evaluate('history.length')}")
+    page.mouse.click(4, 4); page.wait_for_timeout(150)
+    check('Pha 4 lightbox: bấm nền tối => đóng, focus về ảnh nhỏ', not page.locator('#anh-2').is_visible() and page.evaluate("document.activeElement.id") == 'thumb-2', page.evaluate("document.activeElement.id"))
+    page.focus('#thumb-1'); page.keyboard.press('Enter'); page.wait_for_timeout(100)
+    page.locator('#anh-1 img').click(); page.wait_for_timeout(150)
+    check('Pha 4 lightbox: bấm vào ảnh KHÔNG đóng', page.locator('#anh-1').is_visible())
+    page.keyboard.press('Escape'); page.wait_for_timeout(100)
     # Video: bấm mới tải, chỉ youtube-nocookie
     page.click('a.video-poster'); page.wait_for_timeout(300)
     src = page.locator('iframe').first.get_attribute('src') if page.locator('iframe').count() else ''
@@ -239,6 +252,82 @@ def run_showcase_ux(browser):
     dock = page.locator('.dock .btn')
     check('mobile: nút chính dính đáy chỉ hiện khi nút hero đã khuất', hidden0 and dock.is_visible() and dock.get_attribute('href') == page.locator('.p-hero .btn.primary').get_attribute('href'))
     check('mobile: trang chi tiết không tràn ngang', page.evaluate(OVERFLOW) <= 1)
+    ctx.close()
+
+def run_pha4(browser):
+    # Pha 4: nút × trong ô tìm, "Hiện tất cả" ở trạng thái trống, tìm theo công nghệ, chip lọc, breadcrumb, chép SHA-256, chia sẻ dự phòng,
+    # chuyển trang (View Transitions) + Back không sinh lỗi console.
+    VIS = "[...document.querySelectorAll('.grid:not(.one) > .card')].filter(c => !c.hidden).length"
+    for scheme in ['light', 'dark']:
+        ctx = new_ctx(browser, viewport={'width': 1280, 'height': 800}, color_scheme=scheme)
+        page = ctx.new_page(); errs = []
+        page.on('pageerror', lambda e: errs.append(str(e)))
+        page.on('console', lambda m: m.type == 'error' and errs.append(m.text))
+        page.goto(BASE + '/'); page.wait_for_load_state('load')
+        total = page.evaluate(VIS)
+        if scheme == 'light':
+            clear = page.locator('.q-clear')
+            check('Pha 4 nút × ẩn khi ô trống', not clear.is_visible())
+            page.locator('#q').fill('rust'); wait_until(page, '() => ' + VIS + " === 1 && location.search.includes('q=rust')")
+            check('Pha 4 tìm theo công nghệ "rust" => Desktop Pet', page.evaluate(VIS) == 1 and page.locator('.grid:not(.one) > .card:not([hidden]) h3').inner_text() == 'Desktop Pet')
+            check('Pha 4 nút × hiện khi có chữ, cao ≥ 44px', clear.is_visible() and clear.bounding_box()['height'] >= 44)
+            clear.click(); wait_until(page, '() => ' + VIS + f" === {total} && !location.search.includes('q=')")
+            check('Pha 4 bấm × => xóa từ khóa, đủ thẻ, focus ở ô tìm', page.input_value('#q') == '' and page.evaluate(VIS) == total and page.evaluate('document.activeElement.id') == 'q' and not clear.is_visible())
+            page.locator('#q').fill('khongcosanphamnay'); wait_until(page, "() => !document.querySelector('.empty').hidden")
+            url0 = page.url
+            page.locator('.empty .show-all').click(); wait_until(page, '() => ' + VIS + f" === {total}")
+            check('Pha 4 "Hiện tất cả" ở trạng thái trống: đủ thẻ, không tải lại trang', page.evaluate(VIS) == total and page.input_value('#q') == '' and page.locator('.empty').is_hidden() and page.url.split('?')[0].split('#')[0] == url0.split('?')[0], page.url)
+            wait_until(page, "() => !document.documentElement.classList.contains('vt-local')")
+        # Chip công nghệ => nút lọc có trạng thái
+        chip = page.locator('.chip-q[data-q="Rust"]')
+        check(f'Pha 4 chip công nghệ là nút khi có JS [{scheme}]', chip.count() == 1 and page.locator('.tech-hint').is_visible())
+        chip.click(); wait_until(page, '() => ' + VIS + " === 1 && !document.documentElement.classList.contains('vt-local')")
+        wait_until(page, "() => { const t = document.getElementById('danh-muc').getBoundingClientRect().top; return t >= 40 && t < 400; }")
+        top = page.evaluate("document.getElementById('danh-muc').getBoundingClientRect().top")
+        check(f'Pha 4 bấm chip "Rust" => lọc 1 thẻ, ô tìm = Rust, đang chọn, cuộn tới danh mục [{scheme}]', page.evaluate(VIS) == 1 and page.input_value('#q') == 'Rust' and chip.get_attribute('aria-pressed') == 'true' and 40 <= top < 400, f'{page.evaluate(VIS)} {page.input_value("#q")} {chip.get_attribute("aria-pressed")} top={top}')
+        chip.scroll_into_view_if_needed()
+        page_checks(page, f'/ chip đang chọn', scheme)
+        chip.click(); wait_until(page, '() => ' + VIS + f" === {total}")
+        check(f'Pha 4 bấm lại chip => bỏ lọc [{scheme}]', page.evaluate(VIS) == total and chip.get_attribute('aria-pressed') == 'false')
+        # Trang chi tiết: breadcrumb, chép SHA-256
+        page.goto(BASE + '/p/desktop-pet/'); page.wait_for_load_state('load')
+        crumb = page.locator('nav.crumb')
+        check(f'Pha 4 breadcrumb: Trang chủ / Windows / Desktop Pet [{scheme}]', crumb.is_visible() and crumb.locator('li').all_inner_texts() == ['Trang chủ', 'Windows', 'Desktop Pet'] and crumb.locator('[aria-current="page"]').count() == 1, str(crumb.locator('li').all_inner_texts()))
+        btn = page.locator('.copy-sha')
+        check(f'Pha 4 nút chép SHA-256 hiện khi có JS [{scheme}]', btn.is_visible())
+        page_checks(page, '/p/desktop-pet (breadcrumb, nút SHA)', scheme)
+        if scheme == 'light':
+            if ENGINE == 'chromium': ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+            btn.click(); page.wait_for_timeout(200)
+            said = btn.locator('[aria-live]').inner_text()
+            check('Pha 4 chép SHA-256: phản hồi ngay ("Đã chép" hoặc đã chọn sẵn)', said == 'Đã chép' or said.startswith('Đã chọn'), said)
+            if ENGINE == 'chromium':
+                check('Pha 4 clipboard chứa đúng SHA-256', page.evaluate('navigator.clipboard.readText()') == 'a' * 64)
+            page.wait_for_timeout(2300)
+            check('Pha 4 nhãn nút tự về sau 2 giây', btn.locator('[aria-live]').inner_text() == 'Chép SHA-256', btn.locator('[aria-live]').inner_text())
+            # Chuyển trang thật (bấm link, không goto) rồi Back: View Transition không được để lại lỗi console (Edge)
+            page.goto(BASE + '/'); page.wait_for_load_state('load')
+            page.locator('.grid.bento > .card:not(.dup) h3 a').first.click(); page.wait_for_load_state('load'); page.wait_for_timeout(700)
+            page.go_back(); page.wait_for_load_state('load'); page.wait_for_timeout(700)
+        check(f'Pha 4 không lỗi JS/console (lọc, chip, chuyển trang + Back) [{scheme}]', not errs, '; '.join(errs[:3]))
+        ctx.close()
+    # Chia sẻ khi không có Web Share: chép link, nhãn tự về; Clipboard bị chặn => bôi chọn ô link
+    ctx = new_ctx(browser, viewport={'width': 390, 'height': 800})
+    ctx.add_init_script("delete Navigator.prototype.share; Object.defineProperty(navigator, 'clipboard', { get: () => ({ writeText: () => Promise.reject(new Error('chặn')) }) });")
+    page = ctx.new_page(); page.goto(BASE + '/p/happy-meal/'); page.wait_for_load_state('load')
+    sb = page.locator('.share-btn'); label = sb.inner_text()
+    sb.click(); page.wait_for_timeout(200)
+    sel = page.evaluate("(() => { const i = document.getElementById('share-url'); return document.activeElement === i && i.selectionEnd - i.selectionStart === i.value.length; })()")
+    check('Pha 4 chia sẻ: Clipboard bị chặn => bôi chọn link + báo nhấn Ctrl+C', sel and 'Ctrl+C' in sb.inner_text(), sb.inner_text())
+    page.wait_for_timeout(2300)
+    check('Pha 4 chia sẻ: nhãn tự về sau 2 giây', sb.inner_text() == label, sb.inner_text())
+    ctx.close()
+    # Tắt JS: không nút chép SHA / chip nút vô tác dụng; breadcrumb vẫn là link thật
+    ctx = new_ctx(browser, java_script_enabled=False, viewport={'width': 390, 'height': 800})
+    page = ctx.new_page(); page.goto(BASE + '/p/desktop-pet/')
+    check('Pha 4 tắt JS: nút chép SHA ẩn, breadcrumb là link', not page.locator('.copy-sha').is_visible() and page.locator('nav.crumb a').count() == 2)
+    page.goto(BASE + '/')
+    check('Pha 4 tắt JS: chip công nghệ là chữ, không thành nút', page.locator('.chip-q').count() == 0 and page.locator('.about .chips li[data-q]').count() >= 2)
     ctx.close()
 
 def run_bento_poster(browser):
@@ -545,7 +634,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_lightbox_video, run_showcase_ux, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions, run_google_login]:
+            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions, run_google_login]:
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])
             b.close()

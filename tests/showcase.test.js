@@ -468,8 +468,8 @@ describe('M9.9 hồ sơ tác giả, thông số kỹ thuật, nhật ký phát t
     const about = t.match(/<section class="about"[^>]*>(.*?)<\/section>/s)[1];
     assert.match(about, /<h2 id="ve-minh">Công nghệ đã dùng<\/h2>/);
     assert.doesNotMatch(about, /class="bio"|<h3>Game<\/h3>/);
-    assert.match(about, /<h3>Web<\/h3><ul class="chips"><li>React <span class="n">1 dự án<\/span><\/li><\/ul>/);
-    assert.deepEqual([...about.matchAll(/<li>([^<]+) <span/g)].map(m => m[1]), ['React', 'Rust', 'Win32', 'Direct2D', 'macOS AppKit']);
+    assert.match(about, /<h3>Web<\/h3><ul class="chips"><li data-q="React">React <span class="n">1 dự án<\/span><\/li><\/ul>/);
+    assert.deepEqual([...about.matchAll(/<li data-q="[^"]+">([^<]+) <span/g)].map(m => m[1]), ['React', 'Rust', 'Win32', 'Direct2D', 'macOS AppKit']);
     assert.doesNotMatch((await app.api('GET', '/?cat=web')).text, /class="about"/);
   });
   test('M10 quỹ đạo sản phẩm: vòng theo nền tảng, chấm là link tới sản phẩm (không nhận Tab), chú thích đếm đúng; mục đích trang ghi rõ', async () => {
@@ -550,7 +550,7 @@ describe('Ảnh WebP nhiều cỡ (media/variants.json)', () => {
 
   test('ảnh trong manifest: <picture> + WebP srcset + sizes, <img> giữ JPG gốc làm dự phòng', async () => {
     const t = (await app.api('GET', '/')).text;
-    assert.match(t, /<picture><source type="image\/webp" srcset="https:\/\/cdn\.example\.org\/media\/covers\/a-480\.webp 480w, https:\/\/cdn\.example\.org\/media\/covers\/a-960\.webp 960w, https:\/\/cdn\.example\.org\/media\/covers\/a\.webp 1600w" sizes="[^"]+"><img src="https:\/\/cdn\.example\.org\/media\/covers\/a\.jpg" alt="" loading="lazy" width="400" height="225"><\/picture>/);
+    assert.match(t, /<picture><source type="image\/webp" srcset="https:\/\/cdn\.example\.org\/media\/covers\/a-480\.webp 480w, https:\/\/cdn\.example\.org\/media\/covers\/a-960\.webp 960w, https:\/\/cdn\.example\.org\/media\/covers\/a\.webp 1600w" sizes="[^"]+"><img src="https:\/\/cdn\.example\.org\/media\/covers\/a\.jpg" alt="" loading="lazy" decoding="async" width="400" height="225"><\/picture>/);
     const d = (await app.api('GET', '/p/anh-nhe/')).text;
     assert.match(d, /<picture><source type="image\/webp" srcset="[^"]*a-480\.webp 480w[^"]*"[^>]*><img src="[^"]*covers\/a\.jpg" class="cover" alt="Ảnh bìa anh-nhe"/);
     assert.match(d, /screens\/a\/01-480\.webp 480w, https:\/\/cdn\.example\.org\/media\/screens\/a\/01\.webp 1280w/);

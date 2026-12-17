@@ -1,4 +1,4 @@
-# DevOrbit · HANDOFF (cập nhật 2026-12-18, sau Pha 3 — artifact đóng gói ảnh, SEO /p/<slug>/, kiểm link thật)
+# DevOrbit · HANDOFF (cập nhật 2026-12-18, sau Pha 4 — nâng cấp giao diện public)
 
 > Nguồn sự thật chi tiết theo từng mốc: `planning/STATUS.md`. File này chỉ tóm tắt để người/AI sau bắt nhịp nhanh.
 
@@ -9,7 +9,7 @@
 - **(a) Website công khai tĩnh** trên GitHub Pages. Trang này chỉ hiện bản đã được duyệt.
 - **(b) Admin + API** cho chủ sở hữu. Phần này **chỉ chạy trên máy** (`127.0.0.1:4173`), lưu dữ liệu bằng SQLite ở `.local/`, chưa đưa lên mạng.
 
-Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Chưa push Pha 2. Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`. Pha 3: artifact Pages tự chứa ảnh đã duyệt (`assets/`, SHA-256 trong manifest), video ghim commit jsDelivr, URL chuẩn `/p/<slug>/`, `?v=<hash>` cho CSS/JS, meta CSP/referrer, `npm run ops -- check-links` và `smoke --check-external` (đã chạy với mạng thật). **Pha 3 commit cục bộ, chưa push; trang live chưa đăng lại.**
+Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Chưa push Pha 2. Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`. Pha 3: artifact Pages tự chứa ảnh đã duyệt (`assets/`, SHA-256 trong manifest), video ghim commit jsDelivr, URL chuẩn `/p/<slug>/`, `?v=<hash>` cho CSS/JS, meta CSP/referrer, `npm run ops -- check-links` và `smoke --check-external` (đã chạy với mạng thật). Pha 4: `public.js` không còn chặn vẽ (FCP đo được −20…31%), tìm theo công nghệ + chip lọc, nút × và "Hiện tất cả", breadcrumb + JSON-LD, nút chép SHA-256, Lightbox không rác lịch sử + bấm nền để đóng, chế độ `lite` cho máy yếu, minify nhẹ khi build. **Pha 3 và Pha 4 commit cục bộ, chưa push; trang live chưa đăng lại.**
 
 ## 2. Trạng thái hiện tại (đã kiểm 2026-12-17)
 
@@ -24,9 +24,9 @@
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
 - **Test trên máy (Windows, Node v26.14.0):**
-  - `npm test`: 329/329 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`).
-  - `npm run ci` đạt: lint 49 tệp, unit 329/329, trình duyệt Edge 296/296, artifact, quét.
-  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 296/296.
+  - `npm test`: 338/338 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`; Pha 4 `pha4`).
+  - `npm run ci` đạt: lint 51 tệp, unit 338/338, trình duyệt Edge 375/375, artifact, quét.
+  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 374/374.
   - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
 - **CI trên GitHub Actions XANH** từ `3e466f3` (4/4 job, kể cả WebKit Linux). R1 đã đóng: `wait_until` trước bị CSP của WebKit chặn nên không chờ.

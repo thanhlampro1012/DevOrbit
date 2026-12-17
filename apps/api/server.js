@@ -16,6 +16,7 @@ import {
   projectPublic, releaseGate, scopeProgress, findCycle, normalize, esc as h, scanSecrets, cleanUrl, videoSourceOk
 } from '../../packages/domain/rules.js';
 import { packStaticMedia, gitMediaResolver } from '../../packages/domain/media-pack.js';
+import { minifyAsset } from '../../packages/domain/minify.js';
 import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
 import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
@@ -36,7 +37,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   setMediaVariants(config.mediaVariants); // ảnh WebP nhiều cỡ (null => chỉ ảnh gốc)
   setSiteCounter(config.siteProfile.goatcounter); // đếm lượt xem GoatCounter (trống => tắt)
   // Pha 3: ?v=<hash> cho CSS/JS công khai (cache-busting). Tính lại khi build bản tĩnh để luôn khớp nội dung đóng gói.
-  const assetVersions = () => Object.fromEntries(PUBLIC_ASSETS.map(f => [f, createHash('sha256').update(readFileSync(join(PUBLIC_DIR, f))).digest('hex').slice(0, 8)]));
+  const versionsOf = src => Object.fromEntries(Object.entries(src).map(([f, t]) => [f, createHash('sha256').update(t).digest('hex').slice(0, 8)]));
+  const assetVersions = () => versionsOf(Object.fromEntries(PUBLIC_ASSETS.map(f => [f, readFileSync(join(PUBLIC_DIR, f))])));
   setAssetVersions(assetVersions());
   const DB_PATH = dbFile || config.dbFile;
   const store = openStore(DB_PATH, { seed });
@@ -160,7 +162,13 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite), lang });
   }
   function buildStaticSite() {
-    setAssetVersions(assetVersions()); // ?v= khớp đúng nội dung CSS/JS được đóng gói trong lần build này
+    // Pha 4: bản tĩnh dùng CSS/JS đã minify nhẹ; ?v= tính trên ĐÚNG nội dung được đóng gói. Xong (kể cả lỗi) trả lại
+    // phiên bản của tệp gốc cho máy chủ dev đang chạy — nó vẫn phục vụ tệp gốc.
+    const built = Object.fromEntries(PUBLIC_ASSETS.map(f => [f, minifyAsset(f, readFileSync(join(PUBLIC_DIR, f), 'utf8'))]));
+    setAssetVersions(versionsOf(built));
+    try { return buildStaticFiles(built); } finally { setAssetVersions(assetVersions()); }
+  }
+  function buildStaticFiles(built) {
     const base = config.publicBaseUrl, items = publishedItems(), pubs = items.map(x => x.pub);
     const files = new Map();
     // Mỗi ngôn ngữ một cây trang: tiếng Việt ở gốc, tiếng Anh dưới en/ (cùng bản đã duyệt).
@@ -176,7 +184,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       }
     }
     files.set('404.html', render404(base));
-    for (const f of PUBLIC_ASSETS) files.set(f, readFileSync(join(PUBLIC_DIR, f), 'utf8'));
+    for (const f of PUBLIC_ASSETS) files.set(f, built[f]);
     files.set('sitemap.xml', sitemapXml(items));
     files.set('robots.txt', robotsTxt());
     const media = finishStatic(files);

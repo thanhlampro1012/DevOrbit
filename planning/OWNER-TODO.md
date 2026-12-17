@@ -3,11 +3,11 @@
 Chỉ ghi những việc Claude **không tự làm được**: cần tài khoản, quyền, thiết bị thật hoặc quyết định của bạn. Mọi việc khác Claude tự làm.
 Làm sau khi xong hết các pha. Làm xong mục nào thì đánh dấu `[x]` và ghi ngày.
 
-Cập nhật: 2026-12-18 (sau Pha 3)
+Cập nhật: 2026-12-18 (sau Pha 4)
 
 ## 0. Cho phép đăng các pha lên GitHub (quyết định của bạn)
 
-- [ ] Nói với Claude "push" để đẩy các commit Pha 3 trở đi lên `main`. Hiện chúng chỉ nằm trên máy.
+- [ ] Nói với Claude "push" để đẩy các commit Pha 3, Pha 4 trở đi lên `main`. Hiện chúng chỉ nằm trên máy.
 - [ ] Nói với Claude "đăng Pages" để đăng lại trang live bằng artifact mới. Trang mới tự chứa ảnh (không còn đọc từ `raw.githubusercontent.com`), dùng URL `/p/<slug>/` và có `?v=` cho CSS/JS. Hoặc tự chạy theo `docs/05-runbook.md` §6–7:
   ```powershell
   $env:PUBLIC_BASE_URL = "https://thanhlampro1012.github.io/DevOrbit/"
@@ -53,6 +53,10 @@ Lưu ý: lần chạy `npm start` đầu tiên sẽ nâng DB thật từ v6 lên
 
 - [ ] Quét mã QR trên trang sản phẩm bằng điện thoại thật (issue #2).
 - [ ] Tùy chọn: mở site bằng Safari trên iPhone và thử trình đọc màn hình (VoiceOver hoặc NVDA).
+- [ ] Sau khi đăng Pha 4 (R12), thử trên điện thoại thật:
+  - bấm nút "Chép SHA-256" ở trang có bản tải, rồi dán ra chỗ khác xem có đúng mã không;
+  - bấm một chip công nghệ ở cuối trang chủ, xem danh mục có lọc đúng không;
+  - mở ảnh, vuốt qua vài ảnh, rồi bấm Back: trang phải quay về trang trước, không lùi qua từng ảnh.
 
 ## 6. GoatCounter
 

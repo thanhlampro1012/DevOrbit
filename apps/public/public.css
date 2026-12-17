@@ -689,7 +689,8 @@ footer.site a { color:var(--fg); }
 [data-theme="light"] .cosmos > .amb { opacity:.45; }
 [data-theme="light"] body::after { opacity:.07; mix-blend-mode:multiply; }
 [data-theme="light"] header.site::before { background:linear-gradient(180deg,rgba(236,229,214,.9),rgba(236,229,214,0)); }
-html[data-theme="light"]::before, html[data-theme="light"]::after { background:#2a2722; }
+/* Letterbox mở màn ở giao diện sáng: dải giấy sẫm nhẹ (không chớp đen trên nền kem) */
+html[data-theme="light"]::before, html[data-theme="light"]::after { background:var(--bg-deep); box-shadow:0 0 0 1px rgba(var(--ink),.12); }
 [data-theme="light"] .progress { background:linear-gradient(90deg,var(--accent),var(--violet)); box-shadow:none; }
 
 /* Chữ: tiêu đề mực đậm → xanh mực; nhãn nhỏ, tiêu đề khi rê chuột dùng xanh mực */
@@ -759,3 +760,59 @@ html[data-theme="light"]::before, html[data-theme="light"]::after { background:#
 @media (forced-colors: active) { .cosmos canvas.atlas { display:none !important; } }
 /* public.js gắn tạm lúc đổi giao diện: màu đổi ngay, không chạy transition */
 .theme-swap *, .theme-swap *::before, .theme-swap *::after { transition:none !important; }
+
+/* ---------- Pha 4 · tìm kiếm, chip công nghệ, breadcrumb, chép SHA-256, dự phòng ảnh lỗi, máy yếu ---------- */
+/* Máy yếu / Tiết kiệm dữ liệu (public.js gắn html.lite): nền đứng yên — không hạt phim chạy, không cực quang trôi */
+html.lite body::after, html.lite .aurora { animation:none; }
+html.lite .aurora { will-change:auto; }
+/* Ô tìm có nút × bên trong (nút chỉ hiện khi có chữ); ẩn nút xóa gốc của trình duyệt để không thành hai nút */
+.q-wrap { position:relative; display:flex; flex:1 1 200px; max-width:100%; }
+.search .q-wrap input { flex:1 1 auto; min-width:0; padding-right:52px; }
+.search input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; appearance:none; }
+.search .q-clear { position:absolute; right:1px; top:50%; translate:0 -50%; width:44px; min-width:44px; height:44px; min-height:44px; padding:0;
+  border-radius:50%; border-color:transparent; background:none; box-shadow:none; color:var(--muted); -webkit-backdrop-filter:none; backdrop-filter:none; }
+.search .q-clear:hover { transform:none; color:var(--fg-strong); background-color:rgba(143,188,249,.14); box-shadow:none; border-color:transparent; }
+.search .q-clear:active { transform:none; }
+.search .q-clear[hidden] { display:none; }
+.q-clear svg, .copy-sha svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+/* Trạng thái trống: lời nhắn + nút đưa về đủ danh sách */
+.empty:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:18px 20px; border-radius:18px; border:1px dashed var(--line); }
+/* Chip công nghệ bấm được (khi có JS): vùng chạm 44px, trạng thái đang chọn rõ bằng nền đặc + dấu chấm, không chỉ bằng màu */
+/* Bấm chip => cuộn tới danh mục: tiêu đề dừng dưới thanh menu dính, không bị che */
+#danh-muc { scroll-margin-top:96px; }
+.tech-hint { margin:0 0 14px; color:var(--muted); font-size:.9rem; }
+.about .chips li:has(> .chip-q) { padding:0; background:none; box-shadow:none; }
+.chip-q { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:6px 14px; border-radius:10px; cursor:pointer;
+  font:500 .85rem/1.4 ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace; color:var(--fg-strong);
+  background:rgba(var(--tone, 83,155,245),.12); border:0; box-shadow:inset 0 0 0 1px rgba(var(--tone, 83,155,245),.35); transition:background-color .2s, box-shadow .2s; }
+.chip-q:hover { background:rgba(var(--tone, 83,155,245),.22); box-shadow:inset 0 0 0 1px rgba(var(--tone, 83,155,245),.6); }
+.chip-q[aria-pressed="true"] { background:var(--accent-strong); color:var(--accent-fg); box-shadow:inset 0 0 0 1px rgba(255,255,255,.35), 0 6px 18px -8px rgba(83,155,245,.8); }
+.chip-q[aria-pressed="true"]::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+.chip-q[aria-pressed="true"] .n { color:inherit; opacity:.9; }
+/* Breadcrumb: một dòng gọn trên hero; chữ dài xuống dòng, không tràn ngang */
+.crumb { position:relative; z-index:1; margin:4px 0 14px; font-size:.88rem; }
+.crumb ol { display:flex; flex-wrap:wrap; align-items:center; gap:2px 0; margin:0; padding:0; list-style:none; }
+.crumb li { display:inline-flex; align-items:center; min-width:0; color:var(--muted); }
+.crumb li + li::before { content:""; width:6px; height:6px; margin:0 10px; border-top:1.5px solid currentColor; border-right:1.5px solid currentColor; rotate:45deg; opacity:.7; }
+.crumb a { display:inline-flex; align-items:center; min-height:44px; color:var(--link); text-decoration:none; overflow-wrap:anywhere; }
+.crumb a:hover { text-decoration:underline; text-underline-offset:3px; }
+.crumb [aria-current] { color:var(--fg-strong); font-weight:600; overflow-wrap:anywhere; }
+/* Nút chép SHA-256 cạnh mã băm (chỉ khi có JS) */
+.copy-sha { display:inline-flex; align-items:center; gap:6px; min-height:36px; margin:6px 0 2px; padding:6px 12px; border-radius:999px; cursor:pointer;
+  font:inherit; font-size:.8rem; font-weight:600; line-height:1.2; color:var(--fg-strong); background:var(--glass); border:1px solid var(--glass-edge); }
+.sha-cell { min-width:0; }
+.copy-sha { white-space:nowrap; }
+.copy-sha:hover { border-color:rgba(143,188,249,.6); }
+.copy-sha[hidden] { display:none; }
+/* Ảnh không tải được: ô dự phòng có hoa văn nhẹ thay cho biểu tượng ảnh vỡ */
+img.broken { opacity:0; }
+.img-fail { background:repeating-linear-gradient(-45deg, rgba(143,188,249,.08) 0 10px, rgba(143,188,249,.02) 10px 20px), var(--surface); }
+.media.img-fail { aspect-ratio:16/9; border-radius:16px; }
+a.video-poster.failed .play { white-space:normal; text-align:center; }
+@media (forced-colors: active) {
+  .chip-q[aria-pressed="true"] { outline:2px solid Highlight; forced-color-adjust:auto; }
+  .crumb li + li::before { border-color:CanvasText; }
+  img.broken { opacity:1; }
+}
+[data-theme="light"] .search .q-clear:hover { background-color:rgba(var(--ink),.08); }
+[data-theme="light"] .img-fail { background:repeating-linear-gradient(-45deg, rgba(var(--ink),.07) 0 10px, rgba(var(--ink),.02) 10px 20px), var(--surface); }

@@ -29,7 +29,7 @@ async function publish(slug, content, media = []) {
   return id;
 }
 await publish('happy-meal', {
-  name: 'Happy Meal', summary: 'Chọn món ăn nhanh theo khu vực', platform: 'web', status: 'released', featured: true,
+  name: 'Happy Meal', summary: 'Chọn món ăn nhanh theo khu vực', platform: 'web', status: 'released', featured: true, stack: ['TypeScript', 'React'],
   demo: 'https://dl.example.org/app', cover: 'https://cdn.example.org/cover.png',
   video: 'abcdefghijk', videoDuration: 30, poster: 'https://cdn.example.org/poster.png', category: 'Ứng dụng', videoCaption: 'Lọc khu vực, quay món.',
   features: ['Lọc theo quận', 'Quay ngẫu nhiên'], description: longText,
@@ -40,7 +40,7 @@ await publish('happy-meal', {
   { kind: 'image', url: 'https://cdn.example.org/s3.png', description: 'Màn hình lịch sử' }
 ]);
 await publish('desktop-pet', {
-  name: 'Desktop Pet', summary: 'Thú cưng trên màn hình Windows', platform: 'windows', status: 'beta',
+  name: 'Desktop Pet', summary: 'Thú cưng trên màn hình Windows', platform: 'windows', status: 'beta', stack: ['Rust', 'Win32'],
   downloads: [
     { os: 'windows', arch: 'x64', version: '1.0.0', channel: 'stable', url: 'https://dl.example.org/pet-1.0.exe', sha256: 'a'.repeat(64), size: 5242880, date: '2026-12-01' },
     { os: 'windows', arch: 'arm64', version: '1.1.0-beta', channel: 'beta', url: 'https://github.com/o/pet/releases/download/v1.1/pet-arm.exe' }

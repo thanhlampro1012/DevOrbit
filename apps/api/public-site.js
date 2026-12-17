@@ -34,7 +34,10 @@ const T = {
     tocImages: 'Ảnh', highlights: 'Lợi ích', intro: 'Giới thiệu', start: 'Bắt đầu', faqShort: 'Hỏi đáp', getStarted: 'Cách bắt đầu',
     reqs: 'Yêu cầu máy', limits: 'Giới hạn hiện tại', faq: 'Câu hỏi thường gặp', changelog: 'Thay đổi phiên bản', share: 'Chia sẻ', link: 'Đường dẫn',
     shareBtn: 'Chia sẻ / sao chép', copied: 'Đã sao chép', updated: 'Cập nhật', pnNav: 'Sản phẩm trước và tiếp theo', related: 'Sản phẩm liên quan',
-    lost: 'Lạc quỹ đạo', gone: 'Trang không tồn tại hoặc đã bị gỡ.', home: 'Về trang chủ', notFound: 'Không tìm thấy'
+    lost: 'Lạc quỹ đạo', gone: 'Trang không tồn tại hoặc đã bị gỡ.', home: 'Về trang chủ', notFound: 'Không tìm thấy',
+    crumb: 'Vị trí trang', crumbHome: 'Trang chủ', clearQ: 'Xóa từ khóa', showAll: 'Xóa bộ lọc · Hiện tất cả', techHint: 'Bấm một công nghệ để lọc danh mục',
+    copySha: 'Chép SHA-256', copiedSha: 'Đã chép', selectedSha: 'Đã chọn — nhấn Ctrl+C', selected: 'Đã chọn — nhấn Ctrl+C để chép',
+    videoFail: 'Không phát được video ở đây — mở ở nguồn'
   },
   en: {
     skip: 'Skip to content', brandSub: ' — a showcase of things I build', mainNav: 'Main navigation', products: 'Products',
@@ -54,7 +57,10 @@ const T = {
     tocImages: 'Screenshots', highlights: 'Highlights', intro: 'Overview', start: 'Get started', faqShort: 'FAQ', getStarted: 'Getting started',
     reqs: 'System requirements', limits: 'Current limitations', faq: 'Frequently asked questions', changelog: 'Changelog', share: 'Share', link: 'Link',
     shareBtn: 'Share / copy', copied: 'Copied', updated: 'Updated', pnNav: 'Previous and next product', related: 'Related products',
-    lost: 'Lost in orbit', gone: 'This page does not exist or has been removed.', home: 'Back to home', notFound: 'Not found'
+    lost: 'Lost in orbit', gone: 'This page does not exist or has been removed.', home: 'Back to home', notFound: 'Not found',
+    crumb: 'Breadcrumb', crumbHome: 'Home', clearQ: 'Clear search', showAll: 'Clear filters · Show all', techHint: 'Pick a technology to filter the catalog',
+    copySha: 'Copy SHA-256', copiedSha: 'Copied', selectedSha: 'Selected — press Ctrl+C', selected: 'Selected — press Ctrl+C to copy',
+    videoFail: 'The video cannot play here — open it at the source'
   }
 };
 const L = lang => (lang === 'en' ? 'en' : 'vi');
@@ -158,6 +164,9 @@ function ghProfile(base) {
 // path: đường dẫn trang không kèm tiền tố ngôn ngữ => canonical, hreflang và nút đổi ngôn ngữ (alt=false: trang không có bản kia).
 // Nút sáng/tối: hidden khi tắt JS (không thành nút vô tác dụng); public.js bật và gắn nhãn theo giao diện hiện tại.
 // Hai biểu tượng SVG, CSS chỉ hiện một: đang tối => mặt trời (bấm để sáng), đang sáng => mặt trăng.
+// Biểu tượng điều khiển: SVG nét đồng nhất (stroke 2, đầu tròn), không emoji.
+const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/></svg>';
 const THEME_BTN = (t) => `<button class="theme" type="button" hidden aria-label="${t.toLight}" data-light="${t.toLight}" data-dark="${t.toDark}">`
   + '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>'
   + '<svg class="moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.6A8.3 8.3 0 0 1 9.4 4a8.3 8.3 0 1 0 10.6 10.6z"/></svg></button>';
@@ -178,14 +187,15 @@ function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'i
     `<meta name="twitter:title" content="${h(title)}"><meta name="twitter:description" content="${h(desc)}">`,
     image ? `<meta name="twitter:image" content="${h(image)}">` : '',
     // JSON-LD: escape "<" để chuỗi không đóng được thẻ script.
-    jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''
+    // Nhiều khối (ứng dụng + breadcrumb): mỗi khối một thẻ script riêng.
+    ...[].concat(jsonLd || []).map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`)
   ].filter(Boolean).join('\n');
-  // blocking="render" (Chromium): trang đích chỉ vẽ khi public.js đã chạy => handler pagereveal có mặt trước khi chuyển cảnh
-  // bắt đầu/bị hủy (không còn promise bị reject mà chưa ai xử lý). Trình duyệt khác bỏ qua thuộc tính, vẫn là defer.
+  // Pha 4: public.js (defer) KHÔNG chặn vẽ nữa. Handler pagereveal/pageswap nằm trong theme.js — script chặn rất nhỏ trong <head>,
+  // nên vẫn có mặt trước lần vẽ đầu (bắt reject của 3 promise chuyển cảnh => không lỗi console ViewTransition).
   return `<!doctype html><html lang="${L(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${meta}
 ${FAVICON}
-<link rel="stylesheet" href="${h(assetUrl(base, 'public.css'))}"><script src="${h(assetUrl(base, 'theme.js'))}"></script><script src="${h(assetUrl(base, 'public.js'))}" defer blocking="render"></script>${preview ? '' : prefetchRules(base)}</head>
+<link rel="stylesheet" href="${h(assetUrl(base, 'public.css'))}"><script src="${h(assetUrl(base, 'theme.js'))}"></script><script src="${h(assetUrl(base, 'public.js'))}" defer></script>${preview ? '' : prefetchRules(base)}</head>
 <body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}${COUNTER && !preview ? ` data-gc="${h(COUNTER + '/count')}"` : ''}><a class="skip" href="#main">${t.skip}</a>
 <div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
@@ -220,6 +230,10 @@ const TECH = [
     ['Tailwind CSS', /tailwind/i], ['PWA', /\bpwa\b/i], ['IndexedDB', /indexeddb|dexie/i], ['Firebase', /firebase/i], ['Supabase', /supabase/i]]],
   ['Ứng dụng máy tính', [['Rust', /\brust\b/i], ['C# / .NET', /c#|\.net\b/i], ['WPF', /\bwpf\b/i], ['Win32', /win32/i], ['Direct2D', /direct2d/i], ['macOS AppKit', /appkit/i]]],
   ['Game', [['Godot', /godot/i], ['GDScript', /gdscript/i], ['GDShader', /gdshader/i]]]];
+// Tên công nghệ chuẩn (đúng chữ trên chip) mà một sản phẩm dùng — đưa vào chỉ mục tìm để bấm chip là lọc đúng.
+export function techNames(p) {
+  return TECH.flatMap(([, list]) => list.filter(([, re]) => (p.stack || []).some(s => re.test(s))).map(([name]) => name));
+}
 export function techGroups(items) {
   return TECH.map(([group, list]) => [group, list.map(([name, re]) => [name, items.filter(p => (p.stack || []).some(s => re.test(s))).length])
     .filter(([, n]) => n).sort((a, b) => b[1] - a[1])]).filter(([, l]) => l.length);
@@ -236,9 +250,9 @@ function aboutBlock(items, profile, lang = 'vi') {
   const t = T[L(lang)], groups = techGroups(items), about = (L(lang) === 'en' && profile?.en?.about?.length ? profile.en.about : profile?.about) || [];
   if (!groups.length && !about.length) return '';
   const tech = groups.length ? `<div class="tech">${groups.map(([g, l]) => `<div><h3>${h(g === 'Ứng dụng máy tính' ? t.desktop : g)}</h3><ul class="chips">${l.map(([name, n]) =>
-    `<li>${h(name)} <span class="n">${t.projects(n)}</span></li>`).join('')}</ul></div>`).join('')}</div>` : '';
+    `<li data-q="${h(name)}">${h(name)} <span class="n">${t.projects(n)}</span></li>`).join('')}</ul></div>`).join('')}</div>` : '';
   return `<section class="about" aria-labelledby="ve-minh"><h2 id="ve-minh">${about.length ? t.aboutMe : t.techUsed}</h2>
-    ${bio(about)}${tech}</section>`;
+    ${bio(about)}${tech ? `<p class="tech-hint" hidden>${t.techHint}</p>` + tech : ''}</section>`;
 }
 // Liên hệ: chỉ link chủ dự án tự khai (https/mailto đã kiểm ở config).
 function contactList(contacts, lang = 'vi') {
@@ -267,7 +281,7 @@ const SZ = { card: '(min-width:1000px) 540px, (min-width:640px) 50vw, 92vw', blu
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
 function card(p, base, extra = '', linkAttr = '', cls = '', lang = 'vi') {
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
-  return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? pic(p.cover, ' alt="" loading="lazy" width="400" height="225"', SZ.card) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
+  return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? pic(p.cover, ' alt="" loading="lazy" decoding="async" width="400" height="225"', SZ.card) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
     <h3><a href="${h(link(base, lang, pPath(p.slug)))}"${linkAttr}>${h(p.name)}</a></h3>
     <p>${h(p.summary)}</p>
     ${specLine(p, lang)}<p>${badge(platformLabel(p.platform, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)}</p></li>`;
@@ -276,14 +290,14 @@ function card(p, base, extra = '', linkAttr = '', cls = '', lang = 'vi') {
 // Banner "Nổi bật" kiểu poster phim: nền là chính ảnh bìa phóng lớn + làm mờ (trải hết bề ngang), ảnh bìa nét đứng nguyên
 // tỉ lệ 16:9 (bìa có chữ — không cắt). Vẫn là .card: dùng chung link phủ cả khối, viền focus, ảnh bìa bay khi chuyển trang.
 // "Xem chi tiết" chỉ là hình dáng nút (aria-hidden) nằm dưới link phủ => bấm vào đâu cũng mở trang sản phẩm.
-function poster(p, base, cls = '', lang = 'vi') {
-  return `<div class="card poster tone-${h(p.tone || 'blue')}${cls}">${p.cover ? `<div class="poster-bg" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" width="400" height="225"', SZ.blur)}</div>` : ''}
+function poster(p, base, cls = '', lang = 'vi', first = false) {
+  return `<div class="card poster tone-${h(p.tone || 'blue')}${cls}">${p.cover ? `<div class="poster-bg" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" decoding="async" width="400" height="225"', SZ.blur)}</div>` : ''}
     <div class="poster-body">${p.category ? `<p class="eyebrow">${h(p.category)}</p>` : ''}
     <h3><a href="${h(link(base, lang, pPath(p.slug)))}">${h(p.name)}</a></h3>
     <p class="poster-sum">${h(p.summary)}</p>
     <p>${badge(platformLabel(p.platform, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)}</p>
     <span class="btn primary" aria-hidden="true">${T[L(lang)].viewDetails}</span></div>
-    <div class="media">${p.cover ? pic(p.cover, ' alt="" width="1600" height="900"', SZ.poster) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div></div>`;
+    <div class="media">${p.cover ? pic(p.cover, first ? ' alt="" fetchpriority="high" width="1600" height="900"' : ' alt="" decoding="async" width="1600" height="900"', SZ.poster) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div></div>`;
 }
 // Lưới bento (màn rộng, 6 cột): hàng 2 thẻ lớn (3+3) xen hàng 3 thẻ nhỏ (2+2+2), luôn lấp kín hàng cuối.
 // Kích thước tính theo đủ danh sách; khi đang lọc (một số thẻ ẩn) lưới mang .flat => trở về cột đều.
@@ -314,7 +328,8 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   // Ghim tối đa FEATURE_MAX sản phẩm lên khối "Nổi bật" (ngang hàng nhau, banner thứ hai đảo bên ảnh/chữ).
   const featured = sorted.filter(p => p.featured).slice(0, FEATURE_MAX);
   const nq = staticSite ? '' : normalize(q || '');
-  const key = p => normalize(`${p.name} ${p.summary} ${p.category}`);
+  // Pha 4: chỉ mục tìm có cả công nghệ (stack + tên chuẩn của chip "Công nghệ đã dùng") => tìm "Rust", ".NET", "Godot" ra ngay.
+  const key = p => normalize(`${p.name} ${p.summary} ${p.category} ${(p.stack || []).join(' ')} ${techNames(p).join(' ')}`);
   const inCat = sorted.filter(p => !cat || p.platform === cat);
   const hit = p => !nq || key(p).includes(nq);
   const shown = inCat.filter(hit).length;
@@ -333,15 +348,15 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   const released = items.filter(p => p.status === 'released').length;
   const stats = items.length ? `<ul class="stats" aria-label="${t.overview}"><li><b>${items.length}</b>${t.nProducts}</li><li><b>${present.size}</b>${t.nPlatforms}</li>${released ? `<li><b>${released}</b>${t.nReleased}</li>` : ''}</ul>` : '';
   const body = `<section class="hero${items.length ? ' orbiting' : ''}">${items.length ? productOrbits(items, base, lang) : ORBITS}<p class="eyebrow">${t.eyebrow}</p><h1 class="glow-title">${h(author || t.products)}</h1><p class="role">${h((L(lang) === 'en' && profile?.en?.tagline) || profile?.tagline || t.defaultRole)}</p>${contactList(profile?.contacts, lang)}${stats}<span class="cue" aria-hidden="true"></span></section>
-  ${featured.length && !cat && !q ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">${t.featured}</h2>${featured.map((p, i) => poster(p, base, i % 2 ? ' alt' : '', lang)).join('')}</section>` : ''}
+  ${featured.length && !cat && !q ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">${t.featured}</h2>${featured.map((p, i) => poster(p, base, i % 2 ? ' alt' : '', lang, i === 0)).join('')}</section>` : ''}
   <section aria-labelledby="danh-muc"><h2 id="danh-muc">${t.catalog}</h2>
   <nav aria-label="${t.filterBy}"><ul class="filters">${filters}</ul></nav>
   <form class="search" method="get" action="${h(link(base, lang, catPath(cat)))}" role="search" data-live${staticSite ? ' hidden' : ''}>
-    <label for="q">${t.search}<kbd class="kbd" aria-hidden="true">/</kbd></label><input id="q" name="q" type="search" value="${h(q)}" maxlength="80" autocomplete="off" aria-keyshortcuts="/">
+    <label for="q">${t.search}<kbd class="kbd" aria-hidden="true">/</kbd></label><span class="q-wrap"><input id="q" name="q" type="search" value="${h(q)}" maxlength="80" autocomplete="off" aria-keyshortcuts="/"><button type="button" class="q-clear" aria-label="${t.clearQ}" title="${t.clearQ}" hidden>${ICON_X}</button></span>
     <button type="submit">${t.searchBtn}</button></form>
   <p class="count" role="status" data-total="${items.length}" data-unit="${t.nProducts}">${shown} / ${items.length} ${t.nProducts}</p>
   ${inCat.length ? `<ul class="grid bento${shown < inCat.length ? ' flat' : ''}">${inCat.map(p => card(p, base, ` data-k="${h(key(p))}"${hit(p) ? '' : ' hidden'}`, '', dupOf(p) ? ' b-s dup' : ' b-' + sizes[si++], lang)).join('')}</ul>` : ''}
-  <p class="empty"${shown ? ' hidden' : ''}>${t.empty}</p>
+  <p class="empty"${shown ? ' hidden' : ''}>${t.empty} <a class="btn ghost show-all" href="${h(link(base, lang, '/'))}#danh-muc">${t.showAll}</a></p>
   </section>
   ${!cat && !q ? devLog(items, base, 6, lang) + aboutBlock(items, profile, lang) : ''}`;
   const desc = items.length ? t.desc(items.length, author) : t.none;
@@ -376,8 +391,8 @@ function videoBlock(p, t) {
   const dur = fmtDuration(p.videoDuration);
   // Không iframe/video khi tải trang: chỉ poster + link. JS thay bằng trình phát sau khi khách bấm.
   return `<section id="video" aria-labelledby="video-h"><h2 id="video-h">${t.demoVideo}${dur ? ` <small>(${dur})</small>` : ''}</h2>
-    <a class="video-poster" data-ev="video_start" href="${h(sourceUrl)}" data-video="${h(p.video)}" data-title="${h(p.name)}" rel="noopener noreferrer">
-      ${p.poster ? pic(p.poster, ` alt="${h(t.videoPreview(p.name))}" loading="lazy" width="800" height="450"`, SZ.first) : ''}
+    <a class="video-poster" data-ev="video_start" href="${h(sourceUrl)}" data-video="${h(p.video)}" data-title="${h(p.name)}" data-fail="${h(t.videoFail)}" rel="noopener noreferrer">
+      ${p.poster ? pic(p.poster, ` alt="${h(t.videoPreview(p.name))}" loading="lazy" decoding="async" width="800" height="450"`, SZ.first) : ''}
       <span class="play">${t.play}</span></a>
     <p><a href="${h(sourceUrl)}" data-ev="video_start" rel="noopener noreferrer">${t.openVideo}</a></p>
     ${p.videoCaption ? `<details><summary>${t.transcript}</summary><p>${h(p.videoCaption)}</p></details>` : ''}
@@ -388,10 +403,10 @@ function galleryBlock(p, t) {
   if (!p.media.length) return '';
   const n = p.media.length;
   // Ảnh đầu lớn trải hết bề ngang, các ảnh còn lại xếp một dải đều bên dưới (c<số ảnh còn lại> => số cột, không ảnh lẻ hàng).
-  const thumbs = p.media.map((m, i) => `<li><a id="thumb-${i + 1}" href="#anh-${i + 1}">${pic(m.url, ` alt="${h(m.description)}" loading="lazy" width="${i ? 320 : 1600}" height="${i ? 180 : 900}"`, i ? SZ.thumb : SZ.first)}</a></li>`).join('');
+  const thumbs = p.media.map((m, i) => `<li><a id="thumb-${i + 1}" href="#anh-${i + 1}">${pic(m.url, ` alt="${h(m.description)}" loading="lazy" decoding="async" width="${i ? 320 : 1600}" height="${i ? 180 : 900}"`, i ? SZ.thumb : SZ.first)}</a></li>`).join('');
   // Lightbox bằng :target — chạy cả khi tắt JS. JS thêm phím ←/→/Esc, vuốt và trả focus.
   const boxes = p.media.map((m, i) => `<div class="lightbox" id="anh-${i + 1}" role="dialog" aria-modal="true" aria-label="${t.image} ${i + 1}/${n}: ${h(m.description)}" data-thumb="thumb-${i + 1}">
-      <figure>${pic(m.url, ` alt="${h(m.description)}" loading="lazy"`, SZ.box)}<figcaption>${h(m.description)} · ${i + 1}/${n}</figcaption></figure>
+      <figure>${pic(m.url, ` alt="${h(m.description)}" loading="lazy" decoding="async"`, SZ.box)}<figcaption>${h(m.description)} · ${i + 1}/${n}</figcaption></figure>
       <nav class="lb-nav">${i > 0 ? `<a class="lb-prev" href="#anh-${i}">${t.prev}</a>` : ''}
       <a class="lb-close" href="#thumb-${i + 1}">${t.close}</a>${i < n - 1 ? `<a class="lb-next" href="#anh-${i + 2}">${t.next}</a>` : ''}</nav></div>`).join('');
   return `<section id="gallery" aria-labelledby="gallery-h"><h2 id="gallery-h">${t.gallery}</h2><ul class="thumbs c${Math.min(n - 1, 9)}">${thumbs}</ul>${boxes}</section>`;
@@ -403,7 +418,7 @@ function downloadsBlock(downloads, t) {
     <td data-label="${t.platform}">${h(OS_LABEL[d.os] || d.os)} · ${h(d.arch)}</td><td data-label="${t.version}">${h(d.version)} ${d.channel === 'beta' ? badge(t.beta, 'st-beta') : ''}</td>
     <td data-label="${t.size}">${h(fmtSize(d.size))}</td><td data-label="${t.date}">${h(d.date)}</td>
     <td data-label="${t.dl}"><a class="btn" data-ev="download_click" href="${h(d.url)}" rel="noopener noreferrer">${t.dl}${d.label ? ' · ' + h(d.label) : ''}</a>${d.viaGithubReleases ? `<br><small>${t.viaGh}</small>` : ''}</td>
-    <td data-label="SHA-256">${d.sha256 ? `<code class="sha">${h(d.sha256)}</code><br><small>${t.shaNote}</small>` : `<small>${t.notProvided}</small>`}</td></tr>`).join('');
+    <td data-label="SHA-256">${d.sha256 ? `<div class="sha-cell"><code class="sha">${h(d.sha256)}</code> <button type="button" class="copy-sha" data-sha="${h(d.sha256)}" data-done="${t.copiedSha}" data-sel="${t.selectedSha}" hidden>${ICON_COPY}<span aria-live="polite">${t.copySha}</span></button><br><small>${t.shaNote}</small></div>` : `<small>${t.notProvided}</small>`}</td></tr>`).join('');
   return `<section id="tai" aria-labelledby="tai-h"><h2 id="tai-h">${t.downloads}</h2>
     <div class="table-wrap"><table><thead><tr><th scope="col">${t.platform}</th><th scope="col">${t.version}</th><th scope="col">${t.size}</th><th scope="col">${t.date}</th><th scope="col">${t.dl}</th><th scope="col">SHA-256</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
@@ -428,7 +443,7 @@ function specsBlock(p, lang = 'vi') {
 function pnLink(p, base, dir, lang = 'vi') {
   const href = h(link(base, lang, pPath(p.slug)));
   const attrs = dir === 'next' ? `href="${href}" rel="next" aria-keyshortcuts="ArrowRight"` : `rel="prev" aria-keyshortcuts="ArrowLeft" href="${href}"`;
-  return `<a ${attrs} class="pn-${dir} tone-${h(p.tone || 'blue')}">${p.cover ? pic(p.cover, ' alt="" loading="lazy" width="160" height="90"', SZ.pn) : ''}<span><small>${dir === 'next' ? T[L(lang)].pnNext : T[L(lang)].pnPrev}</small><b>${h(p.name)}</b></span></a>`;
+  return `<a ${attrs} class="pn-${dir} tone-${h(p.tone || 'blue')}">${p.cover ? pic(p.cover, ' alt="" loading="lazy" decoding="async" width="160" height="90"', SZ.pn) : ''}<span><small>${dir === 'next' ? T[L(lang)].pnNext : T[L(lang)].pnPrev}</small><b>${h(p.name)}</b></span></a>`;
 }
 
 // ---------- Trang chi tiết ----------
@@ -452,6 +467,11 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
     ...(oses.length ? { operatingSystem: oses.join(', ') } : pub.platform === 'web' ? { operatingSystem: 'Web' } : {}),
     ...(author ? { author: { '@type': 'Person', name: author } } : {}),
     ...(pub.cover ? { image: pub.cover } : {}) };
+  // Breadcrumb: Trang chủ / <Nền tảng> / <Tên> — cùng dữ liệu cho nav hiển thị và JSON-LD BreadcrumbList.
+  const crumbs = [[t.crumbHome, link(base, lang, '/')], [platformLabel(pub.platform, lang), link(base, lang, `/c/${pub.platform}/`)], [pub.name, url]];
+  const crumbNav = `<nav class="crumb" aria-label="${t.crumb}"><ol>${crumbs.map(([n, u], i) => `<li>${i < 2 ? `<a href="${h(u)}">${h(n)}</a>` : `<span aria-current="page">${h(n)}</span>`}</li>`).join('')}</ol></nav>`;
+  const crumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
   // Mục lục dính: chỉ các mục thật sự có trên trang; ít hơn 3 mục thì không cần.
   const tocItems = [
     pub.video && ['video', 'Video'], pub.media.length && ['gallery', t.tocImages], pub.features.length && ['loi-ich', t.highlights], ['gioi-thieu', t.intro],
@@ -461,9 +481,10 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   // Nút chính dính đáy màn hình trên điện thoại (cùng link, cùng sự kiện đo với nút ở hero).
   const dock = cta ? `<div class="dock"><a class="btn primary"${CTA_EVENT[cta.kind] ? ` data-ev="${CTA_EVENT[cta.kind]}"` : ''} href="${h(cta.href)}"${cta.kind === 'video' ? '' : ' rel="noopener noreferrer"'}>${h(ctaText(cta, lang))}</a></div>` : '';
   const body = `<article class="product">
-  ${pub.cover ? `<div class="backdrop" aria-hidden="true">${pic(pub.cover, ' alt="" width="1600" height="900"', SZ.blur)}</div>` : ''}
+  ${crumbNav}
+  ${pub.cover ? `<div class="backdrop" aria-hidden="true">${pic(pub.cover, ' alt="" decoding="async" width="1600" height="900"', SZ.blur)}</div>` : ''}
   <header class="p-hero">
-    ${pub.cover ? pic(pub.cover, ` class="cover" alt="${h(t.coverOf(pub.name))}" width="1600" height="900"`, SZ.hero) : ''}
+    ${pub.cover ? pic(pub.cover, ` class="cover" alt="${h(t.coverOf(pub.name))}" fetchpriority="high" width="1600" height="900"`, SZ.hero) : ''}
     <p>${badge(platformLabel(pub.platform, lang))} ${badge(statusLabel(pub.status, lang), 'st-' + pub.status)}${pub.category && pub.category.toLowerCase() !== platformLabel(pub.platform, lang).toLowerCase() ? ' ' + badge(pub.category, 'cat') : ''}</p>
     <h1>${h(pub.name)}</h1>
     <p class="lead">${h(pub.summary)}</p>
@@ -483,13 +504,13 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   ${pub.changelog.length ? folded('thay-doi', t.changelog, `<ul>${pub.changelog.map(c => `<li>${c.version ? `<strong>${h(c.version)}</strong>` : ''}${c.version && c.date ? ' · ' : ''}${c.date ? `<time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''} — ${h(c.notes)}</li>`).join('')}</ul>`) : ''}
   <section aria-labelledby="chia-se"><h2 id="chia-se">${t.share}</h2>
     <label for="share-url">${t.link}</label> <input id="share-url" class="share-url" readonly value="${h(url)}">
-    <button type="button" class="share-btn" data-ev="share" data-url="${h(url)}" data-title="${h(pub.name)}" data-done="${t.copied}" hidden>${t.shareBtn}</button></section>
+    <button type="button" class="share-btn" data-ev="share" data-url="${h(url)}" data-title="${h(pub.name)}" data-done="${t.copied}" data-sel="${t.selected}" aria-live="polite" hidden>${t.shareBtn}</button></section>
   ${rev && !preview && /^\d{4}-\d{2}-\d{2}/.test(String(rev.approved_at || '')) ? `<p class="rev"><small>${t.updated} ${h(fmtDate(String(rev.approved_at).slice(0, 10), lang))}</small></p>` : ''}
   ${dock}
   </article>
   ${next ? `<nav class="pn" aria-label="${t.pnNav}">${prev && prev.slug !== next.slug ? pnLink(prev, base, 'prev', lang) : ''}${pnLink(next, base, 'next', lang)}</nav>` : ''}
   ${moreRelated.length ? `<section aria-labelledby="lien-quan"><h2 id="lien-quan">${t.related}</h2><ul class="grid${moreRelated.length === 1 ? ' one' : moreRelated.length === 2 ? ' c2' : ''}">${moreRelated.map(p => card(p, base, '', '', '', lang)).join('')}</ul></section>` : ''}`;
-  return shell({ title: `${pub.name} · ${author || 'DevOrbit'}`, desc: pub.summary, path: pPath(pub.slug), base, image: pub.cover || '', jsonLd, body, preview,
+  return shell({ title: `${pub.name} · ${author || 'DevOrbit'}`, desc: pub.summary, path: pPath(pub.slug), base, image: pub.cover || '', jsonLd: [jsonLd, crumbLd], body, preview,
     analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null, tone: pub.tone || 'blue', author, lang });
 }
 

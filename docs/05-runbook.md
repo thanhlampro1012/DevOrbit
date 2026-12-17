@@ -1,4 +1,4 @@
-# DevOrbit · Runbook vận hành (M7.1 → Pha 3, cập nhật 2026-12-18)
+# DevOrbit · Runbook vận hành (M7.1 → Pha 4, cập nhật 2026-12-18)
 
 Dành cho chủ dự án vận hành DevOrbit trên máy Windows. Mọi lệnh dùng PowerShell, chạy từ thư mục gốc repo.
 `deploy` chỉ đưa bản đã duyệt vào **staging cục bộ** (`dist/staging/live`). Lệnh duy nhất đẩy lên Internet là `npm run pages -- --push`, chỉ chạy khi chủ dự án đồng ý (mục 7).
@@ -241,6 +241,7 @@ Server làm gì với mỗi request:
 ## 7c. Nội dung trang: ảnh WebP, video demo, nhật ký thay đổi, hồ sơ (M10)
 
 - **Ảnh nhẹ (WebP nhiều cỡ):** sau khi thêm hoặc đổi ảnh JPG trong `media/covers`, `media/screens` hay poster trong `media/videos`, chạy `python scripts/media_variants.py`. Lệnh này tạo bản `-480.webp`, `-960.webp` và `.webp` cỡ gốc (chất lượng 86), rồi ghi `media/variants.json`. Chỉ kiểm tra mà không ghi: `python scripts/media_variants.py --check`. Test repo sẽ báo lỗi nếu thiếu bản WebP. Bản Pages đóng gói ảnh vào artifact (mục 6), nên chỉ cần ảnh có trong `media/` của máy build. Trang local (`npm start`) vẫn đọc ảnh từ `raw.githubusercontent.com`, nên muốn xem local thì vẫn phải push. Ảnh không có trong manifest vẫn hiện bằng `<img>` thường.
+- **CSS/JS công khai (Pha 4):** sửa `apps/public/public.css`, `public.js`, `theme.js` bản gốc (có chú thích). Lệnh build artifact tự minify nhẹ (bỏ chú thích, khoảng trắng; không đổi tên biến) và gắn `?v=<8 ký tự SHA-256 của tệp đã minify>`. `npm start` vẫn phục vụ tệp gốc. `theme.js` chặn vẽ trong `<head>`, nên giữ nó thật nhỏ: chỉ đặt giao diện sáng/tối và handler `pagereveal`/`pageswap`. Mọi thứ khác để trong `public.js` (defer, không chặn vẽ).
 - **Video demo:** dùng MP4 H.264/AAC có `moov` ở đầu tệp (phát dần và tua được), nặng khoảng 6–7 MB cho 20–25 giây, đặt ở `media/videos/<slug>.mp4` kèm poster JPG. Trong bản nháp, điền `video` (URL https .mp4 trên host đã duyệt), `poster`, `videoDuration` (giây) và `videoCaption` (mô tả thay thế). Trang chỉ tải video khi khách bấm phát.
 - **Nhật ký thay đổi từ GitHub Releases:**
   - Chạy thử, chỉ xem trước: `npm run ops -- changelog`

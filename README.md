@@ -58,17 +58,17 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 | `npm run pages` / `npm run pages -- --push` | Chuẩn bị bản GitHub Pages (chạy thử) / đẩy lên `gh-pages` |
 | `python scripts/media_variants.py --check` | Kiểm ảnh WebP đi kèm đủ và mới |
 
-## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, Pha 3)
+## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, Pha 4)
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 329/329 đạt (gồm test bảo mật Pha 1; contract adapter, webhook, job bền vững Pha 2; artifact đóng gói ảnh, SEO, kiểm link Pha 3) |
+| `npm test` | 338/338 đạt (gồm test bảo mật Pha 1; contract adapter, webhook, job bền vững Pha 2; artifact đóng gói ảnh, SEO, kiểm link Pha 3; giao diện public Pha 4) |
 | `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 49 tệp, unit 329/329, trình duyệt Edge 296/296, artifact, quét |
-| `PW_BROWSER=firefox npm run test:browser` | 296/296 |
-| `PW_BROWSER=webkit npm run test:browser` | 296/296 trên Windows |
+| `npm run ci` | ĐẠT. Gồm lint 51 tệp, unit 338/338, trình duyệt Edge 375/375, artifact, quét |
+| `PW_BROWSER=firefox npm run test:browser` | 374/374 |
+| `PW_BROWSER=webkit npm run test:browser` | 374/374 trên Windows |
 | `npm run drill` | ĐẠT: 6 kịch bản, 22 lệnh CLI thật (`dist/drill/<thời điểm>/drill.log`) |
-| GitHub Actions (Linux) | **XANH** từ `3e466f3` (4/4 job, kể cả WebKit). Pha 3 chưa push nên chưa chạy trên CI |
+| GitHub Actions (Linux) | **XANH** từ `3e466f3` (4/4 job, kể cả WebKit). Pha 3 và Pha 4 chưa push nên chưa chạy trên CI |
 
 ## Tích hợp thật
 
