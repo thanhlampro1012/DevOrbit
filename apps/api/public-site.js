@@ -68,10 +68,12 @@ function shell({ title, desc, canonical, base, image, jsonLd, body, robots = 'in
     // JSON-LD: escape "<" để chuỗi không đóng được thẻ script.
     jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''
   ].filter(Boolean).join('\n');
+  // blocking="render" (Chromium): trang đích chỉ vẽ khi public.js đã chạy => handler pagereveal có mặt trước khi chuyển cảnh
+  // bắt đầu/bị hủy (không còn promise bị reject mà chưa ai xử lý). Trình duyệt khác bỏ qua thuộc tính, vẫn là defer.
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${meta}
 ${FAVICON}
-<link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/public.js'))}" defer></script>${preview ? '' : prefetchRules(base)}</head>
+<link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/public.js'))}" defer blocking="render"></script>${preview ? '' : prefetchRules(base)}</head>
 <body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}><a class="skip" href="#main">Bỏ qua tới nội dung</a>
 <div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
@@ -98,6 +100,25 @@ function devLog(items, base, max = 6) {
   return `<section aria-labelledby="nhat-ky"><h2 id="nhat-ky">Nhật ký phát triển</h2><ol class="log">${rows.map(({ p, c }) => `<li class="tone-${h(p.tone || 'blue')}">
     <time datetime="${h(c.date)}">${h(vnDate(c.date))}</time><p><a href="${h(abs(base, '/p/' + p.slug))}#thay-doi">${h(p.name)}</a>${c.version ? ` <code>v${h(c.version.replace(/^v/i, ''))}</code>` : ''}</p>
     <p>${h(clip(c.notes, 150))}</p></li>`).join('')}</ol></section>`;
+}
+// Về mình: công nghệ dò trong stack đã duyệt theo danh sách cố định (không đoán từ chuỗi lạ), đếm số sản phẩm dùng.
+// Đoạn giới thiệu chỉ có khi chủ dự án tự viết trong site-profile.json (about) — không có thì khối chỉ là "Công nghệ đã dùng".
+const TECH = [
+  ['Web', [['TypeScript', /typescript/i], ['JavaScript', /javascript/i], ['React', /\breact\b/i], ['Next.js', /next\.js/i], ['Vite', /\bvite\b/i],
+    ['Tailwind CSS', /tailwind/i], ['PWA', /\bpwa\b/i], ['IndexedDB', /indexeddb|dexie/i], ['Firebase', /firebase/i], ['Supabase', /supabase/i]]],
+  ['Ứng dụng máy tính', [['Rust', /\brust\b/i], ['C# / .NET', /c#|\.net\b/i], ['WPF', /\bwpf\b/i], ['Win32', /win32/i], ['Direct2D', /direct2d/i], ['macOS AppKit', /appkit/i]]],
+  ['Game', [['Godot', /godot/i], ['GDScript', /gdscript/i], ['GDShader', /gdshader/i]]]];
+export function techGroups(items) {
+  return TECH.map(([group, list]) => [group, list.map(([name, re]) => [name, items.filter(p => (p.stack || []).some(s => re.test(s))).length])
+    .filter(([, n]) => n).sort((a, b) => b[1] - a[1])]).filter(([, l]) => l.length);
+}
+function aboutBlock(items, profile) {
+  const groups = techGroups(items), about = profile?.about || [];
+  if (!groups.length && !about.length) return '';
+  const tech = groups.length ? `<div class="tech">${groups.map(([g, l]) => `<div><h3>${h(g)}</h3><ul class="chips">${l.map(([name, n]) =>
+    `<li>${h(name)} <span class="n">${n} dự án</span></li>`).join('')}</ul></div>`).join('')}</div>` : '';
+  return `<section class="about" aria-labelledby="ve-minh"><h2 id="ve-minh">${about.length ? 'Về mình' : 'Công nghệ đã dùng'}</h2>
+    ${about.length ? `<div class="bio">${about.map(t => `<p>${h(t)}</p>`).join('')}</div>` : ''}${tech}</section>`;
 }
 // Liên hệ: chỉ link chủ dự án tự khai (https/mailto đã kiểm ở config).
 function contactList(contacts) {
@@ -199,7 +220,7 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
   ${inCat.length ? `<ul class="grid bento${shown < inCat.length ? ' flat' : ''}">${inCat.map(p => card(p, base, ` data-k="${h(key(p))}"${hit(p) ? '' : ' hidden'}`, '', dupOf(p) ? ' b-s dup' : ' b-' + sizes[si++])).join('')}</ul>` : ''}
   <p class="empty"${shown ? ' hidden' : ''}>Chưa có sản phẩm phù hợp.</p>
   </section>
-  ${!cat && !q ? devLog(items, base) : ''}`;
+  ${!cat && !q ? devLog(items, base) + aboutBlock(items, profile) : ''}`;
   const desc = items.length ? `${items.length} sản phẩm của ${author || 'tác giả'}` : 'Chưa có sản phẩm nào được công bố.';
   const title = (author || 'DevOrbit') + ' · ' + (cat ? 'Sản phẩm ' + PLATFORM_LABEL[cat] : 'Sản phẩm');
   // Ảnh khi chia sẻ link (Messenger, Zalo…): ảnh bìa thật của sản phẩm nổi bật / sản phẩm đầu tiên của danh mục.

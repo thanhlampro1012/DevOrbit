@@ -160,6 +160,21 @@ Lỗi hay gặp:
   Pull request không được tính là việc. Việc bạn đã nghiệm thu sẽ không bị tụt trạng thái khi đồng bộ lại.
 - Ở **Cài đặt** trong admin, dòng GitHub hiện `github-token` hoặc `github-app`, kèm thời điểm gọi API thành công gần nhất.
 
+## 7c. Nội dung trang: ảnh WebP, video demo, nhật ký thay đổi, hồ sơ (M10)
+
+- **Ảnh nhẹ (WebP nhiều cỡ):** sau khi thêm hoặc đổi ảnh JPG trong `media/covers`, `media/screens` hay poster trong `media/videos`, chạy `python scripts/media_variants.py`. Lệnh này tạo bản `-480.webp`, `-960.webp` và `.webp` cỡ gốc (chất lượng 86), rồi ghi `media/variants.json`. Chỉ kiểm tra mà không ghi: `python scripts/media_variants.py --check`. Test repo sẽ báo lỗi nếu thiếu bản WebP. Phải commit và push ảnh lên `main` trước, vì trang đọc ảnh từ `raw.githubusercontent.com`. Ảnh không có trong manifest vẫn hiện bằng `<img>` thường.
+- **Video demo:** dùng MP4 H.264/AAC có `moov` ở đầu tệp (phát dần và tua được), nặng khoảng 6–7 MB cho 20–25 giây, đặt ở `media/videos/<slug>.mp4` kèm poster JPG. Trong bản nháp, điền `video` (URL https .mp4 trên host đã duyệt), `poster`, `videoDuration` (giây) và `videoCaption` (mô tả thay thế). Trang chỉ tải video khi khách bấm phát.
+- **Nhật ký thay đổi từ GitHub Releases:**
+  - Chạy thử, chỉ xem trước: `npm run ops -- changelog`
+  - Ghi vào bản nháp: `npm run ops -- changelog --apply`
+  - Lệnh chỉ thêm các bản phát hành mới hơn mục mới nhất đã có. Nó bỏ dòng GitHub tự sinh, giữ mục sửa tay và ghi audit `draft.changelog-sync`. Commit mới chỉ được liệt kê thành gợi ý.
+  - Lệnh **không tự duyệt**: duyệt lại bản nháp trong admin rồi build artifact như mục 6.
+  - Repo private cần `GITHUB_TOKEN` trong `.env`.
+- **Hồ sơ tác giả (`site-profile.json`):**
+  - `tagline` (≤ 160 ký tự), `contacts` (https/mailto, tối đa 5).
+  - `about`: tối đa 3 đoạn, mỗi đoạn ≤ 400 ký tự, các đoạn cách nhau bằng một dòng trống.
+  - Chưa có `about` thì trang chủ chỉ hiện khối "Công nghệ đã dùng", gộp từ stack của các sản phẩm đã duyệt.
+
 ## 8. Biến môi trường
 
 Xem `.env.example`. File này ghi rõ phạm vi (local, test hoặc prod), biến nào bắt buộc và giá trị mẫu. Không có bí mật thật trong file.

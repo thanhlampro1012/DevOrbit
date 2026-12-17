@@ -550,3 +550,10 @@ footer.site a { color:var(--fg); }
 .log code { color:var(--muted); font-size:.82rem; }
 @media (forced-colors:active) { .log li::before { forced-color-adjust:none; background:CanvasText; } }
 .tone-blue { --tone:83,155,245; }
+
+/* ---------- M10 · Về mình: đoạn giới thiệu (chủ dự án tự viết) + công nghệ đếm từ stack đã duyệt ---------- */
+.about .bio p { max-width:68ch; margin:0 0 12px; color:var(--fg-strong); }
+.about .tech { display:grid; gap:20px; margin-top:6px; }
+.about h3 { margin:0 0 10px; color:var(--muted); font:600 .78rem/1.4 ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; }
+.about .chips .n { color:var(--muted); font-size:.75rem; }
+@media (min-width:900px) { .about .tech { grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px; } }

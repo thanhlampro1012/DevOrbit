@@ -435,6 +435,23 @@ describe('M9.9 hồ sơ tác giả, thông số kỹ thuật, nhật ký phát t
     assert.match(w, /<li><time datetime="2026-12-16">16\/12\/2026<\/time> — Đồng bộ đa tab\.<\/li>/);
     assert.doesNotMatch((await app.api('GET', '/p/khong-stack')).text, /id="thong-so"/);
   });
+  test('M10 công nghệ đã dùng: dò theo danh sách cố định, đếm sản phẩm, nhóm trống bị bỏ; chưa có giới thiệu => không tiêu đề "Về mình"', async () => {
+    const t = (await app.api('GET', '/')).text;
+    const about = t.match(/<section class="about"[^>]*>(.*?)<\/section>/s)[1];
+    assert.match(about, /<h2 id="ve-minh">Công nghệ đã dùng<\/h2>/);
+    assert.doesNotMatch(about, /class="bio"|<h3>Game<\/h3>/);
+    assert.match(about, /<h3>Web<\/h3><ul class="chips"><li>React <span class="n">1 dự án<\/span><\/li><\/ul>/);
+    assert.deepEqual([...about.matchAll(/<li>([^<]+) <span/g)].map(m => m[1]), ['React', 'Rust', 'Win32', 'Direct2D', 'macOS AppKit']);
+    assert.doesNotMatch((await app.api('GET', '/?cat=web')).text, /class="about"/);
+  });
+  test('M10 có đoạn giới thiệu (chủ dự án tự viết) => tiêu đề "Về mình", nội dung đã escape', async () => {
+    const { renderCatalog, techGroups } = await import('../apps/api/public-site.js');
+    const t = renderCatalog({ items: [], author: 'A', base: '', normalize: s => s, profile: { about: ['Mình <b>học</b> lớp 12.', 'Đoạn hai.'] } });
+    assert.match(t, /<h2 id="ve-minh">Về mình<\/h2>\s*<div class="bio"><p>Mình &lt;b&gt;học&lt;\/b&gt; lớp 12\.<\/p><p>Đoạn hai\.<\/p><\/div>/);
+    assert.doesNotMatch(renderCatalog({ items: [], author: 'A', base: '', normalize: s => s, profile: null }), /class="about"/);
+    assert.deepEqual(techGroups([{ stack: ['Next.js 16 · React 19', 'TypeScript'] }, { stack: ['React 19 · TypeScript', 'Dexie (IndexedDB)'] }, { stack: ['Pixel-art · MIT'] }]),
+      [['Web', [['TypeScript', 2], ['React', 2], ['Next.js', 1], ['IndexedDB', 1]]]]);
+  });
 });
 
 describe('M9.9 kiểm tra dữ liệu hồ sơ / thông số', () => {
@@ -442,7 +459,10 @@ describe('M9.9 kiểm tra dữ liệu hồ sơ / thông số', () => {
     const { loadSiteProfile } = await import('../packages/domain/config.js');
     const { writeFileSync } = await import('node:fs');
     const d = mkdtempSync(join(tmpdir(), 'devorbit-p-')), f = join(d, 'p.json');
-    assert.deepEqual(loadSiteProfile(join(d, 'none.json')), { tagline: '', contacts: [] });
+    assert.deepEqual(loadSiteProfile(join(d, 'none.json')), { tagline: '', contacts: [], about: [] });
+    writeFileSync(f, JSON.stringify({ about: 'Đoạn một\n  tiếp.\n\nĐoạn hai.' })); assert.deepEqual(loadSiteProfile(f).about, ['Đoạn một tiếp.', 'Đoạn hai.']);
+    writeFileSync(f, JSON.stringify({ about: 'a\n\nb\n\nc\n\nd' })); assert.throws(() => loadSiteProfile(f), /about/);
+    writeFileSync(f, JSON.stringify({ about: 'x'.repeat(401) })); assert.throws(() => loadSiteProfile(f), /about/);
     for (const url of ['javascript:alert(1)', 'http://x.org', 'https://x.org/" onclick="a', 'mailto:khong-co-a-cong'])
       { writeFileSync(f, JSON.stringify({ contacts: [{ label: 'X', url }] })); assert.throws(() => loadSiteProfile(f), /site-profile/, url); }
     writeFileSync(f, JSON.stringify({ tagline: 'x'.repeat(161) })); assert.throws(() => loadSiteProfile(f), /tagline/);
