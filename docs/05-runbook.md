@@ -187,7 +187,7 @@ Cách hoạt động:
 
 - Mọi trang công khai có `data-gc`, riêng bản xem trước thì không. `public.js` tải một ảnh 1×1 từ `<mã>.goatcounter.com/count` kèm đường dẫn, tiêu đề, trang dẫn tới và cỡ màn hình. Không tải script ngoài; CSP chỉ thêm host đó vào `img-src`.
 - Không gửi gì khi: khách bật Do-Not-Track/GPC, trang đang được tải trước, hoặc chạy trên `localhost`/`127.*`. Trình duyệt tự động gửi kèm `b=153` để GoatCounter loại khỏi thống kê.
-- Footer ghi "Lượt xem được đếm ẩn danh, không cookie".
+- Chỉ chủ dự án xem số liệu: bảng GoatCounter cần đăng nhập (để mặc định, không bật xem công khai). Trang không hiện con số hay dòng nào về việc đếm (chủ dự án chọn 2026-12-17).
 - Tắt đếm: xóa `goatcounter` khỏi hồ sơ rồi đăng lại.
 
 ## 8. Biến môi trường

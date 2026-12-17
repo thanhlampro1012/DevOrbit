@@ -103,7 +103,7 @@ ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công b�
 <header class="site"><div class="bar"><a class="brand" href="${h(abs(base, '/'))}">${LOGO}<span>DevOrbit</span></a>
 <nav class="site-nav" aria-label="Điều hướng chính"><a href="${h(abs(base, '/'))}#danh-muc">Sản phẩm</a>${gh ? `<a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}</nav></div></header>
 <main id="main">${body}</main>
-<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${COUNTER && !preview ? ' · <span>Lượt xem được đếm ẩn danh, không cookie</span>' : ''}</p></footer></body></html>`;
+<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}</p></footer></body></html>`;
 }
 
 // Dòng mã nhỏ trên thẻ: phiên bản mới nhất (nếu có) + 2 công nghệ đầu — chỉ dữ liệu đã duyệt.

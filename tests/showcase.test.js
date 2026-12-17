@@ -355,14 +355,14 @@ test('đếm lượt xem GoatCounter: chỉ khi có mã site; mọi trang công 
   const base = 'https://me.github.io/DevOrbit/';
   const pages = () => [renderCatalog({ items: [pub], base, normalize, staticSite: true }), renderDetail({ pub, base }), render404(base)];
   try {
-    for (const t of pages()) assert.doesNotMatch(t, /data-gc|đếm ẩn danh/);
+    for (const t of pages()) assert.doesNotMatch(t, /data-gc/);
     assert.doesNotMatch(publicCsp(), /goatcounter/);
     setSiteCounter('lam-dev');
     for (const t of pages()) {
       assert.match(t, /<body[^>]* data-gc="https:\/\/lam-dev\.goatcounter\.com\/count">/);
-      assert.match(t, /<span>Lượt xem được đếm ẩn danh, không cookie<\/span>/);
+      assert.doesNotMatch(t, /goatcounter\.com(?!\/count")/); // chỉ chủ dự án xem số liệu: trang không hiện số, không link bảng thống kê
     }
-    assert.doesNotMatch(renderDetail({ pub, base, preview: true }), /data-gc|đếm ẩn danh/); // bản xem trước không bao giờ đếm
+    assert.doesNotMatch(renderDetail({ pub, base, preview: true }), /data-gc/); // bản xem trước không bao giờ đếm
     assert.match(publicCsp(['cdn.example.org']), /img-src 'self' data: https:\/\/cdn\.example\.org https:\/\/lam-dev\.goatcounter\.com;/);
     assert.doesNotMatch(publicCsp(), /connect-src|script-src[^;]*goatcounter/); // chỉ ảnh, không script/kết nối ngoài
   } finally { setSiteCounter(''); }
