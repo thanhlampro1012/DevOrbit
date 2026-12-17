@@ -1,21 +1,21 @@
 ID,Status,Environment,Commit,Steps,Expected,Actual,Evidence,Remaining
-Q01,NOT RUN,,,,,,,
-Q02,NOT RUN,,,,,,,
-Q03,NOT RUN,,,,,,,
-Q04,NOT RUN,,,,,,,
-Q05,NOT RUN,,,,,,,
-Q06,NOT RUN,,,,,,,
-Q07,NOT RUN,,,,,,,
-Q08,NOT RUN,,,,,,,
-Q09,NOT RUN,,,,,,,
-Q10,NOT RUN,,,,,,,
-Q11,NOT RUN,,,,,,,
-Q12,NOT RUN,,,,,,,
-Q13,NOT RUN,,,,,,,
-Q14,NOT RUN,,,,,,,
-Q15,NOT RUN,,,,,,,
-Q16,NOT RUN,,,,,,,
-Q17,NOT RUN,,,,,,,
-Q18,NOT RUN,,,,,,,
-Q19,NOT RUN,,,,,,,
-Q20,NOT RUN,,,,,,,
+Q01,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test (api/security); npm start,Một lệnh local chạy; prod thiếu khóa từ chối; không demo ở prod,Đạt: prod thiếu OWNER_UID/GOOGLE_CLIENT_ID/PUBLIC_BASE_URL/ADMIN_ORIGIN bị từ chối; DEMO ở prod bị chặn,tests/api.test.js; tests/security.test.js; planning/QA-PHA7.md §4,
+Q02,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,"npm test; browser run_two_sessions, run_google_login",Chỉ chủ truy cập dữ liệu riêng,"Khách 401, tài khoản Google khác 403, phiên hết hạn 401, owner isolation",tests/security.test.js; tests/google.test.js; tests/api.test.js; dist/pha7/browser-*.log,Google thật: NOT RUN trong Pha 7 (PASS 2026-12-16)
+Q03,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm; GitHub thật (token)",4264c3a + Pha 7,npm test (sync/jobs/contract/webhook); npm run ops -- sync,"Không trùng, không mất chỉnh tay, tự phục hồi, báo dữ liệu cũ",Mock: đạt mọi tình huống; GitHub thật 10/10 repo success,tests/sync.test.js; tests/jobs.test.js; tests/webhook.test.js; dist/pha7/sync.json,Webhook thật BLOCKED (chưa có secret + URL công khai)
+Q04,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test,"Không mất việc, tiến độ không nhân đôi",Đạt,tests/api.test.js,
+Q05,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test,"Trọng số đúng, lịch sử đủ, từ chối vòng",Đạt,tests/domain.test.js; tests/core.test.js; tests/api.test.js,
+Q06,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm; Edge/Firefox/WebKit mô phỏng",4264c3a + Pha 7,"browser run_kanban_nav, run_pha5","Giữ trạng thái qua tải lại, không sót việc",Đạt bằng bàn phím + chạm mô phỏng,tests/browser/site_check.py; dist/pha7/browser-*.log,Cảm ứng thật NOT RUN
+Q07,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test,"Không chạy lệnh, không tự duyệt",Đạt,tests/api.test.js; tests/pha5.test.js,
+Q08,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test,Không tuyên bố sẵn sàng sai,Đạt: P1 mở => không sẵn sàng,tests/api.test.js; tests/domain.test.js (releaseGate),CI thật của repo nguồn chưa nối
+Q09,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test; browser run_admin_conflict_offline,"Không ghi đè âm thầm, phục hồi được",409 + phục hồi sau mất mạng,tests/api.test.js; dist/pha7/browser-*.log,
+Q10,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test; npm run drill,Bản sửa không tự lộ; gỡ xóa đúng URL,Đạt; rollback về bản chứa sản phẩm đã gỡ bị chặn,tests/api.test.js; tests/ops.test.js; dist/pha7/drill.log,
+Q11,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test; quét artifact; node scripts/scan-secrets.mjs,Không có mồi trong artifact/HTTP/HTML,Đạt; repo 343 tệp sạch,tests/promo.test.js; tests/hardening.test.js; dist/pha7/ci.log,
+Q12,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test; browser run_lightbox_video,"Không chạy script, không gọi nguồn cấm",Đạt; video lỗi về poster,tests/hardening.test.js; tests/showcase.test.js,
+Q13,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm; trang live",4264c3a + Pha 7,npm test; kiểm live tải + SHA-256,"CTA đúng, link hỏng ẩn, hash khớp",Đạt; live 6/6 tệp tải SHA-256 khớp,tests/showcase.test.js; dist/pha7/live-check.json,
+Q14,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm; trang live",4264c3a + Pha 7,npm test (qr/promo); browser tắt JS; kiểm live,"URL tuyệt đối đúng, xem được khi tắt JS, 404 đúng",Đạt; live 404 + 301 về / cuối,tests/qr.test.js; tests/promo.test.js; dist/pha7/live-check.json,Quét QR bằng điện thoại thật NOT RUN
+Q15,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,npm test (analytics),"Số liệu đúng định nghĩa, không nhận preview, không định danh",Đạt,tests/analytics.test.js,Số liệu GoatCounter thật NOT RUN
+Q16,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm; Edge/Firefox/WebKit mô phỏng",4264c3a + Pha 7,"npm run test:browser x3 (run_public, run_pha7_matrix)","Không tràn ngang, focus rõ, AA, không kẹt modal",Edge 835/835, Firefox 832/832, WebKit 832/832: 7 bề rộng × sáng/tối, zoom 200% (640 @dpr2), giảm chuyển động + tắt JS mọi bề rộng, AA, focus, vùng chạm 44 px,tests/browser/site_check.py; dist/pha7/browser-*.log; dist/pha7/ci.log,Trình đọc màn hình + thiết bị thật NOT RUN
+Q17,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm; bản sao DB thật cho luồng phát hành",4264c3a + Pha 7,npm run ci; npm run drill; luồng artifact→approve→deploy→smoke→rollback,"Có nhật ký, không khôi phục sản phẩm đã gỡ","CI + drill 11 kịch bản + luồng phát hành (smoke 564, rollback đúng) đạt; không push",dist/pha7/ci.log; dist/pha7/drill.log; dist/pha7/release-flow.log,
+Q18,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm; mạng chậm mô phỏng",4264c3a + Pha 7,"browser run_slow_and_nojs, run_lightbox_video","Poster nhẹ, lazy, không tải video trước khi bấm",Đạt,dist/pha7/browser-*.log,Mạng chậm thật NOT RUN
+Q19,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,"browser run_kanban_nav, run_pha5; npm test","Số tổng khớp, refresh đúng trang, không link chết",Đạt; smoke 564 kiểm tra 0 lỗi,tests/promo.test.js; dist/pha7/release-flow.log,
+Q20,PASS,"Windows 11, Node v26.14.0, dữ liệu giả lập + GitHub mock + SQLite tạm",4264c3a + Pha 7,browser run_two_sessions; npm test,"Chủ xem riêng, khách chỉ thấy revision duyệt",Đạt (lỗi treo do log ở Pha 7 đã sửa và kiểm lại),tests/api.test.js; dist/pha7/browser-*.log,

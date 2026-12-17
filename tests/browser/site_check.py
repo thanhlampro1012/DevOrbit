@@ -3,7 +3,7 @@
 #        PW_CHANNEL=chromium sau khi chạy "python -m playwright install chromium")
 # Tự khởi động tests/browser/serve.mjs (DB trong bộ nhớ). Host ảnh/tải giả được chặn và trả dữ liệu cục bộ:
 # không gọi mạng ngoài.
-import base64, json, os, subprocess, sys, time
+import base64, json, os, subprocess, sys, threading, time
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -95,7 +95,10 @@ def start_server(script='serve.mjs', port=None):
     deadline = time.time() + 20
     while time.time() < deadline:
         line = p.stdout.readline()
-        if 'READY' in line: return p
+        if 'READY' in line:
+            # Pha 7: xả stdout/stderr của server liên tục — pipe đầy (không ai đọc) từng làm server treo.
+            threading.Thread(target=lambda: [None for _ in p.stdout], daemon=True).start()
+            return p
         if p.poll() is not None: break
     raise SystemExit('Server không khởi động: ' + (p.stdout.read() or ''))
 
@@ -554,6 +557,55 @@ def run_kanban_nav(browser):
     check('Pha 2 Repo: nhãn THIẾU QUYỀN + bảng job gần đây', 'THIẾU QUYỀN' in page.inner_text('#tab-repos') and 'Job đồng bộ gần đây' in page.inner_text('#tab-repos'))
     ctx.close()
 
+def run_pha7_matrix(browser):
+    # Pha 7 (nghiệm thu Q16): mọi bề rộng × sáng/tối với giảm chuyển động (VI + EN) và tắt JS; Admin đủ 7 bề rộng; forced-colors.
+    ANIM = "document.getAnimations().filter(a => a.playState === 'running' && (a.effect && a.effect.getComputedTiming().duration || 0) > 50).length"
+    for scheme in ['light', 'dark']:
+        for w in WIDTHS:
+            ctx = new_ctx(browser, viewport={'width': w, 'height': 800}, color_scheme=scheme, reduced_motion='reduce', device_scale_factor=2 if w == 640 else 1)
+            page = ctx.new_page(); errs = []
+            page.on('pageerror', lambda e: errs.append(str(e)))
+            for path in ['/en/', '/en/p/happy-meal/']:
+                r = page.goto(BASE + path); page.wait_for_load_state('load')
+                check(f'Pha 7 {path} 200 @{w}', r.status == 200, str(r.status))
+                page_checks(page, f'Pha 7 giảm chuyển động {path} @{w}', scheme)
+                check(f'Pha 7 giảm chuyển động: không animation chạy {path} @{w} [{scheme}]', page.evaluate(ANIM) == 0, str(page.evaluate(ANIM)))
+                check(f'Pha 7 {path} là tiếng Anh @{w}', page.evaluate("document.documentElement.lang") == 'en')
+            check(f'Pha 7 không lỗi JS (giảm chuyển động) @{w} [{scheme}]', not errs, '; '.join(errs[:3]))
+            ctx.close()
+            ctx = new_ctx(browser, java_script_enabled=False, viewport={'width': w, 'height': 800}, color_scheme=scheme)
+            page = ctx.new_page()
+            for path in ['/', '/p/happy-meal/', '/en/']:
+                page.goto(BASE + path); page.wait_for_load_state('load')
+                page_checks(page, f'Pha 7 tắt JS {path} @{w}', scheme)
+                ok = page.locator('h1').first.is_visible() and len(page.inner_text('main')) > 80
+                check(f'Pha 7 tắt JS {path} đọc được (h1 + nội dung) @{w} [{scheme}]', ok)
+            ctx.close()
+    # Đăng nhập MỘT lần rồi dùng lại phiên (cookie) — không vượt giới hạn 20 lần đăng nhập/phút của server.
+    lc = new_ctx(browser)
+    lc.request.post(BASE + '/api/admin/auth/login', data={'token': 'devorbit-owner-token'})
+    state = lc.storage_state(); lc.close()
+    for scheme in ['light', 'dark']:
+        for w in [320, 390, 640, 1024]:
+            ctx = new_ctx(browser, viewport={'width': w, 'height': 800}, color_scheme=scheme, device_scale_factor=2 if w == 640 else 1, storage_state=state)
+            page = ctx.new_page(); errs = []
+            page.on('pageerror', lambda e: errs.append(str(e)))
+            for tab in ['overview', 'kanban', 'studio', 'settings']:
+                page.goto(BASE + '/admin#/' + tab); page.wait_for_selector('#mainView:not([hidden])')
+                page.wait_for_selector(f'#tab-{tab} > *'); page.wait_for_timeout(100)
+                page_checks(page, f'Pha 7 Admin {tab} @{w}', scheme)
+            check(f'Pha 7 Admin không lỗi JS @{w} [{scheme}]', not errs, '; '.join(errs[:3]))
+            ctx.close()
+    if browser.browser_type.name == 'chromium':
+        ctx = new_ctx(browser, viewport={'width': 390, 'height': 800}, forced_colors='active')
+        page = ctx.new_page()
+        for path in ['/', '/p/happy-meal/']:
+            page.goto(BASE + path); page.wait_for_load_state('load')
+            check(f'Pha 7 forced-colors {path}: không tràn ngang, đọc được', page.evaluate(OVERFLOW) <= 1 and page.locator('h1').first.is_visible()
+                  and page.evaluate("matchMedia('(forced-colors: active)').matches"))
+        ctx.close()
+
+
 def run_pha6(browser):
     # Pha 6: khối cảnh báo vận hành ở Tổng quan + Cài đặt (thẻ Sức khỏe hệ thống), /healthz tối giản; không tràn ngang @360.
     hz = browser.new_context().request.get(BASE + '/healthz')
@@ -761,7 +813,8 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_two_sessions, run_google_login]:
+            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_two_sessions, run_google_login]:
+                if os.environ.get('PW_ONLY') and step.__name__ not in os.environ['PW_ONLY'].split(','): continue  # chạy riêng bước khi sửa lỗi; CI luôn chạy đủ
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])
             b.close()

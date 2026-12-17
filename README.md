@@ -64,17 +64,20 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 | `node scripts/link-check.mjs --base <URL>` | Kiểm HTTP trang live, `sitemap.xml` và link ngoài công khai (CI chạy hằng tuần) |
 | `node scripts/scan-secrets.mjs` | Quét bí mật trong mọi tệp git theo dõi |
 
-## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, Pha 6)
+## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, Pha 7)
+
+Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](planning/QA-PHA7.md). **Chưa production-ready** (Admin/API chưa lên hạ tầng thật — R2; thiết bị thật chưa kiểm).
+
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 368/368 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6) |
+| `npm test` | 369/369 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6) |
 | `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 57 tệp, quét bí mật repo, media --check, unit 368/368, trình duyệt Edge 481/481, artifact, quét |
-| `PW_BROWSER=firefox npm run test:browser` | 480/480 |
-| `PW_BROWSER=webkit npm run test:browser` | 480/480 trên Windows |
+| `npm run ci` | ĐẠT. Gồm lint 57 tệp, quét bí mật repo, media --check, unit 369/369, trình duyệt Edge 835/835, artifact, quét |
+| `PW_BROWSER=firefox npm run test:browser` | 832/832 |
+| `PW_BROWSER=webkit npm run test:browser` | 832/832 trên Windows |
 | `npm run drill` | ĐẠT: 11 kịch bản (thêm release chạy thử, status, backup-copy, retention, khôi phục sau mất ổ) (`dist/drill/<thời điểm>/drill.log`) |
-| GitHub Actions (Linux) | **XANH** từ `3e466f3` (4/4 job, kể cả WebKit). Pha 3–6 chưa push nên chưa chạy trên CI |
+| GitHub Actions (Linux) | **XANH** từ `3e466f3` (4/4 job, kể cả WebKit). Pha 3–7 chưa push nên chưa chạy trên CI |
 
 ## Tích hợp thật
 

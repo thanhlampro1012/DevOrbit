@@ -35,10 +35,16 @@ export function redact(value, depth = 0) {
 const RING = [];
 const RING_MAX = 200;
 let sink = null;
+let silent = false;
+
+// Pha 7: server chạy APP_MODE=test qua config (không qua process.env) => createApp gọi setLogSilent(true).
+export function setLogSilent(v) { silent = !!v; }
 
 // Test/ops có thể thay đích ghi (null = mặc định). Trả hàm khôi phục.
 export function setLogSink(fn) { const prev = sink; sink = fn; return () => { sink = prev; }; }
 export function recentLogs(n = 50) { return RING.slice(-n); }
+let dropped = 0;
+export const droppedLogs = () => dropped;
 
 export function logEvent(event, fields = {}, level) {
   const lv = level || (event === 'integration_error' ? 'error' : 'info');
@@ -47,8 +53,11 @@ export function logEvent(event, fields = {}, level) {
   if (RING.length > RING_MAX) RING.shift();
   const line = JSON.stringify(entry);
   if (sink) { try { sink(line, entry); } catch { /* sink lỗi không được làm hỏng luồng chính */ } return entry; }
-  if (process.env.APP_MODE === 'test' || process.env.LOG_JSON === '0') return entry;
-  process.stderr.write(line + '\n'); // stderr: stdout của CLI dành cho kết quả JSON
+  if (silent || process.env.APP_MODE === 'test' || process.env.LOG_JSON === '0') return entry;
+  // stderr: stdout của CLI dành cho kết quả JSON. Pha 7: không bao giờ để log chặn luồng chính — stderr là pipe đầy
+  // (không ai đọc) thì BỎ dòng log thay vì kẹt server (đã gặp: server test treo khi pipe đầy).
+  if (process.stderr.writableNeedDrain) { dropped++; return entry; }
+  try { process.stderr.write(line + '\n'); } catch { dropped++; }
   return entry;
 }
 

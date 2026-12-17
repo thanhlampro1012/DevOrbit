@@ -3,11 +3,12 @@
 Chỉ ghi những việc Claude **không tự làm được**: cần tài khoản, quyền, thiết bị thật hoặc quyết định của bạn. Mọi việc khác Claude tự làm.
 Làm sau khi xong hết các pha. Làm xong mục nào thì đánh dấu `[x]` và ghi ngày.
 
-Cập nhật: 2026-12-18 (sau Pha 6)
+Cập nhật: 2026-12-18 (sau Pha 7 — bàn giao cuối: `planning/QA-PHA7.md`)
 
 ## 0. Cho phép đăng các pha lên GitHub (quyết định của bạn)
 
-- [ ] Nói với Claude "push" để đẩy các commit Pha 3, Pha 4, Pha 5, Pha 6 trở đi lên `main`. Hiện chúng chỉ nằm trên máy.
+- [ ] Làm checklist 5 phút trên iPhone + Android ở `planning/QA-PHA7.md` §9 (thay cho các mục thiết bị thật rải rác ở §5).
+- [ ] Nói với Claude "push" để đẩy các commit Pha 3 → Pha 7 lên `main`. Hiện chúng chỉ nằm trên máy.
   Sau khi push, workflow mới `link-check` (Pha 6) mới xuất hiện trên GitHub; nó tự chạy mỗi thứ Hai, hoặc bấm tay ở tab Actions → link-check → Run workflow.
 - [ ] Nói với Claude "đăng Pages" để đăng lại trang live bằng artifact mới. Trang mới tự chứa ảnh (không còn đọc từ `raw.githubusercontent.com`), dùng URL `/p/<slug>/` và có `?v=` cho CSS/JS. Hoặc tự chạy theo `docs/05-runbook.md` §6–7:
   ```powershell

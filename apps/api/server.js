@@ -23,7 +23,7 @@ import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs,
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
-import { logEvent } from '../../packages/domain/logger.js';
+import { logEvent, setLogSilent } from '../../packages/domain/logger.js';
 import { latestBackup, collectHealth, dbHealth } from '../../packages/domain/health.js';
 import { EVENT_KINDS, isBot, localDate, summarize, createRateLimiter } from '../../packages/domain/analytics.js';
 
@@ -37,6 +37,7 @@ const PUBLIC_ASSETS = ['public.css', 'public.js', 'theme.js'];
 
 export function createApp(config, { dbFile, seed = true, adapter, linkChecker, mediaResolver } = {}) {
   setMediaVariants(config.mediaVariants); // ảnh WebP nhiều cỡ (null => chỉ ảnh gốc)
+  if (config.mode === 'test' && process.env.LOG_JSON !== '1') setLogSilent(true); // Pha 7: test không xả log (pipe đầy => treo)
   setSiteCounter(config.siteProfile.goatcounter); // đếm lượt xem GoatCounter (trống => tắt)
   // Pha 3: ?v=<hash> cho CSS/JS công khai (cache-busting). Tính lại khi build bản tĩnh để luôn khớp nội dung đóng gói.
   const versionsOf = src => Object.fromEntries(Object.entries(src).map(([f, t]) => [f, createHash('sha256').update(t).digest('hex').slice(0, 8)]));

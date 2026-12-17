@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { start } from '../apps/api/server.js';
 import { migrate } from '../packages/domain/schema.js';
 import { computeAlerts, syncHealth, stagingStatus, latestBackup, brokenLinks, dbHealth, SCHEMA_EXPECTED } from '../packages/domain/health.js';
-import { logEvent, setLogSink, redact, auditEvent } from '../packages/domain/logger.js';
+import { logEvent, setLogSink, redact, auditEvent, setLogSilent, droppedLogs } from '../packages/domain/logger.js';
 import { backupDb, pruneBackups, backupCopy, release, opsStatus, OpsError, backupAgeWarning } from '../apps/ops/ops.js';
 import { syncChangelog } from '../apps/ops/changelog.js';
 import { scanTexts } from '../scripts/scan-secrets.mjs';
@@ -197,6 +197,36 @@ describe('logger.js: che bí mật', () => {
     assert.equal(got[1].level, 'info');
     assert.deepEqual(['auth.login', 'sync.failed', 'revision.approve', 'revision.withdraw', 'db.restore', 'revision.restore', 'draft.update'].map(auditEvent),
       ['auth', 'sync', 'approve', 'withdraw', 'restore', 'restore', null]);
+  });
+});
+
+describe('Pha 7 hồi quy: log không bao giờ làm treo server', () => {
+  test('server APP_MODE=test (qua config) không ghi log ra stderr; stderr nghẽn => bỏ dòng, không chặn', async () => {
+    const saved = process.env.APP_MODE; delete process.env.APP_MODE;
+    const writes = [];
+    const orig = process.stderr.write.bind(process.stderr);
+    process.stderr.write = (c, ...r) => { if (String(c).startsWith('{"ts"')) { writes.push(String(c)); return true; } return orig(c, ...r); };
+    const dir = tmp();
+    try {
+      const { server, close } = await start({ env: { APP_MODE: 'test', PORT: '0' }, dbFile: join(dir, 'q.db'), seed: true });
+      const base = 'http://127.0.0.1:' + server.address().port;
+      for (let i = 0; i < 3; i++) await (await fetch(base + '/api/admin/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'devorbit-owner-token' }) })).text();
+      await close();
+      assert.equal(writes.length, 0, 'server test im lặng dù process.env không có APP_MODE');
+      setLogSilent(false);
+      const desc = Object.getOwnPropertyDescriptor(process.stderr, 'writableNeedDrain') || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(process.stderr), 'writableNeedDrain');
+      Object.defineProperty(process.stderr, 'writableNeedDrain', { configurable: true, get: () => true });
+      const before = droppedLogs();
+      logEvent('deploy', { id: 'x' });
+      delete process.stderr.writableNeedDrain;
+      if (desc && Object.prototype.hasOwnProperty.call(process.stderr, 'writableNeedDrain')) Object.defineProperty(process.stderr, 'writableNeedDrain', desc);
+      assert.equal(droppedLogs(), before + 1, 'pipe đầy => bỏ dòng');
+      assert.equal(writes.length, 0);
+    } finally {
+      process.stderr.write = orig; setLogSilent(false);
+      if (saved !== undefined) process.env.APP_MODE = saved;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

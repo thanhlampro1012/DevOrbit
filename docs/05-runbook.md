@@ -498,5 +498,24 @@ Tình huống: bạn gỡ sản phẩm X lúc 10:00, rồi phải khôi phục b
 
 - Server và CLI ghi mỗi sự kiện một dòng JSON ra **stderr**: `{ts, level, event, ...}` với `event` ∈ `auth, sync, webhook, approve, deploy, withdraw, restore, integration_error`. Tắt: `LOG_JSON=0` (test tự tắt).
 - Lưu log khi chạy nền: `npm start 2> .local\devorbit.log` (`.local` không được commit).
+- Log không bao giờ chặn server: nếu stderr là pipe không ai đọc (đầy), dòng log bị **bỏ** thay vì làm server treo (lỗi đã gặp ở Pha 7). `APP_MODE=test` (qua `.env` hoặc config) luôn tắt log.
 - Cảnh báo tự động (Admin Tổng quan + Cài đặt, `ops status`): sync lỗi ≥ 2 lần liên tiếp, repo chưa đồng bộ thành công > 72 giờ, link công khai hỏng, backup > 7 ngày hoặc chưa có, artifact staging chưa qua/trượt smoke, DB lỗi hoặc schema lệch.
 - Uptime monitor ngoài dùng `GET /healthz`: chỉ trả `{ok, db, schemaOk, at}`, không đường dẫn, số liệu hay tên repo; 503 khi DB lỗi.
+
+## 11. Nghiệm thu và kiểm trước khi đăng (Pha 7)
+
+- Báo cáo nghiệm thu Q01–Q20 + bàn giao: `planning/QA-PHA7.md` (CSV: `templates/qa.csv`). Trạng thái: PASS / FAIL / BLOCKED / NOT RUN.
+- Chạy lại toàn bộ (PowerShell, lần lượt vì test trình duyệt dùng chung cổng 4391):
+
+  ```powershell
+  npm test
+  python scripts/media_variants.py --check
+  npm run ci
+  $env:PW_BROWSER = "firefox"; npm run test:browser
+  $env:PW_BROWSER = "webkit"; npm run test:browser
+  Remove-Item Env:PW_BROWSER
+  npm run drill
+  ```
+
+- Chạy riêng một bước trình duyệt khi sửa lỗi: `$env:PW_ONLY = "run_pha7_matrix"; npm run test:browser` (bỏ biến để chạy đủ; CI luôn chạy đủ).
+- Ma trận trình duyệt: 320/360/390/640/768/1024/1440 px × sáng/tối; 640 px với dpr 2 tương đương màn 1280 phóng 200%; giảm chuyển động và tắt JS ở mọi bề rộng; `/en/`; Admin 7 bề rộng; forced-colors (Chromium). Đây là **mô phỏng** — thiết bị thật làm theo checklist 5 phút ở `planning/QA-PHA7.md` §9 **trước** `npm run pages -- --push`.
