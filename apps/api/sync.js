@@ -10,6 +10,7 @@
 // - webhook: trùng request_id thì bỏ qua, không ghi đè trạng thái mới.
 import { randomBytes, createHash } from 'node:crypto';
 import { HttpError, audit, nowIso } from './store.js';
+import { logEvent } from '../../packages/domain/logger.js';
 
 export const ACTIVE_STATES = ['queued', 'running', 'retrying'];
 export const JOB_STATES = [...ACTIVE_STATES, 'success', 'stale', 'throttled', 'permission-lost', 'timeout', 'failed', 'cancelled'];
@@ -105,6 +106,7 @@ export function createSyncEngine(store, adapter, {
       const r = db.prepare(`UPDATE sync_run SET state = ?, error = ?, next_run_at = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND state <> 'cancelled'`)
         .run(state, errorText, nowIso(), nowIso(), jobId);
       if (r.changes) audit(db, ownerId, 'system', 'sync.' + state, repoId, jobId + ' · ' + errorText);
+      if (r.changes && ['failed', 'throttled', 'permission-lost', 'timeout'].includes(state)) logEvent('integration_error', { where: 'sync', state, repo: repoId, job: jobId, error: errorText });
       return state;
     };
     if (!repo || repo.disconnected) return finish('cancelled', 'Repo không còn kết nối');

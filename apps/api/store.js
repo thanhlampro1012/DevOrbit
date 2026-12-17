@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { migrate, migrations } from '../../packages/domain/schema.js';
+import { logEvent, auditEvent } from '../../packages/domain/logger.js';
 
 export function openStore(dbFile, { seed = true } = {}) {
   if (dbFile !== ':memory:') mkdirSync(dirname(dbFile), { recursive: true });
@@ -55,6 +56,11 @@ export function nowIso() { return new Date().toISOString(); }
 export function audit(db, ownerId, actor, action, subject, detail) {
   db.prepare('INSERT INTO audit_event(owner_id,id,actor,action,subject,at,detail) VALUES (?,?,?,?,?,?,?)')
     .run(ownerId, 'ev-' + Math.random().toString(36).slice(2, 10), actor, action, subject ?? '', nowIso(), detail ?? null);
+  // Pha 6: sự kiện vận hành quan trọng cũng ra log JSON có cấu trúc (đã che bí mật).
+  const ev = auditEvent(action);
+  // auth.*: subject là mã phiên (= Bearer) => chỉ ghi 8 ký tự đầu như tab Cài đặt.
+  const subj = ev === 'auth' && subject ? String(subject).slice(0, 8) + '…' : subject ?? '';
+  if (ev) logEvent(ev, { action, actor, subject: subj, detail: ev === 'auth' ? undefined : detail ?? undefined }, /^sync\.(failed|throttled|permission-lost|timeout)$/.test(action) ? 'warn' : undefined);
 }
 
 export function touch(db, table, id, ownerId) {

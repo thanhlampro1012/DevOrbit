@@ -17,6 +17,11 @@ import { createApp, dbLockPath, withdrawLedgerPath } from '../api/server.js';
 import { loadConfig } from '../../packages/domain/config.js';
 import { IMAGE_MIME, sniffImage } from '../../packages/domain/media-pack.js';
 import { createHttpLinkChecker } from '../../packages/domain/adapters.js';
+import { fileURLToPath } from 'node:url';
+import { logEvent } from '../../packages/domain/logger.js';
+import { collectHealth, latestBackup, BACKUP_MAX_AGE_H } from '../../packages/domain/health.js';
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 export class OpsError extends Error {}
 const fail = msg => { throw new OpsError(msg); };
@@ -94,6 +99,65 @@ export function listBackups(outDir) {
     .map(f => JSON.parse(readFileSync(join(outDir, f + '.json'), 'utf8'))).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
+// ---------- Pha 6: retention + cảnh báo backup cũ ----------
+// Giữ `keep` bản mới nhất. Mặc định KHÔNG xóa bản pre-restore / pre-migrate mới nhất (đường lui sau sự cố) trừ khi includeSafety.
+// Xóa trọn bộ: .db + .db.json + .db.withdrawn.jsonl. dryRun = chỉ báo sẽ xóa gì.
+export function pruneBackups({ outDir, keep = 20, includeSafety = false, dryRun = false }) {
+  const n = Number(keep);
+  if (!Number.isInteger(n) || n < 1) fail('--keep phải là số nguyên ≥ 1');
+  const all = listBackups(outDir); // cũ → mới
+  const protect = new Set();
+  if (!includeSafety) for (const label of ['pre-restore', 'pre-migrate']) { const last = all.filter(b => b.label === label).at(-1); if (last) protect.add(last.file); }
+  const newest = new Set(all.slice(-n).map(b => b.file));
+  const removed = [], kept = [];
+  for (const b of all) {
+    if (newest.has(b.file) || protect.has(b.file)) { kept.push(b.file); continue; }
+    removed.push(b.file);
+    if (!dryRun) for (const ext of ['', '.json', '.withdrawn.jsonl']) rmSync(join(outDir, b.file + ext), { force: true });
+  }
+  if (!dryRun && removed.length) log(join(outDir, 'backup-log.jsonl'), { action: 'prune', keep: n, includeSafety, removed });
+  return { keep: n, dryRun, total: all.length, kept, removed, protected: [...protect] };
+}
+
+export function backupAgeWarning(outDir, maxAgeH = BACKUP_MAX_AGE_H) {
+  const b = latestBackup(outDir);
+  if (b.state === 'none') return 'Chưa có bản sao lưu nào trong ' + outDir + ' — chạy npm run backup';
+  if (b.ageHours > maxAgeH) return `Bản backup gần nhất (${b.file}) đã ${Math.floor(b.ageHours / 24)} ngày — chạy npm run backup rồi backup-copy`;
+  return null;
+}
+
+// ---------- Pha 6: sao lưu ra ngoài ổ repo (OneDrive / Google Drive / ổ rời) ----------
+// Chép bản mới nhất (hoặc --file) gồm .db, manifest .db.json và sổ gỡ .db.withdrawn.jsonl; ghi qua tệp tạm rồi đổi tên;
+// verify TẠI ĐÍCH: SHA-256 khớp manifest + integrity_check + schema, manifest/sổ gỡ trùng byte với nguồn.
+const inside = (child, parent) => { const r = relative(resolve(parent), resolve(child)); return r === '' || (!r.startsWith('..') && !/^[A-Za-z]:/.test(r)); };
+export function backupCopy({ outDir = 'backups', dest, file, repoRoot = REPO_ROOT }) {
+  if (!dest || dest === true) fail('Cần --dest "<thư mục ngoài repo>" (OneDrive / Google Drive / ổ rời)');
+  if (inside(dest, repoRoot)) fail('Đích nằm trong repo (' + resolve(dest) + ') — chọn thư mục NGOÀI ổ/thư mục dự án');
+  if (inside(dest, outDir)) fail('Đích trùng thư mục backup nguồn — chọn nơi khác');
+  const src = file ? resolve(file) : (() => { const last = listBackups(outDir).at(-1); if (!last) fail('Chưa có backup nào trong ' + outDir + ' — chạy npm run backup'); return resolve(outDir, last.file); })();
+  const { manifest } = verifyBackup(src); // nguồn phải lành trước khi chép
+  mkdirSync(dest, { recursive: true });
+  const parts = [src, src + '.json', src + '.withdrawn.jsonl'].filter(existsSync);
+  const copied = [], skipped = [];
+  for (const p of parts) {
+    const to = join(dest, basename(p));
+    const want = sha256(readFileSync(p));
+    if (existsSync(to) && sha256(readFileSync(to)) === want) { skipped.push(basename(p)); continue; }
+    const tmp = to + '.copy-tmp';
+    copyFileSync(p, tmp);
+    if (sha256(readFileSync(tmp)) !== want) { rmSync(tmp, { force: true }); fail('Chép lỗi (SHA-256 khác) ở ' + basename(p)); }
+    renameSync(tmp, to);
+    copied.push(basename(p));
+  }
+  const destDb = join(dest, basename(src));
+  const v = verifyBackup(destDb); // SHA-256 tại đích = manifest + integrity + schema
+  for (const p of parts) if (sha256(readFileSync(p)) !== sha256(readFileSync(join(dest, basename(p))))) fail('Đích khác nguồn: ' + basename(p));
+  const result = { ok: true, file: basename(src), dest: resolve(dest), sha256: manifest.sha256, createdAt: manifest.createdAt, schema: v.info.schema, copied, skipped,
+    withdrawnLedger: existsSync(src + '.withdrawn.jsonl') };
+  log(join(outDir, 'backup-log.jsonl'), { action: 'backup-copy', file: result.file, dest: result.dest, sha256: result.sha256, copied, skipped });
+  return result;
+}
+
 // Bản nháp phải giữ trạng thái đã gỡ sau khi khôi phục:
 //  (1) DB hiện tại: bản nháp có bản đã gỡ và KHÔNG có bản đang công khai;
 //  (2) sổ gỡ (ngoài DB): gỡ sau thời điểm backup — trừ khi DB hiện tại cho thấy đã công khai lại.
@@ -124,6 +188,7 @@ export async function restoreDb({ backupFile, dbFile, backupDir }) {
   let safety = null;
   if (existsSync(dbFile)) safety = (await backupDb({ dbFile, outDir: backupDir || join(dirname(backupFile)), label: 'pre-restore' })).file;
   const tmp = dbFile + '.restore-tmp';
+  mkdirSync(dirname(resolve(dbFile)), { recursive: true }); // máy mới: .local\ chưa có (runbook 10.1)
   rmSync(tmp, { force: true });
   copyFileSync(backupFile, tmp);
   const db = new DatabaseSync(tmp);
@@ -157,6 +222,7 @@ export async function restoreDb({ backupFile, dbFile, backupDir }) {
   for (const e of readJsonl(backupFile + '.withdrawn.jsonl')) if (!lines.has(JSON.stringify(e))) appendFileSync(ledger, JSON.stringify(e) + '\n');
   const report = { restoredFrom: basename(backupFile), backupCreatedAt: manifest.createdAt, safetyBackup: safety && basename(safety), keptWithdrawn: kept, lostPublished };
   log(join(dirname(backupFile), 'backup-log.jsonl'), { action: 'restore', ...report });
+  logEvent('restore', { action: 'db.restore', from: report.restoredFrom, backupCreatedAt: manifest.createdAt, keptWithdrawn: kept.map(k => k.slug), lostPublished });
   return report;
 }
 
@@ -251,6 +317,7 @@ export function approveArtifact(dir, by) {
   const approval = { id: meta.id, by: String(by).trim(), approvedAt: new Date().toISOString(), artifactDigest: digest };
   writeFileSync(join(dir, 'approval.json'), JSON.stringify(approval, null, 1) + '\n');
   log(join(dirname(dir), 'artifact-log.jsonl'), { action: 'approve', id: meta.id, by: approval.by });
+  logEvent('approve', { action: 'artifact.approve', id: meta.id, by: approval.by });
   return approval;
 }
 
@@ -300,6 +367,7 @@ export function deployArtifact({ dir, target = 'dist/staging', dbFile }) {
   switchLive(target, rel);
   writeFileSync(join(target, 'current.json'), JSON.stringify({ id: meta.id, deployedAt: new Date().toISOString(), approvedBy: approval.by }, null, 1) + '\n');
   log(join(target, 'deploy-log.jsonl'), { action: 'deploy', id: meta.id, from: prev, approvedBy: approval.by });
+  logEvent('deploy', { action: 'deploy', id: meta.id, from: prev, approvedBy: approval.by });
   return { id: meta.id, from: prev };
 }
 
@@ -324,6 +392,7 @@ export function rollback({ target = 'dist/staging', to, dbFile }) {
   switchLive(target, rel);
   writeFileSync(join(target, 'current.json'), JSON.stringify({ id: want, deployedAt: new Date().toISOString(), rollbackFrom: cur }, null, 1) + '\n');
   log(join(target, 'deploy-log.jsonl'), { action: 'rollback', id: want, from: cur });
+  logEvent('deploy', { action: 'rollback', id: want, from: cur });
   return { id: want, from: cur };
 }
 
@@ -482,6 +551,7 @@ export async function publishPages({ target = 'dist/staging', dbFile, remote, br
     rmSync(join(dir, '.git'), { recursive: true, force: true });
   }
   log(join(target, 'pages-log.jsonl'), { action: push ? 'pages.push' : 'pages.prepare', id, base, approvedBy: approval.by, commit: result.commit || null });
+  logEvent('deploy', { action: push ? 'pages.push' : 'pages.prepare', id, base, approvedBy: approval.by, commit: result.commit || null });
   return result;
 }
 
@@ -524,4 +594,47 @@ export async function syncRepos({ dbFile, repo, env = process.env, adapter } = {
     engine.stop();
     store.db.close();
   }
+}
+
+// ---------- Pha 6: phát hành gộp — backup → artifact → approve → deploy → smoke → pages (dry-run) ----------
+// KHÔNG BAO GIỜ đẩy lên Internet: bước pages luôn push=false. Dừng ở bước lỗi đầu tiên, trả tóm tắt từng bước.
+export async function release({ dbFile, by, env = process.env, backupDir = 'backups', artifactsDir = 'dist/artifacts', target = 'dist/staging', pagesDir = 'dist/pages', remote, expectBase, checker }) {
+  if (!by || by === true || !String(by).trim()) fail('Cần tên người duyệt (--by "Tên")');
+  const steps = [];
+  const ctx = {};
+  const run = async (step, fn) => {
+    const t0 = Date.now();
+    try { const detail = await fn(); steps.push({ step, ok: true, ms: Date.now() - t0, detail }); return true; }
+    catch (e) {
+      if (!(e instanceof OpsError)) throw e;
+      steps.push({ step, ok: false, ms: Date.now() - t0, error: e.message }); return false;
+    }
+  };
+  const plan = [
+    ['backup', async () => { const r = await backupDb({ dbFile, outDir: backupDir, label: 'pre-release' }); return { file: basename(r.file), sha256: r.manifest.sha256 }; }],
+    ['artifact', () => { const r = buildArtifact({ dbFile, env, outDir: artifactsDir }); ctx.dir = r.dir; return r; }],
+    ['approve', () => { const a = approveArtifact(ctx.dir, by); return { id: a.id, by: a.by }; }],
+    ['deploy', () => deployArtifact({ dir: ctx.dir, target, dbFile })],
+    ['smoke', async () => { const r = await smoke({ target, dbFile, env, checker }); if (!r.ok) fail('Smoke thất bại: ' + r.failed.map(f => f.name).join(', ') + ' — chạy npm run rollback'); return { checks: r.checks }; }],
+    ['pages', async () => { const r = await publishPages({ target, dbFile, remote, push: false, outDir: pagesDir, expectBase }); return { id: r.id, base: r.base, dir: r.dir, files: r.files, pushed: r.pushed }; }]
+  ];
+  for (const [name, fn] of plan) if (!(await run(name, fn))) break;
+  const ok = steps.length === plan.length && steps.every(s => s.ok);
+  const failed = steps.find(s => !s.ok);
+  const next = ok
+    ? ['Xem lại ' + steps.at(-1).detail.dir + ' (bản sẽ đăng)', 'Khi chắc chắn, CHỦ DỰ ÁN tự chạy: npm run pages -- --push']
+    : [failed.step === 'smoke' ? 'Staging đang chạy bản lỗi — npm run rollback rồi sửa nguyên nhân' : 'Sửa lỗi ở bước ' + failed.step + ' rồi chạy lại release'];
+  logEvent('deploy', { action: 'release', ok, by: String(by).trim(), failedAt: failed?.step || null, id: ctx.dir ? basename(ctx.dir) : null });
+  return { ok, pushed: false, failedAt: failed?.step || null, steps, next };
+}
+
+// ---------- Pha 6: npm run ops -- status (đọc DB chỉ đọc, không cần server) ----------
+export function opsStatus({ dbFile, backupDir = 'backups', stagingDir = 'dist/staging', env = process.env, now = Date.now() }) {
+  if (!dbFile || !existsSync(dbFile)) fail('Không thấy DB: ' + dbFile);
+  const db = new DatabaseSync(dbFile, { readOnly: true });
+  try {
+    const owner = env.OWNER_UID || db.prepare('SELECT id FROM owner LIMIT 1').get()?.id || 'owner-local';
+    const github = env.GITHUB_TOKEN || env.GITHUB_APP_ID ? { name: 'github', configured: true } : { name: 'mock', configured: false };
+    return collectHealth({ db, dbFile, owner, backupDir, stagingDir, github, now });
+  } finally { db.close(); }
 }

@@ -1,4 +1,4 @@
-// DevOrbit · scripts/ci.mjs · pipeline cục bộ (M7.1): lint → types → unit+integration → browser → build → quét artifact
+// DevOrbit · scripts/ci.mjs · pipeline cục bộ (M7.1): lint → types → quét bí mật → media variants → unit+integration → browser → build → quét artifact
 // Chạy: node scripts/ci.mjs [--no-browser]   Nhật ký + tóm tắt: dist/ci/<thời điểm>/ (bằng chứng Q17)
 // Không dùng bí mật, không gọi mạng ngoài, không deploy. Artifact tạo ra CHƯA được duyệt.
 import { spawnSync } from 'node:child_process';
@@ -48,6 +48,17 @@ let ok = await step('lint (cú pháp + quy tắc)', () => {
   return bad.length ? { status: 'fail', detail: bad.slice(0, 5).join('; ') } : { status: 'pass', detail: src.length + ' tệp' };
 });
 await step('types', () => ({ status: 'skip', detail: 'JS thuần, không TypeScript — kiểm bằng node --check + test' }));
+// Pha 6: quét bí mật trên MỌI tệp git theo dõi + kiểm biến thể ảnh đã sinh khớp nguồn (không cần Pillow).
+ok = await step('quét bí mật repo (git ls-files)', () => {
+  const p = run(process.execPath, ['scripts/scan-secrets.mjs']);
+  return { status: p.status === 0 ? 'pass' : 'fail', detail: ((p.stdout || '') + (p.stderr || '')).trim().split('\n').pop() };
+}) && ok;
+ok = await step('media variants --check', () => {
+  const py = process.platform === 'win32' ? 'python' : 'python3';
+  const p = run(py, ['scripts/media_variants.py', '--check'], { PYTHONIOENCODING: 'utf-8' });
+  if (p.error) return { status: 'skip', detail: 'không có Python' };
+  return { status: p.status === 0 ? 'pass' : 'fail', detail: ((p.stdout || '') + (p.stderr || '')).trim().split('\n').pop() };
+}) && ok;
 ok = await step('unit + integration (node --test)', () => {
   const p = run(process.execPath, ['--test', 'tests/*.test.js']); // glob: Node 24 không nhận thư mục
   const m = (k) => (p.stdout.match(new RegExp('ℹ ' + k + ' (\\d+)')) || [])[1];

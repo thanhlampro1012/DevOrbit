@@ -1,6 +1,7 @@
 # DevOrbit · CI (M7.1, M8). Chạy trên GitHub Actions mỗi lần push/PR; tương đương `npm run ci` cục bộ.
 # Không dùng secrets; PR từ fork chạy với quyền đọc. Không có job deploy tự động: deploy là lệnh thủ công
-# sau khi chủ dự án phê duyệt artifact (xem docs/05-runbook.md).
+# sau khi chủ dự án phê duyệt artifact (xem docs/05-runbook.md). Pha 6: ci.mjs gồm quét bí mật repo + media
+# variants --check; job cross-browser cũng chạy hai bước đó và tải log/bằng chứng lên artifact.
 name: ci
 on:
   pull_request:
@@ -45,5 +46,15 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
       - run: pip install playwright==1.66.0 && python -m playwright install --with-deps ${{ matrix.browser }}
-      - run: python tests/browser/site_check.py
+      - run: node scripts/scan-secrets.mjs
+      - run: python scripts/media_variants.py --check
+      - name: browser (${{ matrix.browser }})
+        shell: bash
+        run: |
+          mkdir -p dist/ci-browser
+          set -o pipefail
+          python tests/browser/site_check.py 2>&1 | tee dist/ci-browser/${{ matrix.browser }}.log
         env: { PW_BROWSER: '${{ matrix.browser }}', PYTHONIOENCODING: utf-8 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'ci-evidence-${{ matrix.browser }}', path: dist/ci-browser/, retention-days: 14 }

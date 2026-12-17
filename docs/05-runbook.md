@@ -28,6 +28,12 @@ Admin/API chỉ chạy trên máy (`127.0.0.1`), chưa đưa lên mạng. Điề
 | Sao lưu / khôi phục | `npm run backup` / `npm run restore -- --file <bản.db>` (mục 3–4) |
 | Dựng, duyệt, deploy, smoke, rollback | `npm run artifact`, `npm run ops -- approve --dir <dir> --by "<tên>"`, `npm run deploy -- --dir <dir>`, `npm run smoke`, `npm run rollback` (mục 6) |
 | GitHub Pages | `npm run pages` (chạy thử) → `npm run pages -- --push` (mục 7) |
+| Phát hành gộp (Pha 6) | `npm run ops -- release --by "<tên>"`: backup → artifact → duyệt → deploy → smoke → pages **chạy thử**. Không bao giờ tự `--push` |
+| Sao lưu ra ngoài máy (Pha 6) | `npm run ops -- backup-copy --dest "<OneDrive/Drive/ổ rời>"` (mục 3) |
+| Dọn backup cũ (Pha 6) | `npm run ops -- prune --keep 20` (thêm `--dry-run` để xem trước) hoặc `npm run backup -- --keep 20` |
+| Sức khỏe + cảnh báo (Pha 6) | `npm run ops -- status` (thêm `--strict` để exit 1 khi có lỗi). Trong Admin: Tổng quan / Cài đặt. API: `GET /api/admin/health`, công khai: `GET /healthz` |
+| Kiểm link trang live (Pha 6) | `node scripts/link-check.mjs --base https://<owner>.github.io/DevOrbit/` (CI chạy hằng tuần: `.github/workflows/link-check.yml`) |
+| Quét bí mật trong repo (Pha 6) | `node scripts/scan-secrets.mjs` (CI cũng chạy) |
 | Kiểm ảnh WebP | `python scripts/media_variants.py --check` |
 | Build mẫu legacy | `npm run build` |
 
@@ -43,8 +49,34 @@ npm run ops -- list
 
 - Lệnh backup chạy được ngay cả khi server đang chạy (SQLite online backup).
 - Mỗi bản sao lưu có manifest chứa SHA-256, phiên bản schema, số bản ghi và kết quả `integrity_check`.
-- Hãy sao thêm thư mục `backups\` ra ổ khác hoặc lên kho lưu trữ riêng tư của bạn. DevOrbit không tự đẩy đi đâu.
-- Sổ gỡ `<DB>.withdrawn.jsonl` nằm cạnh DB. Khi sao ra ngoài, hãy sao cả file này.
+- Sổ gỡ `<DB>.withdrawn.jsonl` nằm cạnh DB. Lệnh backup chép nó thành `<bản>.db.withdrawn.jsonl`.
+
+### 3.1 Sao lưu ra ngoài máy (Pha 6)
+
+Thư mục `backups\` nằm cùng ổ với repo: hỏng ổ là mất cả hai. Sau mỗi lần backup, chép bản mới nhất ra nơi khác:
+
+```powershell
+npm run backup
+npm run ops -- backup-copy --dest "$env:OneDrive\DevOrbit-backup"      # hoặc "G:\My Drive\DevOrbit", "E:\DevOrbit"
+```
+
+- Chép đủ 3 tệp: `.db`, manifest `.db.json` và sổ gỡ `.db.withdrawn.jsonl`. Ghi qua tệp tạm rồi đổi tên, nên đứt giữa chừng không để lại bản dở.
+- Kiểm **tại đích**: SHA-256 của `.db` khớp manifest, `integrity_check` = ok, schema không mới hơn mã; manifest và sổ gỡ trùng byte với nguồn.
+- Từ chối đích nằm trong repo hoặc trùng thư mục `backups`. Chạy lại không chép trùng tệp đã khớp. Chọn bản cụ thể: `--file backups\devorbit-....db`.
+- DevOrbit không tự đẩy lên dịch vụ nào. Thư mục OneDrive/Google Drive do ứng dụng đồng bộ của bạn tải lên.
+- Bản sao **không mã hóa** và chứa dữ liệu riêng (repo riêng tư, bản nháp, nhật ký). Chỉ dùng thư mục của riêng bạn, bật 2FA cho tài khoản đám mây; an toàn hơn: ổ rời mã hóa BitLocker (R14).
+
+### 3.2 Giữ bao nhiêu bản (retention)
+
+```powershell
+npm run ops -- prune --keep 20 --dry-run   # xem sẽ xóa gì
+npm run ops -- prune --keep 20             # giữ 20 bản mới nhất
+npm run backup -- --keep 20                # backup rồi dọn luôn
+```
+
+- Luôn giữ thêm bản `pre-restore` và `pre-migrate` **mới nhất** (đường lui sau sự cố), kể cả khi nằm ngoài 20 bản. Muốn xóa cả chúng: thêm `--include-safety`.
+- Xóa trọn bộ `.db` + `.db.json` + `.db.withdrawn.jsonl`. Ghi vào `backups\backup-log.jsonl`.
+- `npm run ops -- list`, `ops status` và Admin (Tổng quan, Cài đặt) cảnh báo khi bản mới nhất quá **7 ngày**.
 
 ## 4. Khôi phục
 
@@ -386,3 +418,85 @@ Biến Pha 2: `GITHUB_WEBHOOK_SECRET` (bí mật; trống thì webhook trả 503
 | `Artifact bị sửa sau khi build` / `tệp lạ` | Build lại artifact. Không sửa tay trong `dist\artifacts` |
 | `Rollback bị chặn … đã gỡ` | Đây là hành vi đúng. Build artifact mới, duyệt, rồi deploy |
 | Smoke báo `link … 404` | Kiểm tra `PUBLIC_BASE_URL` có đúng đường dẫn con (dấu `/` ở cuối) không |
+| `Đích nằm trong repo` (backup-copy) | Chọn thư mục ở ổ/thư mục khác (OneDrive, Google Drive, ổ rời) |
+| `release` dừng ở một bước | Đọc dòng ✖ ở stderr. Bước `smoke` lỗi: staging đang chạy bản lỗi — `npm run rollback` (mục 10.4) |
+
+## 10. Kịch bản khôi phục sự cố (Pha 6)
+
+Nguyên tắc chung: **dừng ghi trước, sao lưu trạng thái hiện tại, rồi mới sửa.** Mọi lệnh dưới đây chạy trong PowerShell tại thư mục repo.
+Kiểm sức khỏe trước và sau mỗi kịch bản: `npm run ops -- status`.
+
+### 10.1 Mất ổ đĩa hoặc đổi máy: khôi phục từ `backup-copy`
+
+Điều kiện: bạn đã chạy `backup-copy` ra nơi khác (mục 3.1).
+
+1. Cài Node ≥ 24 và Git. Clone repo: `git clone https://github.com/<owner>/DevOrbit.git`, `cd DevOrbit`.
+2. Tạo lại `.env` từ `.env.example`. Lấy bí mật từ trình quản lý mật khẩu, **không** lấy từ backup (backup không chứa `.env`). Nếu nghi máy cũ bị lộ: xoay token theo 10.3.
+3. Chọn bản mới nhất ở nơi lưu ngoài và kiểm nó:
+
+   ```powershell
+   $src = "$env:OneDrive\DevOrbit-backup"
+   Get-ChildItem $src -Filter *.db | Sort-Object Name | Select-Object -Last 3
+   npm run ops -- verify --file "$src\devorbit-<thời điểm>-<mã>.db"
+   ```
+
+4. Khôi phục (DB mới sẽ ở `.local\devorbit.db` hoặc `$env:DB_FILE`):
+
+   ```powershell
+   npm run restore -- --file "$src\devorbit-<thời điểm>-<mã>.db" --out backups
+   ```
+
+   Restore đọc sổ gỡ `.db.withdrawn.jsonl` đi kèm bản backup, nên sản phẩm đã gỡ trước thời điểm backup vẫn ở trạng thái gỡ.
+5. `npm start` → mở `/admin` → Tổng quan: không còn cảnh báo DB. Chạy `npm run backup` và `backup-copy` ngay để có bản trên máy mới.
+6. Trang công khai trên GitHub Pages không bị ảnh hưởng (là bản tĩnh). Đăng lại chỉ khi cần: mục 6–7.
+
+Đã diễn tập trong `npm run drill` (bước 11: xóa DB + `backups`, khôi phục từ bản ngoài máy, sản phẩm đã gỡ vẫn gỡ).
+
+### 10.2 Gỡ khẩn cấp một sản phẩm đã đăng
+
+1. Admin → Studio → chọn sản phẩm → ở revision đang công khai bấm **Rút** (hoặc `POST /api/admin/revisions/<id>/withdraw`). Trang do server phục vụ ẩn sản phẩm ngay; sổ gỡ `<DB>.withdrawn.jsonl` được ghi.
+2. Trang GitHub Pages là bản tĩnh nên **vẫn còn** sản phẩm cho tới khi đăng lại:
+
+   ```powershell
+   npm run ops -- release --by "<Tên bạn>"     # backup → artifact mới (không còn sản phẩm) → duyệt → deploy → smoke → pages chạy thử
+   npm run pages -- --push                       # CHỈ chủ dự án chạy, sau khi xem dist\pages\<id>
+   ```
+
+3. Kiểm: `node scripts/link-check.mjs --base https://<owner>.github.io/DevOrbit/` và mở `/p/<slug>/`. GitHub Pages có cache vài phút.
+4. Rollback về artifact cũ chứa sản phẩm này bị **chặn** — đúng thiết kế. Nếu sản phẩm lộ dữ liệu nhạy cảm: nhánh `gh-pages` chỉ giữ một commit (ghi đè), nhưng bản cũ có thể còn trong cache/fork; xem xét đổi slug và báo GitHub nếu cần.
+
+### 10.3 Xoay `GITHUB_TOKEN` (lộ token hoặc hết hạn)
+
+1. GitHub → Settings → Developer settings → Personal access tokens → **thu hồi** token cũ trước (chặn kẻ lạ ngay).
+2. Tạo token mới cùng phạm vi tối thiểu (fine-grained, chỉ các repo đã chọn, quyền đọc — mục 7b).
+3. Sửa `GITHUB_TOKEN=` trong `.env` (không commit, không dán vào chat/issue). Dừng rồi chạy lại `npm start`.
+4. Kiểm: `npm run ops -- sync` → mọi repo `success`; Admin → Cài đặt → GitHub "lần gọi API gần nhất thành công"; cảnh báo "Sync lỗi liên tiếp" biến mất sau lần sync tốt.
+5. Nếu dùng webhook: đổi luôn `GITHUB_WEBHOOK_SECRET` ở `.env` **và** trong cấu hình webhook của repo GitHub, rồi bấm "Redeliver" một sự kiện để thử.
+6. Log JSON (`stderr`) không chứa token: logger che khóa `token/secret/password/authorization/cookie` và chuỗi dạng `ghp_…`, `github_pat_…`, `Bearer …`. Nếu từng thấy token trong log cũ, xóa log đó.
+
+### 10.4 `smoke` lỗi
+
+1. Đọc lỗi: `npm run smoke` in danh sách `failed`. Admin → Tổng quan hiện cảnh báo "Artifact … trượt smoke test".
+2. Staging đang chạy bản lỗi → quay về bản trước: `npm run rollback`, rồi `npm run smoke` phải đạt. Rollback bị chặn nếu bản trước chứa sản phẩm đã gỡ — khi đó build artifact mới thay vì rollback.
+3. Nguyên nhân thường gặp: `PUBLIC_BASE_URL` sai đường dẫn con (thiếu `/` cuối), ảnh chưa sinh biến thể (`python scripts/media_variants.py --check`), link nội bộ hỏng sau đổi slug.
+4. Sửa xong: `npm run ops -- release --by "<Tên>"`. **Không** `pages --push` khi smoke chưa đạt — lệnh pages cũng tự chạy smoke và từ chối.
+
+### 10.5 Khôi phục backup sau khi đã gỡ sản phẩm
+
+Tình huống: bạn gỡ sản phẩm X lúc 10:00, rồi phải khôi phục bản backup lúc 08:00 (X còn công khai trong bản đó).
+
+1. Dừng server. Chạy `npm run restore -- --file backups\<bản 08:00>.db`.
+2. Restore gộp hai nguồn: DB hiện tại (X đang gỡ) và sổ gỡ `<DB>.withdrawn.jsonl` (ghi lúc 10:00). X được giữ **gỡ** → có trong `keptWithdrawn`.
+3. Bản an toàn `pre-restore` được tạo trước khi ghi đè. Muốn quay lại: `npm run restore -- --file backups\<bản pre-restore>.db`.
+4. `lostPublished` liệt kê sản phẩm duyệt sau 08:00: duyệt lại trong Studio nếu cần.
+5. Trang Pages không đổi cho tới khi đăng lại (10.2 bước 2). Artifact cũ chứa X không deploy/rollback lại được.
+6. Rủi ro: nếu mất cả DB lẫn sổ gỡ hiện tại (mất ổ) và chỉ còn bản backup **cũ hơn** lần gỡ, X sẽ sống lại. Vì vậy luôn `backup` + `backup-copy` ngay sau khi gỡ sản phẩm.
+
+Đã diễn tập trong `npm run drill` (bước 6 và 11).
+
+### 10.6 Log có cấu trúc và cảnh báo
+
+- Server và CLI ghi mỗi sự kiện một dòng JSON ra **stderr**: `{ts, level, event, ...}` với `event` ∈ `auth, sync, webhook, approve, deploy, withdraw, restore, integration_error`. Tắt: `LOG_JSON=0` (test tự tắt).
+- Lưu log khi chạy nền: `npm start 2> .local\devorbit.log` (`.local` không được commit).
+- Cảnh báo tự động (Admin Tổng quan + Cài đặt, `ops status`): sync lỗi ≥ 2 lần liên tiếp, repo chưa đồng bộ thành công > 72 giờ, link công khai hỏng, backup > 7 ngày hoặc chưa có, artifact staging chưa qua/trượt smoke, DB lỗi hoặc schema lệch.
+- Uptime monitor ngoài dùng `GET /healthz`: chỉ trả `{ok, db, schemaOk, at}`, không đường dẫn, số liệu hay tên repo; 503 khi DB lỗi.

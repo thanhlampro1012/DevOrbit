@@ -554,6 +554,32 @@ def run_kanban_nav(browser):
     check('Pha 2 Repo: nhãn THIẾU QUYỀN + bảng job gần đây', 'THIẾU QUYỀN' in page.inner_text('#tab-repos') and 'Job đồng bộ gần đây' in page.inner_text('#tab-repos'))
     ctx.close()
 
+def run_pha6(browser):
+    # Pha 6: khối cảnh báo vận hành ở Tổng quan + Cài đặt (thẻ Sức khỏe hệ thống), /healthz tối giản; không tràn ngang @360.
+    hz = browser.new_context().request.get(BASE + '/healthz')
+    check('Pha 6 /healthz 200, chỉ ok/db/schemaOk/at', hz.status == 200 and sorted(hz.json().keys()) == ['at', 'db', 'ok', 'schemaOk'], hz.text()[:120])
+    for width in (1440, 360):
+        ctx = new_ctx(browser, viewport={'width': width, 'height': 900})
+        tok = ctx.request.post(BASE + '/api/admin/auth/login', data={'token': 'devorbit-owner-token'}).json()['sessionId']
+        h = ctx.request.get(BASE + '/api/admin/health', headers={'authorization': 'Bearer ' + tok}).json()
+        page = ctx.new_page(); errs = []
+        page.on('pageerror', lambda e: errs.append(str(e)))
+        page.goto(BASE + '/admin#/overview'); page.wait_for_selector('#tab-overview .alerts')
+        n = page.locator('#tab-overview .alert-item').count()
+        check(f'Pha 6 Tổng quan hiện đúng số cảnh báo từ /health @{width}', n == len(h['alerts']), f'{n} vs {len(h["alerts"])}')
+        if h['alerts']:
+            first = h['alerts'][0]
+            check(f'Pha 6 cảnh báo có mức + cách xử lý @{width}', page.locator(f'#tab-overview [data-alert="{first["id"]}"] .badge').count() == 1
+                  and 'Cách xử lý' in page.inner_text(f'#tab-overview [data-alert="{first["id"]}"]'))
+        check(f'Pha 6 Tổng quan không tràn ngang @{width}', page.evaluate(OVERFLOW) <= 0, str(page.evaluate(OVERFLOW)))
+        page.goto(BASE + '/admin#/settings'); page.wait_for_selector('#tab-settings h2:has-text("Sức khỏe hệ thống")')
+        txt = page.inner_text('#tab-settings')
+        check(f'Pha 6 Cài đặt có sức khỏe DB/schema/staging + lệnh backup-copy @{width}', 'schema v' in txt and 'Staging' in txt and 'backup-copy' in txt and page.locator('#tab-settings .alerts').count() == 1)
+        check(f'Pha 6 Cài đặt không tràn ngang @{width}', page.evaluate(OVERFLOW) <= 0, str(page.evaluate(OVERFLOW)))
+        check(f'Pha 6 không lỗi JS @{width}', not errs, '; '.join(errs)[:200])
+        ctx.close()
+
+
 def run_pha5(browser):
     # Pha 5: App Shell, theme riêng, hộp thoại Kanban (Esc = không gửi), đóng lỗi, Studio đủ trường + xóa nháp.
     ctx = new_ctx(browser, viewport={'width': 1440, 'height': 900}, color_scheme='light')
@@ -735,7 +761,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_two_sessions, run_google_login]:
+            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_two_sessions, run_google_login]:
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])
             b.close()

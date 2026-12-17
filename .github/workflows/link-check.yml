@@ -1,0 +1,35 @@
+# DevOrbit · Pha 6 · kiểm link trang công khai ĐANG CHẠY (GitHub Pages) mỗi tuần + chạy tay (workflow_dispatch).
+# Chỉ đọc: GET/HEAD trang gốc, sitemap.xml, mọi <loc>, và link ngoài công khai (demo/tải/mã nguồn/video).
+# Fail nếu có link hỏng (404/410/5xx/mạng lỗi). Không dùng secrets, không deploy, không ghi gì vào repo.
+name: link-check
+on:
+  schedule:
+    - cron: '17 2 * * 1' # 02:17 UTC thứ Hai hằng tuần
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'URL trang công khai (để trống = GitHub Pages của repo này)'
+        required: false
+permissions:
+  contents: read
+jobs:
+  link-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 26 }
+      - name: Kiểm link
+        shell: bash
+        env:
+          INPUT_BASE: ${{ inputs.base }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          BASE="${INPUT_BASE:-https://${OWNER,,}.github.io/${REPO}/}"
+          node scripts/link-check.mjs --base "$BASE" --out dist/link-check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: link-check-report, path: dist/link-check/, retention-days: 30 }

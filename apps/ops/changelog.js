@@ -91,10 +91,12 @@ export async function planChangelog({ drafts, gh }) {
 }
 
 // Chạy trên DB: --apply mới ghi (bản nháp + revision + nhật ký kiểm toán). Không bao giờ tự duyệt.
-export async function syncChangelog({ dbFile, gh, apply = false }) {
+// Pha 6: bỏ hardcode slug — mọi bản nháp có repo nguồn GitHub đều được xét; muốn bỏ qua thì truyền skip (--skip a,b).
+export async function syncChangelog({ dbFile, gh, apply = false, skip = [] }) {
   const db = new DatabaseSync(dbFile);
   try {
-    const rows = db.prepare("SELECT owner_id, id, slug, content FROM product_draft WHERE slug != 'abc'").all();
+    const skipSet = new Set(skip.map(x => String(x).trim()).filter(Boolean));
+    const rows = db.prepare('SELECT owner_id, id, slug, content FROM product_draft ORDER BY slug').all().filter(r => !skipSet.has(r.slug));
     const drafts = rows.map(r => ({ id: r.id, slug: r.slug, owner: r.owner_id, content: JSON.parse(r.content) }));
     const plan = await planChangelog({ drafts, gh });
     if (apply) {

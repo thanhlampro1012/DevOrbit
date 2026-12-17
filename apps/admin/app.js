@@ -336,12 +336,22 @@ const KPI = [
   { key: 'ci', count: 'ciFailure', field: 'ciFailure', label: 'CI thất bại', tab: 'quality', chip: 'CI thất bại' },
   { key: 'stale', count: 'staleReports', field: 'staleReports', label: 'Report cũ (>24 giờ)', tab: 'agents', chip: 'report cũ' }
 ];
+// Pha 6: khối cảnh báo vận hành (sync lỗi, dữ liệu cũ, link hỏng, backup cũ, artifact chưa qua smoke) từ GET /health.
+function alertsHtml(h, idp) {
+  if (!h) return '<p class="note alerts">Không đọc được sức khỏe hệ thống (GET /api/admin/health).</p>';
+  if (!h.alerts.length) return `<p class="alerts ok" role="status"><span class="badge ok">Ổn</span> Không có cảnh báo vận hành · kiểm lúc ${when(h.at)}</p>`;
+  return `<section class="alerts" aria-labelledby="${idp}AlH"><h2 id="${idp}AlH">Cảnh báo vận hành (${h.alerts.length})</h2><ul class="plain">${h.alerts.map(a =>
+    `<li class="alert-item ${a.level === 'bad' ? 'bad' : 'warn'}" data-alert="${esc(a.id)}"><span class="badge ${a.level === 'bad' ? 'bad' : 'warn'}">${a.level === 'bad' ? 'Lỗi' : 'Cảnh báo'}</span>
+      <span class="grow"><b>${esc(a.text)}</b><br><span class="note">Cách xử lý: ${esc(a.action)}</span></span></li>`).join('')}</ul></section>`;
+}
+
 async function renderOverview(el) {
-  const [ov, list] = await Promise.all([req('GET', '/overview'), projects(true)]);
+  const [ov, list, health] = await Promise.all([req('GET', '/overview'), projects(true), req('GET', '/health').catch(() => null)]);
   const groups = [...new Set(list.map(p => p.group_type).filter(Boolean))];
   el.innerHTML = `
     <div class="page-head"><h1>Tổng quan</h1>
       <span class="note">Đồng bộ mới nhất: ${ov.syncedAt ? when(ov.syncedAt) : 'chưa đồng bộ'} · Nguồn: ${esc(ov.source.repos)}</span></div>
+    ${alertsHtml(health, 'ov')}
     <div class="kpis" role="group" aria-label="Chỉ số — bấm để lọc dự án">${KPI.map(k => {
       const n = ov.counts[k.count] ?? 0;
       return `<button type="button" class="kpi${n ? ' alert' : ''}" data-kpi="${k.key}" aria-pressed="${view.f === k.key}"><b>${n}</b><span>${esc(k.label)}</span></button>`;
@@ -1339,11 +1349,12 @@ async function renderInsights(el) {
 // ==================== CÀI ĐẶT ====================
 const BACKUP_STATE = { ok: ['ok', 'Mới (≤ 7 ngày)'], old: ['warn', 'Cũ hơn 7 ngày'], none: ['bad', 'Chưa có bản sao lưu'], error: ['bad', 'Không đọc được'] };
 async function renderSettings(el) {
-  const [s, sessions] = await Promise.all([req('GET', '/settings'), req('GET', '/auth/sessions').catch(() => null)]);
+  const [s, sessions, h] = await Promise.all([req('GET', '/settings'), req('GET', '/auth/sessions').catch(() => null), req('GET', '/health').catch(() => null)]);
   api.settings = s;
   const bk = s.backup || { state: 'none' }, [bc, bl] = BACKUP_STATE[bk.state] || BACKUP_STATE.error;
   el.innerHTML = `
     <div class="page-head"><h1>Cài đặt</h1></div>
+    ${alertsHtml(h, 'set')}
     <div class="cols"><div>
     <section class="card"><h2>Giao diện</h2><fieldset><legend>Chế độ màu (chỉ trang quản trị)</legend><div class="row">
       ${[['', 'Theo hệ thống'], ['light', 'Sáng (Bình minh)'], ['dark', 'Tối (Dark Dimmed)']].map(([v, l]) =>
@@ -1360,7 +1371,14 @@ async function renderSettings(el) {
       ${bk.file ? `<dt>Tệp</dt><dd class="mono">${esc(bk.file)}</dd><dt>Thời điểm</dt><dd>${when(bk.createdAt)}</dd><dt>Kích thước</dt><dd>${bk.bytes != null ? (bk.bytes / 1024).toFixed(1) + ' KB' : '—'}</dd>
         <dt>SHA-256</dt><dd class="sha">${esc(String(bk.sha256 || '').slice(0, 16))}…</dd><dt>Toàn vẹn</dt><dd>${esc(bk.integrity || '—')}</dd>` : ''}
       <dt>Thư mục</dt><dd class="mono">${esc(bk.dir || 'backups')} · ${bk.count || 0} bản</dd></dl>
-      <p class="note">Tạo bản mới bằng lệnh <code>npm run backup</code>; khôi phục theo docs/runbook.</p></section></div>
+      <p class="note">Tạo bản mới bằng lệnh <code>npm run backup</code>, chép ra ngoài máy bằng <code>npm run ops -- backup-copy --dest "&lt;thư mục&gt;"</code>; khôi phục theo docs/05-runbook.md §10.</p></section>
+    ${h ? `<section class="card"><h2>Sức khỏe hệ thống</h2><dl class="settings-list">
+      <dt>Cơ sở dữ liệu</dt><dd><span class="badge ${h.db.state === 'ok' ? 'ok' : h.db.state === 'warn' ? 'warn' : 'bad'}">${esc(h.db.integrity || h.db.state)}</span> schema v${esc(h.db.schema)}/${esc(h.db.schemaExpected)}${h.db.bytes != null ? ' · ' + (h.db.bytes / 1048576).toFixed(2) + ' MB' : ''}</dd>
+      <dt>Đồng bộ</dt><dd>${h.sync ? `${h.sync.repos} repo · lần cuối ${h.sync.lastRun ? esc(h.sync.lastRun.state) + ' ' + when(h.sync.lastRun.at) : 'chưa chạy'} · thành công gần nhất ${when(h.sync.lastSuccess)}` : '—'}</dd>
+      <dt>Link công khai hỏng</dt><dd>${h.links.length ? `<span class="badge bad">${h.links.length}</span> ${h.links.slice(0, 5).map(l => esc(l.slug + ' · ' + l.kind)).join(', ')}` : '<span class="badge ok">0</span>'}</dd>
+      <dt>Staging</dt><dd>${h.staging.state === 'ok' ? `<span class="mono">${esc(h.staging.id)}</span> · smoke <span class="badge ${h.staging.smoke.state === 'passed' ? 'ok' : h.staging.smoke.state === 'failed' ? 'bad' : 'warn'}">${esc({ passed: 'đạt', failed: 'trượt', 'not-run': 'chưa chạy' }[h.staging.smoke.state] || h.staging.smoke.state)}</span>${h.staging.smoke.at ? ' ' + when(h.staging.smoke.at) : ''}` : esc(h.staging.note || h.staging.state)}</dd>
+      <dt>Kiểm lúc</dt><dd>${when(h.at)}</dd></dl>
+      <p class="note">Từ terminal: <code>npm run ops -- status</code>. Uptime monitor dùng <code>/healthz</code> (chỉ ok/không ok).</p></section>` : ''}</div>
     <section class="card"><h2>Phiên đăng nhập</h2><dl class="settings-list">
       <dt>Chủ sở hữu</dt><dd>${esc(s.session?.name || '—')}</dd><dt>Phiên này</dt><dd class="mono">${esc(s.session?.id || '—')}…</dd><dt>Hết hạn</dt><dd>${when(s.session?.expiresAt)}</dd></dl>
       ${sessions ? `<h3>Mọi phiên còn hạn (${sessions.length})</h3><ul class="plain">${sessions.map(x => `<li><span class="grow"><span class="mono">${esc(String(x.id).slice(0, 8))}…</span> ${esc(x.name || '')}

@@ -3,17 +3,16 @@
 Chỉ ghi những việc Claude **không tự làm được**: cần tài khoản, quyền, thiết bị thật hoặc quyết định của bạn. Mọi việc khác Claude tự làm.
 Làm sau khi xong hết các pha. Làm xong mục nào thì đánh dấu `[x]` và ghi ngày.
 
-Cập nhật: 2026-12-18 (sau Pha 4)
+Cập nhật: 2026-12-18 (sau Pha 6)
 
 ## 0. Cho phép đăng các pha lên GitHub (quyết định của bạn)
 
-- [ ] Nói với Claude "push" để đẩy các commit Pha 3, Pha 4, Pha 5 trở đi lên `main`. Hiện chúng chỉ nằm trên máy.
+- [ ] Nói với Claude "push" để đẩy các commit Pha 3, Pha 4, Pha 5, Pha 6 trở đi lên `main`. Hiện chúng chỉ nằm trên máy.
+  Sau khi push, workflow mới `link-check` (Pha 6) mới xuất hiện trên GitHub; nó tự chạy mỗi thứ Hai, hoặc bấm tay ở tab Actions → link-check → Run workflow.
 - [ ] Nói với Claude "đăng Pages" để đăng lại trang live bằng artifact mới. Trang mới tự chứa ảnh (không còn đọc từ `raw.githubusercontent.com`), dùng URL `/p/<slug>/` và có `?v=` cho CSS/JS. Hoặc tự chạy theo `docs/05-runbook.md` §6–7:
   ```powershell
   $env:PUBLIC_BASE_URL = "https://thanhlampro1012.github.io/DevOrbit/"
-  npm run artifact
-  npm run ops -- approve --dir dist\artifacts\site-<...> --by "Phạm Thành Lâm"
-  npm run deploy -- --dir dist\artifacts\site-<...>
+  npm run ops -- release --by "Phạm Thành Lâm"   # Pha 6: backup → artifact → duyệt → deploy → smoke → pages chạy thử
   npm run smoke -- --check-external
   npm run pages -- --push
   ```
@@ -72,3 +71,20 @@ Lưu ý: lần chạy `npm start` đầu tiên sẽ nâng DB thật từ v6 lên
   ```powershell
   schtasks /Create /SC DAILY /ST 09:00 /TN "DevOrbit check-links" /TR "cmd /c cd /d D:\GITHUB\DevOrbit && npm run ops -- check-links >> dist\check-links.log 2>&1"
   ```
+
+## 8. Sao lưu ngoài máy (Pha 6)
+
+Claude không biết bạn dùng OneDrive, Google Drive hay ổ rời, và không tự sửa lịch hệ thống của bạn.
+
+- [ ] Chọn một thư mục **ngoài** ổ chứa repo, rồi chạy một lần để kiểm:
+  ```powershell
+  npm run backup -- --keep 20
+  npm run ops -- backup-copy --dest "$env:OneDrive\DevOrbit-backup"
+  ```
+  Kết quả phải có `"ok": true` và `sha256` trùng với bản trong `backups\`.
+  Bản sao không mã hóa (R14): dùng thư mục của riêng bạn và bật 2FA cho tài khoản OneDrive/Google; hoặc dùng ổ rời mã hóa BitLocker.
+- [ ] Tùy chọn: tạo lịch hằng tuần trong Task Scheduler (sửa đường dẫn đích cho đúng máy bạn):
+  ```powershell
+  schtasks /Create /SC WEEKLY /D SUN /ST 21:00 /TN "DevOrbit backup" /TR "cmd /c cd /d D:\GITHUB\DevOrbit && npm run backup -- --keep 20 && npm run ops -- backup-copy --dest \"%OneDrive%\DevOrbit-backup\" >> dist\backup.log 2>&1"
+  ```
+- [ ] Tùy chọn: nếu đưa Admin/API lên mạng (R2), trỏ uptime monitor (vd. UptimeRobot miễn phí) vào `https://<admin>/healthz`. Endpoint này không lộ dữ liệu.

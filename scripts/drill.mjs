@@ -1,9 +1,12 @@
 // DevOrbit · scripts/drill.mjs · diễn tập vận hành (Q17): chạy ĐÚNG các lệnh CLI thật trên DB + thư mục TẠM
 // backup → verify → migrate xuống/lên → artifact → duyệt (người diễn tập) → deploy → smoke → gỡ sản phẩm →
 // artifact mới → deploy → rollback bị chặn → restore backup (sản phẩm đã gỡ không sống lại) → smoke.
+// Pha 6: release (chạy thử, không push) → status → backup-copy ra ngoài + verify SHA → retention (prune) →
+// mất ổ: khôi phục từ bản backup-copy, sản phẩm đã gỡ vẫn gỡ.
 // Chạy: node scripts/drill.mjs   Nhật ký: dist/drill/<thời điểm>/drill.log. Không đụng DB/staging thật.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, appendFileSync, mkdtempSync, rmSync, readdirSync } from 'node:fs';
+import { mkdirSync, appendFileSync, mkdtempSync, rmSync, readdirSync, existsSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { start } from '../apps/api/server.js';
@@ -75,7 +78,44 @@ try {
   const r = cli(['restore', '--file', b.file, '--out', BK]);
   if (!r || r.keptWithdrawn?.map(k => k.slug).join() !== 'san-pham-b') { failures++; say('✗ restore không giữ trạng thái gỡ của san-pham-b'); }
   cli(['smoke', '--target', STG]);
-  say(`\nTệp backup tạo ra: ${readdirSync(BK).filter(f => f.endsWith('.db')).length}`);
+  const expect = (cond, msg) => { if (!cond) { failures++; say('✗ ' + msg); } else say('✔ ' + msg); };
+  say('\n# 7. Phát hành gộp (Pha 6): release chạy thử — KHÔNG đẩy; release --push bị từ chối');
+  const rel = cli(['release', '--by', 'Người diễn tập (không phải chủ dự án)', '--base', ENV.PUBLIC_BASE_URL, '--out', BK, '--artifacts', ART, '--target', STG, '--pages-out', join(tmp, 'pages')]);
+  expect(rel?.ok && rel.pushed === false && rel.steps.map(x => x.step).join() === 'backup,artifact,approve,deploy,smoke,pages', 'release đủ 6 bước, pushed=false');
+  cli(['release', '--by', 'X', '--push', '--out', BK], true);
+  say('\n# 8. Sức khỏe vận hành: status');
+  const st = cli(['status', '--out', BK, '--target', STG]);
+  expect(st && st.db.integrity === 'ok' && st.staging.smoke.state === 'passed' && st.backup.state === 'ok' && !st.alerts.some(x => x.id === 'smoke' || x.id.startsWith('backup')), 'status: DB ok, smoke passed, backup mới — không cảnh báo backup/smoke');
+  say('\n# 9. Sao lưu ngoài máy: backup → backup-copy (verify SHA-256 tại đích); đích trong repo bị chặn');
+  const OFF = join(tmp, 'offsite');
+  const last = cli(['backup', '--out', BK, '--label', 'dien-tap']);
+  const cp = cli(['backup-copy', '--out', BK, '--dest', OFF]);
+  expect(cp?.ok && cp.sha256 === last?.sha256 && cp.copied.length >= 2, 'backup-copy chép .db + .json (+ sổ gỡ), SHA-256 khớp');
+  const cp2 = cli(['backup-copy', '--out', BK, '--dest', OFF]);
+  expect(cp2?.skipped?.length === cp?.copied?.length && !cp2.copied.length, 'chạy lại backup-copy: không chép trùng');
+  cli(['backup-copy', '--out', BK, '--dest', resolve('dist', 'drill-offsite-cam')], true);
+  say('\n# 10. Retention: prune --keep 2 (chạy thử rồi thật) — giữ bản pre-restore/pre-migrate mới nhất');
+  const before = readdirSync(BK).filter(f => f.endsWith('.db')).length;
+  const dry = cli(['prune', '--keep', '2', '--out', BK, '--dry-run']);
+  expect(dry && readdirSync(BK).filter(f => f.endsWith('.db')).length === before, 'prune --dry-run không xóa gì');
+  const pr = cli(['prune', '--keep', '2', '--out', BK]);
+  const left = cli(['list', '--out', BK]) || [];
+  expect(pr && left.length === 2 + pr.protected.filter(f => !left.slice(-2).some(b => b.file === f)).length && ['pre-restore', 'pre-migrate'].every(l => left.some(b => b.label === l)),
+    `prune: còn ${left.length} bản (2 mới nhất + bản an toàn), đã xóa ${pr?.removed.length}`);
+  say('\n# 11. Mất ổ đĩa / đổi máy: xóa DB + backups, khôi phục từ bản backup-copy');
+  rmSync(DB, { force: true }); rmSync(DB + '.withdrawn.jsonl', { force: true }); rmSync(BK, { recursive: true, force: true });
+  expect(!existsSync(DB), 'đã xóa DB và thư mục backups (giả lập mất ổ)');
+  const NEWDB = join(tmp, 'may-moi', '.local', 'devorbit.db'); // máy mới: thư mục DB chưa tồn tại
+  const rr = cli(['restore', '--file', join(OFF, cp.file), '--db', NEWDB, '--out', join(tmp, 'backups-moi')]);
+  const chk = new DatabaseSync(NEWDB, { readOnly: true });
+  const pubB = chk.prepare("SELECT COUNT(*) n FROM public_revision pr JOIN product_draft d ON d.id = pr.draft_id WHERE d.slug = 'san-pham-b' AND pr.state = 'published'").get().n;
+  const pubA = chk.prepare("SELECT COUNT(*) n FROM public_revision pr JOIN product_draft d ON d.id = pr.draft_id WHERE d.slug = 'san-pham-a' AND pr.state = 'published'").get().n;
+  chk.close();
+  expect(rr && pubB === 0 && pubA === 1, 'sau khôi phục từ bản ngoài máy: a vẫn công khai, b vẫn đã gỡ');
+  expect(existsSync(NEWDB + '.withdrawn.jsonl'), 'sổ gỡ được khôi phục cùng DB');
+  cli(['smoke', '--target', STG, '--db', NEWDB]);
+  cli(['status', '--db', NEWDB, '--out', join(tmp, 'backups-moi'), '--target', STG]);
+  say(`\nTệp backup ngoài máy: ${readdirSync(OFF).join(', ')}`);
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 say(`\n${failures ? `DIỄN TẬP THẤT BẠI (${failures} bước sai kỳ vọng)` : 'DIỄN TẬP ĐẠT — mọi bước đúng kỳ vọng'} · nhật ký: ${LOG}`);
 process.exitCode = failures ? 1 : 0;

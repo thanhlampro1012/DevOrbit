@@ -23,6 +23,8 @@ import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs,
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
+import { logEvent } from '../../packages/domain/logger.js';
+import { latestBackup, collectHealth, dbHealth } from '../../packages/domain/health.js';
 import { EVENT_KINDS, isBot, localDate, summarize, createRateLimiter } from '../../packages/domain/analytics.js';
 
 export const dbLockPath = dbFile => dbFile + '.lock';
@@ -1260,6 +1262,17 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     });
   });
 
+  // ==================== HEALTH (Pha 6) ====================
+  // Chi tiết cho chủ (đã đăng nhập): DB, schema, dung lượng, GitHub, sync, backup, staging + smoke, cảnh báo.
+  const healthOf = () => collectHealth({ db, dbFile: DB_PATH, owner: siteOwner(), backupDir: process.env.BACKUP_DIR || 'backups', stagingDir: process.env.STAGING_DIR || 'dist/staging',
+    github: { name: repoSource.name, verified: repoSource.verified ?? false, lastVerifiedAt: repoSource.lastVerifiedAt || null } });
+  route('GET', '/api/admin/health', (req, res) => json(res, 200, healthOf()));
+  // Công khai cho uptime monitor: chỉ ok/không ok — không đường dẫn, không số liệu, không tên repo.
+  route('GET', '/healthz', (req, res) => {
+    const d = dbHealth(db);
+    json(res, d.state === 'error' ? 503 : 200, { ok: d.state !== 'error', db: d.state === 'error' ? 'error' : 'ok', schemaOk: d.schema === d.schemaExpected, at: new Date().toISOString() });
+  });
+
   // ==================== PUBLIC: chỉ nội dung đã duyệt (M4.2) ====================
   route('GET', '/api/public/projects', (req, res) => {
     const projects = publishedItems().map(x => ({ ...x.pub, downloads: x.downloads, revision: x.rev.content_hash }));
@@ -1346,7 +1359,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const fresh = db.prepare('INSERT OR IGNORE INTO webhook_delivery(delivery_id, owner_id, event, received_at, result) VALUES (?,?,?,?,?)')
       .run(delivery, owner, event, new Date(now).toISOString(), 'received');
     if (!fresh.changes) return json(res, 200, { duplicate: true, note: 'Delivery đã nhận trong cửa sổ chống replay — bỏ qua' });
-    const note = (result, repoId = null) => db.prepare('UPDATE webhook_delivery SET result = ?, repo_id = ? WHERE delivery_id = ?').run(result, repoId, delivery);
+    const note = (result, repoId = null) => { db.prepare('UPDATE webhook_delivery SET result = ?, repo_id = ? WHERE delivery_id = ?').run(result, repoId, delivery); logEvent('webhook', { delivery, event, result, repo: repoId }); };
     if (event === 'ping') { note('pong'); return json(res, 200, { ok: true, pong: true }); }
     if (!WEBHOOK_EVENTS.has(event)) { note('ignored: sự kiện ' + event); return json(res, 200, { ignored: true, reason: 'Sự kiện không dùng: ' + event }); }
     const ghId = Number(payload?.repository?.id);
@@ -1374,7 +1387,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
             return res.end();
           }
         }
-        if (path === '/api/webhooks/github') return await githubWebhook(req, res);
+        if (path === '/api/webhooks/github') {
+          try { return await githubWebhook(req, res); }
+          catch (e) { logEvent('webhook', { result: 'rejected', status: e.status || 500, error: e.message }, 'warn'); throw e; }
+        }
         // Xác thực trước khi đọc body: khách lạ không đẩy được 1 MB vào route quản trị.
         let principal = null, owner = null, session = null;
         if (path.startsWith('/api/admin') && path !== '/api/admin/auth/login' && path !== '/api/admin/auth/config') {
@@ -1445,7 +1461,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       } catch (e) {
         if (e instanceof HttpError) json(res, e.status, { error: e.message });
         else if (e?.expose && Number.isInteger(e.status) && e.status >= 400 && e.status < 600) json(res, e.status, { error: e.message });
-        else { console.error('[DevOrbit]', e); json(res, 500, { error: 'Lỗi nội bộ' }); }
+        else { logEvent('integration_error', { where: 'http', method: req.method, path, error: e, stack: String(e?.stack || '').split('\n').slice(0, 6).join('\n') }); json(res, 500, { error: 'Lỗi nội bộ' }); }
       }
     })();
   };
@@ -1472,17 +1488,6 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
 }
 
 // ---------- helpers ----------
-// Pha 5: trạng thái backup gần nhất cho tab Cài đặt — chỉ đọc manifest *.db.json do `npm run backup` ghi (BACKUP_DIR, mặc định backups/).
-function latestBackup(dir = process.env.BACKUP_DIR || 'backups') {
-  try {
-    if (!existsSync(dir)) return { state: 'none', dir, note: 'Chưa có bản sao lưu nào — chạy npm run backup' };
-    const list = readdirSync(dir).filter(f => f.endsWith('.db.json')).map(f => { try { return JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { return null; } })
-      .filter(m => m?.kind === 'devorbit-backup' && m.createdAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    if (!list.length) return { state: 'none', dir, note: 'Chưa có bản sao lưu nào — chạy npm run backup' };
-    const m = list[0], ageH = (Date.now() - Date.parse(m.createdAt)) / 36e5;
-    return { state: ageH > 24 * 7 ? 'old' : 'ok', dir, count: list.length, file: m.file, createdAt: m.createdAt, bytes: m.bytes, sha256: m.sha256, integrity: m.integrity };
-  } catch (e) { return { state: 'error', dir, note: 'Không đọc được thư mục backup: ' + e.message }; }
-}
 function assertOwner(db, table, id, ownerId) {
   const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
   if (!row) throw new HttpError(404, 'Không tìm thấy');

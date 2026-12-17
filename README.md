@@ -43,8 +43,8 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 | `npm start` | Chạy Admin + API + trang công khai trên máy: `/admin` và `/`. Không có `.env` thì dùng dữ liệu giả lập và GitHub mock; đăng nhập mock bằng token `devorbit-owner-token`. |
 | `npm test` | Unit + integration (`node --test`) |
 | `npm run test:browser` | Playwright: responsive, sáng/tối, tương phản AA, bàn phím, tắt JS, mạng chậm, 2 phiên, mất mạng |
-| `npm run ci` | lint → test → trình duyệt (Edge) → build artifact → quét artifact. Nhật ký ở `dist/ci/` |
-| `npm run drill` | Diễn tập vận hành trên thư mục tạm: backup, migrate, artifact, deploy, smoke, rollback, restore |
+| `npm run ci` | lint → quét bí mật repo → `media_variants --check` → test → trình duyệt (Edge) → build artifact → quét artifact. Nhật ký ở `dist/ci/` |
+| `npm run drill` | Diễn tập vận hành trên thư mục tạm: backup, migrate, artifact, deploy, smoke, rollback, restore, release chạy thử, status, backup-copy, retention, khôi phục sau mất ổ |
 | `npm run build` | Build mẫu legacy từ `samples/catalog.json` (bản khởi đầu trong `src/`) |
 | `npm run migrate` | Chạy migration SQLite |
 | `npm run backup` / `npm run restore -- --file <bản.db>` | Sao lưu và khôi phục DB, có kiểm SHA-256 |
@@ -57,18 +57,24 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 | `npm run rollback` | Quay staging về bản trước (bị chặn nếu bản cũ chứa sản phẩm đã gỡ) |
 | `npm run pages` / `npm run pages -- --push` | Chuẩn bị bản GitHub Pages (chạy thử) / đẩy lên `gh-pages` |
 | `python scripts/media_variants.py --check` | Kiểm ảnh WebP đi kèm đủ và mới |
+| `npm run ops -- release --by "<tên>"` | Pha 6: backup → artifact → duyệt → deploy → smoke → pages **chạy thử**. Không bao giờ tự `--push` |
+| `npm run ops -- backup-copy --dest "<thư mục>"` | Chép backup mới nhất (`.db`, `.json`, sổ gỡ) ra ngoài repo (OneDrive/Drive/ổ rời), verify SHA-256 tại đích |
+| `npm run ops -- prune --keep 20` | Retention: giữ 20 bản mới nhất + bản pre-restore/pre-migrate mới nhất |
+| `npm run ops -- status` | Sức khỏe + cảnh báo: DB, schema, sync, link hỏng, backup, smoke. Admin: `/api/admin/health`; công khai: `/healthz` |
+| `node scripts/link-check.mjs --base <URL>` | Kiểm HTTP trang live, `sitemap.xml` và link ngoài công khai (CI chạy hằng tuần) |
+| `node scripts/scan-secrets.mjs` | Quét bí mật trong mọi tệp git theo dõi |
 
-## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, Pha 4)
+## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, Pha 6)
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 338/338 đạt (gồm test bảo mật Pha 1; contract adapter, webhook, job bền vững Pha 2; artifact đóng gói ảnh, SEO, kiểm link Pha 3; giao diện public Pha 4) |
+| `npm test` | 368/368 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6) |
 | `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 51 tệp, unit 338/338, trình duyệt Edge 375/375, artifact, quét |
-| `PW_BROWSER=firefox npm run test:browser` | 374/374 |
-| `PW_BROWSER=webkit npm run test:browser` | 374/374 trên Windows |
-| `npm run drill` | ĐẠT: 6 kịch bản, 22 lệnh CLI thật (`dist/drill/<thời điểm>/drill.log`) |
-| GitHub Actions (Linux) | **XANH** từ `3e466f3` (4/4 job, kể cả WebKit). Pha 3 và Pha 4 chưa push nên chưa chạy trên CI |
+| `npm run ci` | ĐẠT. Gồm lint 57 tệp, quét bí mật repo, media --check, unit 368/368, trình duyệt Edge 481/481, artifact, quét |
+| `PW_BROWSER=firefox npm run test:browser` | 480/480 |
+| `PW_BROWSER=webkit npm run test:browser` | 480/480 trên Windows |
+| `npm run drill` | ĐẠT: 11 kịch bản (thêm release chạy thử, status, backup-copy, retention, khôi phục sau mất ổ) (`dist/drill/<thời điểm>/drill.log`) |
+| GitHub Actions (Linux) | **XANH** từ `3e466f3` (4/4 job, kể cả WebKit). Pha 3–6 chưa push nên chưa chạy trên CI |
 
 ## Tích hợp thật
 

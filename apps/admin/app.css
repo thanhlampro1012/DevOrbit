@@ -161,6 +161,12 @@ main { padding: 16px; min-width: 0; outline: none; }
 .card header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .card header h2 { margin: 0; }
 .card.warn { border-color: var(--warn); }
+/* Pha 6: khối cảnh báo vận hành (Tổng quan + Cài đặt) */
+.alerts { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: var(--radius); padding: 10px 16px; margin: 0 0 14px; min-width: 0; }
+.alerts.ok { border-left-color: var(--ok); }
+.alerts h2 { font-size: 1rem; margin: 0 0 4px; }
+.alerts .alert-item { align-items: flex-start; overflow-wrap: anywhere; }
+.alerts .alert-item.bad .badge { font-weight: 700; }
 .card.danger-zone { border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); }
 
 /* ---------- KPI ---------- */
