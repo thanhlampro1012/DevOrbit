@@ -41,6 +41,25 @@ const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable
   + '<g transform="rotate(-25 16 16)"><ellipse class="ring" cx="16" cy="16" rx="14" ry="6"/></g><circle class="core" cx="16" cy="16" r="6"/>'
   + '<g transform="rotate(-25 16 16)"><g class="orbit"><circle class="moon" cx="30" cy="16" r="2.2"/></g></g></svg>';
 const ORBITS = '<div class="orbits" aria-hidden="true"><span></span><span></span><span></span><b class="planet"></b></div>';
+// Trang chủ: 3 quỹ đạo = 3 nhóm nền tảng (ngoài Web, giữa Windows, trong Game; "Khác" đi cùng Web), mỗi chấm là một sản phẩm đã duyệt.
+// Thêm sản phẩm chỉ thêm chấm trên vòng sẵn có; mỗi vòng hiện tối đa RING_MAX chấm (thứ tự trang chủ), chú thích ghi đủ số lượng.
+// Vị trí chấm theo class a0..a23 (bước 15°) vì CSP không cho style inline. Cả khối là trang trí (aria-hidden, tabindex=-1):
+// danh sách sản phẩm đầy đủ, dùng được bằng bàn phím/trình đọc màn hình nằm ở lưới bên dưới.
+const RINGS = [['web', 'other'], ['windows'], ['game']];
+const RING_MAX = 8;
+export function orbitRings(items) {
+  return RINGS.map(kinds => catalogOrder(items).filter(p => kinds.includes(p.platform)));
+}
+function productOrbits(items, base) {
+  const rings = orbitRings(items);
+  const spans = rings.map((list, r) => {
+    const shown = list.slice(0, RING_MAX);
+    return `<span class="r${r}${shown.length ? ' on' : ''}">${shown.map((p, i) => `<i class="arm a${(Math.round(i * 24 / shown.length) + r * 5) % 24}"><a class="sat pf-${h(p.platform)}" href="${h(abs(base, '/p/' + p.slug))}" tabindex="-1"><b>${h(p.name)}</b></a></i>`).join('')}</span>`;
+  }).join('');
+  const label = r => RINGS[r].filter(k => rings[r].some(p => p.platform === k)).map(k => PLATFORM_LABEL[k]).join(' · ');
+  const key = rings.map((list, r) => list.length ? `<li class="pf-${RINGS[r][0]}">${h(label(r))} <b>${list.length}</b></li>` : '').join('');
+  return `<div class="orbits live" aria-hidden="true">${spans}<b class="planet"></b><ul class="orbit-key"><li class="cap">Mỗi chấm là một sản phẩm ·</li>${key}</ul></div>`;
+}
 // Favicon nhúng (data: — CSP img-src cho phép), không thêm tệp/không request /favicon.ico 404.
 const FAVICON = `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>`
   + `<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%238fbcf9'/><stop offset='1' stop-color='%23986ee2'/></linearGradient></defs>`
@@ -217,7 +236,7 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
   // Số liệu đếm thẳng từ danh sách đã duyệt — không số ước đoán.
   const released = items.filter(p => p.status === 'released').length;
   const stats = items.length ? `<ul class="stats" aria-label="Tổng quan"><li><b>${items.length}</b>sản phẩm</li><li><b>${present.size}</b>nền tảng</li>${released ? `<li><b>${released}</b>đã phát hành</li>` : ''}</ul>` : '';
-  const body = `<section class="hero">${ORBITS}<h1 class="glow-title">${h(author || 'Sản phẩm')}</h1><p class="role">${h(profile?.tagline || 'Các sản phẩm đã phát hành và đang phát triển.')}</p>${contactList(profile?.contacts)}${stats}<span class="cue" aria-hidden="true"></span></section>
+  const body = `<section class="hero${items.length ? ' orbiting' : ''}">${items.length ? productOrbits(items, base) : ORBITS}<p class="eyebrow">Trưng bày sản phẩm mình tự làm</p><h1 class="glow-title">${h(author || 'Sản phẩm')}</h1><p class="role">${h(profile?.tagline || 'Các sản phẩm đã phát hành và đang phát triển.')}</p>${contactList(profile?.contacts)}${stats}<span class="cue" aria-hidden="true"></span></section>
   ${featured && !cat && !q ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">Nổi bật</h2>${poster(featured, base)}</section>` : ''}
   <section aria-labelledby="danh-muc"><h2 id="danh-muc">Danh mục</h2>
   <nav aria-label="Lọc theo nền tảng"><ul class="filters">${filters}</ul></nav>

@@ -444,6 +444,27 @@ describe('M9.9 hồ sơ tác giả, thông số kỹ thuật, nhật ký phát t
     assert.deepEqual([...about.matchAll(/<li>([^<]+) <span/g)].map(m => m[1]), ['React', 'Rust', 'Win32', 'Direct2D', 'macOS AppKit']);
     assert.doesNotMatch((await app.api('GET', '/?cat=web')).text, /class="about"/);
   });
+  test('M10 quỹ đạo sản phẩm: vòng theo nền tảng, chấm là link tới sản phẩm (không nhận Tab), chú thích đếm đúng; mục đích trang ghi rõ', async () => {
+    const t = (await app.api('GET', '/')).text;
+    assert.match(t, /<p class="eyebrow">Trưng bày sản phẩm mình tự làm<\/p><h1 class="glow-title">/);
+    const o = t.match(/<div class="orbits live" aria-hidden="true">(.*?)<\/div>/s)[1];
+    const ring = r => [...o.match(new RegExp(`<span class="r${r}(?: on)?">(.*?)</span>`, 's'))[1].matchAll(/href="[^"]*\/p\/([a-z-]+)"/g)].map(m => m[1]);
+    assert.deepEqual([ring(0), ring(1), ring(2)], [['web-app'], ['cong-cu'], ['khong-stack']]);
+    assert.equal((o.match(/tabindex="-1"/g) || []).length, 3);
+    assert.match(o, /<ul class="orbit-key"><li class="cap">Mỗi chấm là một sản phẩm ·<\/li><li class="pf-web">Web <b>1<\/b><\/li><li class="pf-windows">Windows <b>1<\/b><\/li><li class="pf-game">Game <b>1<\/b><\/li><\/ul>/);
+    assert.doesNotMatch((await app.api('GET', '/khong-co')).text, /orbits live/); // 404 giữ quỹ đạo trang trí
+  });
+  test('M10 quỹ đạo: tối đa 8 chấm mỗi vòng nhưng chú thích ghi đủ; vòng rỗng không có chấm; vị trí chia đều theo class', async () => {
+    const { renderCatalog } = await import('../apps/api/public-site.js');
+    const mk = (i, platform) => ({ slug: 's' + i, name: 'S' + i, platform, summary: 's', category: 'c', status: 'released', featured: false, order: i, stack: [], changelog: [] });
+    const items = [...Array(11)].map((_, i) => mk(i, 'web')).concat([mk(20, 'other')]);
+    const t = renderCatalog({ items, author: 'A', base: '', normalize: s => s, profile: null });
+    const o = t.match(/<div class="orbits live"[^>]*>(.*?)<\/div>/s)[1];
+    assert.equal((o.match(/<span class="r0 on">(.*?)<\/span>/s)[1].match(/class="sat/g) || []).length, 8);
+    assert.match(o, /<span class="r1"><\/span><span class="r2"><\/span>/);
+    assert.match(o, /<li class="pf-web">Web · Khác <b>12<\/b><\/li><\/ul>/);
+    assert.deepEqual([...o.matchAll(/class="arm a(\d+)"/g)].map(m => +m[1]), [0, 3, 6, 9, 12, 15, 18, 21]);
+  });
   test('M10 có đoạn giới thiệu (chủ dự án tự viết) => tiêu đề "Về mình", nội dung đã escape', async () => {
     const { renderCatalog, techGroups } = await import('../apps/api/public-site.js');
     const t = renderCatalog({ items: [], author: 'A', base: '', normalize: s => s, profile: { about: ['Mình <b>học</b> lớp 12.', 'Đoạn hai.'] } });
