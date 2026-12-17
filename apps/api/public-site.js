@@ -89,9 +89,10 @@ function specLine(p) {
 }
 function vnDate(d) { return d.split('-').reverse().join('/'); }
 function clip(s, n) { return s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n) > n * 0.6 ? s.lastIndexOf(' ', n) : n).replace(/[,;:.\s]+$/, '') + '…'; }
-// Nhật ký phát triển: các mục thay đổi có ngày của mọi sản phẩm đã duyệt, mới nhất trước.
+// Nhật ký phát triển: mục thay đổi có ngày của các sản phẩm đã duyệt, mới nhất trước.
 function devLog(items, base, max = 6) {
-  const rows = items.flatMap(p => (p.changelog || []).filter(c => c.date).map(c => ({ p, c })))
+  // Mỗi sản phẩm một dòng (mục có ngày mới nhất) => nhật ký phủ nhiều sản phẩm thay vì lặp một cái.
+  const rows = items.map(p => ({ p, c: (p.changelog || []).filter(c => c.date).sort((a, b) => b.date.localeCompare(a.date))[0] })).filter(r => r.c)
     .sort((a, b) => b.c.date.localeCompare(a.c.date) || a.p.name.localeCompare(b.p.name, 'vi')).slice(0, max);
   if (!rows.length) return '';
   return `<section aria-labelledby="nhat-ky"><h2 id="nhat-ky">Nhật ký phát triển</h2><ol class="log">${rows.map(({ p, c }) => `<li class="tone-${h(p.tone || 'blue')}">

@@ -411,10 +411,10 @@ describe('M9.9 hồ sơ tác giả, thông số kỹ thuật, nhật ký phát t
     assert.match(t, /<p class="role">Làm web app và game &lt;b&gt;indie&lt;\/b&gt;\.<\/p>/);
     assert.match(t, /<ul class="contact" aria-label="Liên hệ"><li><a class="btn ghost" href="mailto:a@example.org">Email<\/a><\/li><li><a class="btn ghost" href="https:\/\/github.com\/a" rel="noopener noreferrer me">GitHub<\/a>/);
   });
-  test('nhật ký: chỉ mục có ngày, mới nhất trước, link tới #thay-doi; không có ở trang lọc', async () => {
+  test('nhật ký: mỗi sản phẩm một dòng (mục có ngày mới nhất), mới nhất trước, link tới #thay-doi; không có ở trang lọc', async () => {
     const t = (await app.api('GET', '/')).text;
     const log = t.match(/<ol class="log">(.*?)<\/ol>/s)[1];
-    assert.deepEqual([...log.matchAll(/datetime="([\d-]+)"/g)].map(m => m[1]), ['2026-12-16', '2026-12-12', '2026-12-01']);
+    assert.deepEqual([...log.matchAll(/datetime="([\d-]+)"/g)].map(m => m[1]), ['2026-12-16', '2026-12-12']);
     assert.match(log, /\/p\/cong-cu#thay-doi">cong-cu<\/a> <code>v2\.9\.2<\/code>/);
     assert.doesNotMatch((await app.api('GET', '/?cat=web')).text, /class="log"/);
   });
