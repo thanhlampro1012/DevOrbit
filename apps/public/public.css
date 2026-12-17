@@ -614,3 +614,14 @@ footer.site a { color:var(--fg); }
   .hero.orbiting > :not(.orbits) { pointer-events:none; }
   .hero.orbiting a, .hero.orbiting button { pointer-events:auto; }
 }
+
+/* Dòng giải thích cạnh logo: chỉ khi thanh trên đủ rộng (điện thoại giữ gọn logo + menu, không tràn) */
+.brand-sub { display:none; font-weight:500; font-size:.9rem; letter-spacing:0; color:var(--muted); }
+@media (min-width:760px) { .brand-sub { display:inline; margin-left:-4px; } }
+/* Nổi bật có 2 sản phẩm ghim: cách nhau một nhịp, banner thứ hai đảo bên (ảnh trái, chữ phải) */
+.feature .card.poster + .card.poster { margin-top:clamp(28px,6vw,72px); }
+@media (min-width:860px) {
+  .card.poster.alt { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+  .poster.alt .poster-body { grid-column:2; }
+  .poster.alt .media { grid-column:1; }
+}

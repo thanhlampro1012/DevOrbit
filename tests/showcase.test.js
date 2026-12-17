@@ -402,6 +402,13 @@ test('bento lấp kín hàng (6 cột: lớn = 3, nhỏ = 2); banner Nổi bật
   assert.match(feat, /<div class="poster-bg" aria-hidden="true"><img [^>]*alt=""/);
   assert.match(feat, /<div class="media"><img src="https:\/\/cdn\.example\.org\/a\.png" alt=""/);
   assert.equal((feat.match(/<a /g) || []).length, 1, 'banner chỉ có một link');
+  // Ghim 2 sản phẩm => 2 banner ngang hàng (banner 2 đảo bên); ghim thứ 3 không lên banner; cả hai ẩn khỏi lưới bento (không lặp)
+  const many = projectPublic([row('a', { featured: true, order: 1 }), row('b', { featured: true, order: 2 }), row('c', { featured: true, order: 3 }), row('d'), row('e')]);
+  const t2 = renderCatalog({ items: many, base: 'https://me.github.io/DevOrbit/', normalize, staticSite: true });
+  const f2 = t2.slice(t2.indexOf('<section class="feature"'), t2.indexOf('<section aria-labelledby="danh-muc"'));
+  assert.deepEqual([...f2.matchAll(/<div class="card poster tone-\w+( alt)?">[\s\S]*?<h3><a [^>]*>(\w+)<\/a>/g)].map(m => m[2] + (m[1] || '')), ['A', 'B alt']);
+  assert.deepEqual([...t2.matchAll(/<li class="card tone-\w+ b-s dup"[^>]*>[\s\S]*?\/p\/(\w)"/g)].map(m => m[1]), ['a', 'b']);
+  assert.match(t2, /<span>DevOrbit<\/span><span class="brand-sub"> — nơi trưng bày sản phẩm mình tự làm<\/span><\/a>/);
   assert.ok(t.includes('<ul class="grid bento">'));
   assert.deepEqual([...t.matchAll(/<li class="card tone-\w+ b-(\w)"/g)].map(m => m[1]), bentoSizes(4)); // thẻ của sản phẩm ở banner ẩn khỏi bento
   assert.equal((t.match(/ b-s dup"/g) || []).length, 1, 'đúng một thẻ trùng banner, chỉ hiện khi lọc');

@@ -100,7 +100,7 @@ ${FAVICON}
 <body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}${COUNTER && !preview ? ` data-gc="${h(COUNTER + '/count')}"` : ''}><a class="skip" href="#main">Bỏ qua tới nội dung</a>
 <div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
-<header class="site"><div class="bar"><a class="brand" href="${h(abs(base, '/'))}">${LOGO}<span>DevOrbit</span></a>
+<header class="site"><div class="bar"><a class="brand" href="${h(abs(base, '/'))}">${LOGO}<span>DevOrbit</span><span class="brand-sub"> — nơi trưng bày sản phẩm mình tự làm</span></a>
 <nav class="site-nav" aria-label="Điều hướng chính"><a href="${h(abs(base, '/'))}#danh-muc">Sản phẩm</a>${gh ? `<a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}</nav></div></header>
 <main id="main">${body}</main>
 <footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}</p></footer></body></html>`;
@@ -187,8 +187,8 @@ function card(p, base, extra = '', linkAttr = '', cls = '') {
 // Banner "Nổi bật" kiểu poster phim: nền là chính ảnh bìa phóng lớn + làm mờ (trải hết bề ngang), ảnh bìa nét đứng nguyên
 // tỉ lệ 16:9 (bìa có chữ — không cắt). Vẫn là .card: dùng chung link phủ cả khối, viền focus, ảnh bìa bay khi chuyển trang.
 // "Xem chi tiết" chỉ là hình dáng nút (aria-hidden) nằm dưới link phủ => bấm vào đâu cũng mở trang sản phẩm.
-function poster(p, base) {
-  return `<div class="card poster tone-${h(p.tone || 'blue')}">${p.cover ? `<div class="poster-bg" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" width="400" height="225"', SZ.blur)}</div>` : ''}
+function poster(p, base, cls = '') {
+  return `<div class="card poster tone-${h(p.tone || 'blue')}${cls}">${p.cover ? `<div class="poster-bg" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" width="400" height="225"', SZ.blur)}</div>` : ''}
     <div class="poster-body">${p.category ? `<p class="eyebrow">${h(p.category)}</p>` : ''}
     <h3><a href="${h(abs(base, '/p/' + p.slug))}">${h(p.name)}</a></h3>
     <p class="poster-sum">${h(p.summary)}</p>
@@ -215,19 +215,21 @@ export function bentoSizes(n) {
 // (tắt JS => không có ô tìm vô tác dụng). Lọc nền tảng dùng trang /c/<nền tảng>/ dựng sẵn.
 // Lưới luôn chứa mọi sản phẩm của danh mục; thẻ không khớp ?q= mang hidden. data-k = chữ đã bỏ dấu để JS lọc giống máy chủ.
 // Thứ tự hiển thị chung: nổi bật trước, rồi theo order, rồi tên (trang chủ và nút "trước / tiếp theo" dùng chung).
+const FEATURE_MAX = 2;
 export function catalogOrder(items) {
   return [...items].sort((a, b) => (b.featured - a.featured) || (a.order - b.order) || a.name.localeCompare(b.name, 'vi'));
 }
 export function renderCatalog({ items, author, base, cat = '', q = '', normalize, staticSite = false, profile = null }) {
   const sorted = catalogOrder(items);
-  const featured = sorted.find(p => p.featured) || null;
+  // Ghim tối đa FEATURE_MAX sản phẩm lên khối "Nổi bật" (ngang hàng nhau, banner thứ hai đảo bên ảnh/chữ).
+  const featured = sorted.filter(p => p.featured).slice(0, FEATURE_MAX);
   const nq = staticSite ? '' : normalize(q || '');
   const key = p => normalize(`${p.name} ${p.summary} ${p.category}`);
   const inCat = sorted.filter(p => !cat || p.platform === cat);
   const hit = p => !nq || key(p).includes(nq);
   const shown = inCat.filter(hit).length;
   // Trang chủ đang hiện banner => thẻ của sản phẩm nổi bật ẩn khỏi lưới bento (không lặp), vẫn ở trong lưới để tìm/lọc ra được.
-  const dupOf = p => !!(featured && !cat && !q && p === featured);
+  const dupOf = p => !cat && !q && featured.includes(p);
   const sizes = bentoSizes(inCat.filter(p => !dupOf(p)).length);
   let si = 0;
   const catPath = k => (k ? `/c/${k}/` : '/');
@@ -241,7 +243,7 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
   const released = items.filter(p => p.status === 'released').length;
   const stats = items.length ? `<ul class="stats" aria-label="Tổng quan"><li><b>${items.length}</b>sản phẩm</li><li><b>${present.size}</b>nền tảng</li>${released ? `<li><b>${released}</b>đã phát hành</li>` : ''}</ul>` : '';
   const body = `<section class="hero${items.length ? ' orbiting' : ''}">${items.length ? productOrbits(items, base) : ORBITS}<p class="eyebrow">Trưng bày sản phẩm mình tự làm</p><h1 class="glow-title">${h(author || 'Sản phẩm')}</h1><p class="role">${h(profile?.tagline || 'Các sản phẩm đã phát hành và đang phát triển.')}</p>${contactList(profile?.contacts)}${stats}<span class="cue" aria-hidden="true"></span></section>
-  ${featured && !cat && !q ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">Nổi bật</h2>${poster(featured, base)}</section>` : ''}
+  ${featured.length && !cat && !q ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">Nổi bật</h2>${featured.map((p, i) => poster(p, base, i % 2 ? ' alt' : '')).join('')}</section>` : ''}
   <section aria-labelledby="danh-muc"><h2 id="danh-muc">Danh mục</h2>
   <nav aria-label="Lọc theo nền tảng"><ul class="filters">${filters}</ul></nav>
   <form class="search" method="get" action="${h(abs(base, catPath(cat)))}" role="search" data-live${staticSite ? ' hidden' : ''}>
