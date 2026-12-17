@@ -73,10 +73,15 @@ def focus_walk(page, steps=30):
         if not info['ok']: bad.append(info['tag'])
     return seen, bad[:5]
 
-def wait_until(page, fn, ms=3000):
-    # Chờ điều kiện thay vì chờ cố định: lọc có hiệu ứng chuyển cảnh, máy bận thì lâu hơn. Hết giờ => để check bên dưới báo lỗi.
-    try: page.wait_for_function(fn, timeout=ms)
-    except Exception: pass
+def wait_until(page, fn, ms=5000):
+    # Chờ điều kiện thay vì chờ cố định: lọc có hiệu ứng chuyển cảnh, máy bận (CI Linux) thì lâu hơn. Hết giờ => để check bên dưới báo lỗi.
+    # Hỏi vòng bằng evaluate, KHÔNG dùng wait_for_function: dạng chuỗi bị CSP của WebKit chặn (eval) và lỗi đó trước đây bị nuốt => không chờ gì (R1).
+    for _ in range(max(1, ms // 100)):
+        try:
+            if page.evaluate(fn): return True
+        except Exception: pass
+        page.wait_for_timeout(100)
+    return False
 
 def page_checks(page, label, scheme):
     o = page.evaluate(OVERFLOW)
@@ -202,12 +207,12 @@ def run_showcase_ux(browser):
     total = page.evaluate(VIS)
     page.locator('body').click(position={'x': 2, 'y': 300}); page.keyboard.press('/')
     check('phím "/" => focus ô tìm', page.evaluate('document.activeElement.id') == 'q')
-    page.keyboard.type('thu cung'); wait_until(page, '() => ' + VIS + ' === 1')  # không dấu vẫn khớp "Thú cưng"
+    page.keyboard.type('thu cung'); wait_until(page, '() => ' + VIS + " === 1 && location.search.includes('q=thu+cung')")  # không dấu vẫn khớp "Thú cưng"; chờ cả URL: từ khóa dở "thu" cũng ra 1 thẻ
     check('tìm tức thì không dấu, không tải lại trang', page.evaluate(VIS) == 1 and 'q=thu+cung' in page.url and total > 1, f'{total} -> {page.evaluate(VIS)} {page.url}')
     check('số đếm cập nhật', page.locator('.count').inner_text().startswith('1 / '), page.locator('.count').inner_text())
     page.locator('#q').fill('khongcosanphamnay'); wait_until(page, "() => !document.querySelector('.empty').hidden")
     check('không khớp => báo trống', page.locator('.empty').is_visible() and page.evaluate(VIS) == 0)
-    page.locator('#q').fill(''); page.wait_for_timeout(600)
+    page.locator('#q').fill(''); wait_until(page, "() => !document.querySelector('.grid > .card[data-k][hidden]') && !location.search.includes('q=')")
     check('xóa từ khóa => đủ thẻ, URL sạch', page.evaluate(VIS) == total and 'q=' not in page.url)
     # Chờ chuyển cảnh lọc xong rồi mới rời trang: rời giữa chừng => Chromium hủy chuyển cảnh và ghi lỗi console (không phải lỗi trang)
     for _ in range(50):  # wait_for_function dạng chuỗi bị CSP của WebKit chặn (eval)
@@ -217,7 +222,7 @@ def run_showcase_ux(browser):
     ids = page.evaluate("[...document.querySelectorAll('.toc a')].map(a => a.getAttribute('href').slice(1))")
     check('mục lục: ≥ 3 mục, mục nào cũng có đích', len(ids) >= 3 and all(page.locator('#' + i).count() == 1 for i in ids), str(ids))
     # behavior 'instant': trang đặt scroll-behavior:smooth, Firefox cuộn mượt lâu hơn thời gian chờ
-    page.evaluate("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })"); page.wait_for_timeout(400)
+    page.evaluate("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })"); wait_until(page, "() => (document.querySelector('.toc a[aria-current]')||{}).getAttribute?.('href') === '#' + [...document.querySelectorAll('.toc a')].pop().getAttribute('href').slice(1)")
     check('cuối trang => mục lục sáng mục cuối', page.evaluate("(document.querySelector('.toc a[aria-current]')||{}).getAttribute?.('href')") == '#' + ids[-1])
     check('mục phụ gập sẵn, tiêu đề vẫn là h2', page.locator('.fold details').count() >= 1 and page.locator('.fold summary h2').count() >= 1 and not page.evaluate("document.querySelector('.fold details').open"))
     nxt = page.locator('a[rel="next"]').get_attribute('href')
@@ -230,7 +235,7 @@ def run_showcase_ux(browser):
     ctx = new_ctx(browser, viewport={'width': 390, 'height': 800})
     page = ctx.new_page(); page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
     hidden0 = page.evaluate("getComputedStyle(document.querySelector('.dock')).visibility") == 'hidden'
-    page.evaluate('scrollBy(0, 900)'); page.wait_for_timeout(600)
+    page.evaluate('scrollBy(0, 900)'); wait_until(page, "() => getComputedStyle(document.querySelector('.dock')).visibility === 'visible'")
     dock = page.locator('.dock .btn')
     check('mobile: nút chính dính đáy chỉ hiện khi nút hero đã khuất', hidden0 and dock.is_visible() and dock.get_attribute('href') == page.locator('.p-hero .btn.primary').get_attribute('href'))
     check('mobile: trang chi tiết không tràn ngang', page.evaluate(OVERFLOW) <= 1)
@@ -261,9 +266,9 @@ def run_bento_poster(browser):
           const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e && e.closest('a') ? e.closest('a').getAttribute('href') : ''; })()""")
         check('bấm "Xem chi tiết" trên banner => link sản phẩm', '/p/' in hit, hit)
         check('banner: nền ảnh mờ chỉ trang trí', page.locator('.poster-bg[aria-hidden="true"]').count() == p.locator('.poster-bg').count())
-    page.locator('#q').fill('thu cung'); page.wait_for_timeout(700)
+    page.locator('#q').fill('thu cung'); wait_until(page, "() => document.querySelector('.grid.bento').classList.contains('flat') && !document.documentElement.classList.contains('vt-local')")
     check('đang lọc => lưới đều (.flat), thẻ không giãn', page.evaluate("document.querySelector('.grid.bento').classList.contains('flat')") and page.evaluate(WIDTHS)[0] < 420, str(page.evaluate(WIDTHS)))
-    page.locator('#q').fill(''); page.wait_for_timeout(700)
+    page.locator('#q').fill(''); wait_until(page, "() => !document.querySelector('.grid.bento').classList.contains('flat') && !document.documentElement.classList.contains('vt-local')")
     check('hết lọc => bento trở lại, hàng vẫn kín', not page.evaluate("document.querySelector('.grid.bento').classList.contains('flat')") and page.evaluate(ROWS_FULL))
     amb = "getComputedStyle(document.querySelector('.cosmos')).getPropertyValue('--amb').replace(/\\s/g, '')"
     page.focus('.grid.bento > .card:not(.dup) h3 a'); page.wait_for_timeout(1000)
