@@ -335,7 +335,8 @@ export async function smoke({ target = 'dist/staging', dbFile } = {}) {
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const origin = 'http://127.0.0.1:' + server.address().port;
-  const local = url => { const u = new URL(url, man.base); return u.origin === new URL(man.base).origin ? origin + u.pathname : null; };
+  // Nội bộ = cùng origin VÀ nằm dưới base path. Trang Pages khác của chủ (vd. /Meal-Happy/ cùng host github.io) là link ngoài.
+  const local = url => { const u = new URL(url, man.base); return u.origin === new URL(man.base).origin && u.pathname.startsWith(basePath) ? origin + u.pathname : null; };
   const checks = [];
   const ok = (name, cond, detail = '') => checks.push({ name, ok: !!cond, detail });
   try {
