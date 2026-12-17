@@ -142,10 +142,10 @@ function galleryBlock(p) {
 function downloadsBlock(downloads) {
   if (!downloads.length) return '';
   const rows = [...downloads].sort((a, b) => (a.channel === 'stable' ? 0 : 1) - (b.channel === 'stable' ? 0 : 1)).map(d => `<tr>
-    <td>${h(OS_LABEL[d.os] || d.os)} · ${h(d.arch)}</td><td>${h(d.version)} ${d.channel === 'beta' ? badge('Thử nghiệm', 'st-beta') : ''}</td>
-    <td>${h(fmtSize(d.size))}</td><td>${h(d.date)}</td>
-    <td><a class="btn" data-ev="download_click" href="${h(d.url)}" rel="noopener noreferrer">Tải${d.label ? ' · ' + h(d.label) : ''}</a>${d.viaGithubReleases ? '<br><small>Dẫn ra GitHub Releases</small>' : ''}</td>
-    <td>${d.sha256 ? `<code class="sha">${h(d.sha256)}</code><br><small>Do chủ sở hữu khai báo — đối chiếu sau khi tải</small>` : '<small>Chưa có</small>'}</td></tr>`).join('');
+    <td data-label="Nền tảng">${h(OS_LABEL[d.os] || d.os)} · ${h(d.arch)}</td><td data-label="Phiên bản">${h(d.version)} ${d.channel === 'beta' ? badge('Thử nghiệm', 'st-beta') : ''}</td>
+    <td data-label="Dung lượng">${h(fmtSize(d.size))}</td><td data-label="Ngày">${h(d.date)}</td>
+    <td data-label="Tải"><a class="btn" data-ev="download_click" href="${h(d.url)}" rel="noopener noreferrer">Tải${d.label ? ' · ' + h(d.label) : ''}</a>${d.viaGithubReleases ? '<br><small>Dẫn ra GitHub Releases</small>' : ''}</td>
+    <td data-label="SHA-256">${d.sha256 ? `<code class="sha">${h(d.sha256)}</code><br><small>Do chủ sở hữu khai báo — đối chiếu sau khi tải</small>` : '<small>Chưa có</small>'}</td></tr>`).join('');
   return `<section id="tai" aria-labelledby="tai-h"><h2 id="tai-h">Bản tải</h2>
     <div class="table-wrap"><table><thead><tr><th scope="col">Nền tảng</th><th scope="col">Phiên bản</th><th scope="col">Dung lượng</th><th scope="col">Ngày</th><th scope="col">Tải</th><th scope="col">SHA-256</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
@@ -180,7 +180,7 @@ export function renderDetail({ pub, downloads = [], related = [], base, author, 
   ${videoBlock(pub)}
   ${galleryBlock(pub)}
   ${pub.features.length ? `<section aria-labelledby="loi-ich"><h2 id="loi-ich">Lợi ích</h2><ul class="features">${pub.features.map(f => `<li>${h(f)}</li>`).join('')}</ul></section>` : ''}
-  <section aria-labelledby="gioi-thieu"><h2 id="gioi-thieu">Giới thiệu</h2><p>${h(pub.body)}</p></section>
+  <section aria-labelledby="gioi-thieu"><h2 id="gioi-thieu">Giới thiệu</h2>${pub.body.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean).map(s => `<p>${h(s)}</p>`).join('')}</section>
   ${list('Cách bắt đầu', 'bat-dau', pub.gettingStarted)}
   ${list('Yêu cầu máy', 'yeu-cau', pub.requirements)}
   ${list('Giới hạn hiện tại', 'gioi-han', pub.limits)}

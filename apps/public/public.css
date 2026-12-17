@@ -248,6 +248,15 @@ th, td { text-align:left; padding:10px 8px; border-bottom:1px solid rgba(68,76,8
 th { color:var(--fg-strong); font-size:.88rem; }
 tr:last-child td { border-bottom:0; }
 .sha { font-size:.75rem; word-break:break-all; }
+/* Mobile: bảng bản tải thành thẻ xếp dọc, mỗi ô có nhãn (data-label) — không cuộn ngang */
+@media (max-width:639px) {
+  .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display:block; min-width:0; width:100%; }
+  .table-wrap thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .table-wrap tr { padding:6px 0; border-bottom:1px solid rgba(68,76,86,.7); }
+  .table-wrap tr:last-child { border-bottom:0; }
+  .table-wrap td { border:0; padding:6px 8px; display:grid; grid-template-columns:7.5em 1fr; gap:10px; }
+  .table-wrap td::before { content:attr(data-label); color:var(--fg-strong); font-size:.85rem; font-weight:600; }
+}
 code { color:var(--fg-strong); }
 .share-btn { margin-top:10px; }
 details { border-radius:16px; padding:10px 16px; margin:10px 0; }
