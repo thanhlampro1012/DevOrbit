@@ -1,0 +1,146 @@
+// DevOrbit · tests/pha5.test.js · Pha 5: API phục vụ Developer Workbench
+// Tài liệu CRUD + Markdown an toàn, agent PATCH/prompt có phiên bản, trạng thái bản nháp, cài đặt (Google/phiên/sao lưu),
+// CSP admin cho ảnh thumbnail, và bản admin không còn prompt()/style inline/khóa theme chung.
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { start } from '../apps/api/server.js';
+
+let s;
+before(async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'devorbit-p5-'));
+  const bk = join(dir, 'backups');
+  process.env.BACKUP_DIR = bk;
+  const { server, close } = await start({ env: { APP_MODE: 'test', PORT: '0', ALLOWED_MEDIA_HOSTS: 'img.example.org' }, dbFile: join(dir, 't.db'), seed: true });
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const api = async (method, path, { body, token, headers = {} } = {}) => {
+    const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await res.text();
+    let json = null; try { json = JSON.parse(text); } catch { /* html */ }
+    return { status: res.status, json, text, headers: res.headers };
+  };
+  const token = (await api('POST', '/api/admin/auth/login', { body: { token: 'devorbit-owner-token' } })).json.sessionId;
+  s = { api, token, bk, close: async () => { await close(); delete process.env.BACKUP_DIR; rmSync(dir, { recursive: true, force: true }); } };
+});
+after(() => s.close());
+const A = (m, p, o = {}) => s.api(m, '/api/admin' + p, { token: s.token, ...o });
+
+describe('Tài liệu theo dự án', () => {
+  test('tạo, tìm không dấu, sửa có If-Match, xung đột 409, xóa', async () => {
+    const c = await A('POST', '/projects/p-happy/docs', { body: { title: 'Quyết định lưu trữ', markdown: '# Lọc quán\n\nDùng **SQLite**.', revisionRef: 'v1.0.0' } });
+    assert.equal(c.status, 201);
+    const found = await A('GET', '/projects/p-happy/docs?q=loc quan');
+    assert.ok(found.json.some(d => d.id === c.json.id), 'tìm không dấu theo nội dung');
+    assert.equal((await A('GET', '/projects/p-happy/docs?q=khongcotu')).json.length, 0);
+    const d = (await A('GET', '/docs/' + c.json.id)).json;
+    assert.match(d.html, /<strong>SQLite<\/strong>/);
+    assert.equal((await A('PATCH', '/docs/' + d.id, { body: { title: 'x' } })).status, 428, 'thiếu If-Match');
+    const u = await A('PATCH', '/docs/' + d.id, { body: { note: 'đã chốt' }, headers: { 'if-match': String(d.revision) } });
+    assert.equal(u.status, 200); assert.equal(u.json.note, 'đã chốt');
+    assert.equal((await A('PATCH', '/docs/' + d.id, { body: { note: 'cũ' }, headers: { 'if-match': String(d.revision) } })).status, 409);
+    assert.equal((await A('PATCH', '/docs/' + d.id, { body: { revisionRef: 'có khoảng trắng' }, headers: { 'if-match': String(u.json.revision) } })).status, 422);
+    assert.equal((await A('DELETE', '/docs/' + d.id, { headers: { 'if-match': String(u.json.revision) } })).status, 200);
+    assert.equal((await A('GET', '/docs/' + d.id)).status, 404);
+  });
+  test('Markdown không chạy script / link javascript:', async () => {
+    const c = await A('POST', '/projects/p-happy/docs', { body: { title: 'XSS', markdown: '<script>alert(1)</script>\n\n[x](javascript:alert(1)) <img src=x onerror=alert(1)>' } });
+    const d = (await A('GET', '/docs/' + c.json.id)).json;
+    assert.doesNotMatch(d.html, /<script|javascript:|onerror=/i);
+  });
+  test('thiếu tiêu đề => 422; dự án người khác/không có => lỗi', async () => {
+    assert.equal((await A('POST', '/projects/p-happy/docs', { body: { markdown: 'x' } })).status, 422);
+    assert.equal((await A('POST', '/projects/khong-co/docs', { body: { title: 't' } })).status, 404);
+  });
+});
+
+describe('Agent: sửa + prompt có phiên bản', () => {
+  test('PATCH bắt If-Match, kiểm SHA và ngưỡng; prompt chỉ thêm phiên bản', async () => {
+    const id = (await A('POST', '/projects/p-happy/agents', { body: { name: 'agent-p5', role: 'developer' } })).json.id;
+    let ag = (await A('GET', '/projects/p-happy/agents')).json.find(a => a.id === id);
+    assert.equal(ag.staleState, 'never'); assert.equal(ag.promptVersion, null);
+    assert.equal((await A('PATCH', '/agents/' + id, { body: { role: 'reviewer' } })).status, 428);
+    assert.equal((await A('PATCH', '/agents/' + id, { body: { sha: 'zzz' }, headers: { 'if-match': String(ag.revision) } })).status, 422);
+    assert.equal((await A('PATCH', '/agents/' + id, { body: { staleHours: 0 }, headers: { 'if-match': String(ag.revision) } })).status, 422);
+    const ok = await A('PATCH', '/agents/' + id, { body: { role: 'reviewer', branch: 'feat/p5', sha: 'abc1234', staleHours: 48 }, headers: { 'if-match': String(ag.revision) } });
+    assert.equal(ok.status, 200);
+    assert.equal((await A('PATCH', '/agents/' + id, { body: { role: 'x' }, headers: { 'if-match': String(ag.revision) } })).status, 409);
+    assert.equal((await A('POST', `/agents/${id}/prompts`, { body: { body: 'Làm A' } })).json.version, 1);
+    assert.equal((await A('POST', `/agents/${id}/prompts`, { body: { body: 'Làm B' } })).json.version, 2);
+    assert.equal((await A('POST', `/agents/${id}/prompts`, { body: { body: '  ' } })).status, 422);
+    const hist = (await A('GET', `/agents/${id}/prompts`)).json;
+    assert.deepEqual(hist.map(p => [p.version, p.body]), [[2, 'Làm B'], [1, 'Làm A']]);
+    ag = (await A('GET', '/projects/p-happy/agents')).json.find(a => a.id === id);
+    assert.equal(ag.promptVersion, 2); assert.equal(ag.stale_hours, 48); assert.equal(ag.branch, 'feat/p5');
+  });
+});
+
+describe('Bản nháp, dự án, cài đặt', () => {
+  test('/drafts có tên, trạng thái (draft/published/changed) và số chiến dịch', async () => {
+    const id = (await A('POST', '/drafts', { body: { slug: 'p5-trang-thai', content: { name: 'P5 Trạng thái' } } })).json.id;
+    const st = async () => (await A('GET', '/drafts')).json.find(d => d.id === id);
+    assert.equal((await st()).status, 'draft'); assert.equal((await st()).name, 'P5 Trạng thái');
+    const rev = (await A('GET', '/drafts/' + id)).json.revision;
+    assert.equal((await A('POST', `/drafts/${id}/approve`, { headers: { 'if-match': String(rev) } })).status, 201);
+    assert.equal((await st()).status, 'published');
+    await new Promise(r => setTimeout(r, 5));
+    const cur = (await A('GET', '/drafts/' + id)).json;
+    await A('PATCH', '/drafts/' + id, { body: { content: { summary: 'Đổi sau duyệt' } }, headers: { 'if-match': String(cur.revision) } });
+    assert.equal((await st()).status, 'changed');
+    await A('POST', `/drafts/${id}/campaigns`, { body: { source: 'fb', medium: 'social', campaign: 'p5' } });
+    assert.equal((await st()).campaigns, 1);
+  });
+  test('PATCH nháp giữ "\\n\\n" trong body và nhận/bỏ bản dịch en', async () => {
+    const id = (await A('POST', '/drafts', { body: { slug: 'p5-body' } })).json.id;
+    let r = (await A('GET', '/drafts/' + id)).json.revision;
+    const body = 'Đoạn 1.\n\nĐoạn 2.';
+    r = (await A('PATCH', '/drafts/' + id, { body: { content: { body, en: { summary: 'Hello' } } }, headers: { 'if-match': String(r) } })).json.revision;
+    let c = (await A('GET', '/drafts/' + id)).json.content;
+    assert.equal(c.body, body); assert.equal(c.en.summary, 'Hello');
+    await A('PATCH', '/drafts/' + id, { body: { content: { en: null } }, headers: { 'if-match': String(r) } });
+    c = (await A('GET', '/drafts/' + id)).json.content;
+    assert.equal(c.en, null, 'en: null bỏ bản dịch (Studio gửi null khi các ô EN trống)');
+  });
+  test('/projects có số theo dự án cho KPI; ghim bằng PATCH star', async () => {
+    const p = (await A('GET', '/projects')).json.projects.find(x => x.id === 'p-pet');
+    for (const k of ['review', 'blocked', 'critical', 'ciFailure', 'staleReports', 'lastActivity']) assert.ok(k in p, k);
+    assert.equal(typeof p.blocked, 'number');
+    assert.equal((await A('PATCH', '/projects/p-pet', { body: { star: 1 }, headers: { 'if-match': String(p.revision) } })).status, 200);
+    assert.equal((await A('GET', '/projects')).json.projects.find(x => x.id === 'p-pet').star, 1);
+  });
+  test('/settings: Google, phiên hiện tại, sao lưu gần nhất', async () => {
+    let st = (await A('GET', '/settings')).json;
+    assert.equal(st.google.configured, false);
+    assert.equal(st.session.id.length, 8); assert.ok(st.session.expiresAt);
+    assert.equal(st.backup.state, 'none');
+    mkdirSync(s.bk, { recursive: true });
+    const createdAt = new Date().toISOString();
+    writeFileSync(join(s.bk, 'a.db.json'), JSON.stringify({ kind: 'devorbit-backup', file: 'a.db', createdAt, bytes: 2048, sha256: 'f'.repeat(64), integrity: 'ok' }));
+    writeFileSync(join(s.bk, 'old.db.json'), JSON.stringify({ kind: 'devorbit-backup', file: 'old.db', createdAt: '2020-01-01T00:00:00.000Z' }));
+    writeFileSync(join(s.bk, 'rac.db.json'), '{không phải json');
+    st = (await A('GET', '/settings')).json;
+    assert.equal(st.backup.state, 'ok'); assert.equal(st.backup.file, 'a.db'); assert.equal(st.backup.count, 2);
+  });
+});
+
+describe('Trang admin', () => {
+  test('CSP cho ảnh thumbnail từ host media được phép, vẫn không unsafe-inline', async () => {
+    const r = await s.api('GET', '/admin');
+    const csp = r.headers.get('content-security-policy');
+    assert.match(csp, /img-src[^;]*https:\/\/img\.example\.org/);
+    assert.doesNotMatch(csp, /style-src[^;]*unsafe-inline/);
+    assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
+  });
+  test('mã admin: không prompt()/confirm(), không style inline, khóa theme riêng, eBody là textarea', () => {
+    const js = readFileSync('apps/admin/app.js', 'utf8'), html = readFileSync('apps/admin/index.html', 'utf8');
+    assert.doesNotMatch(js, /\b(?:window\.)?(?:prompt|confirm|alert)\(/);
+    assert.doesNotMatch(js + html, /style="/);
+    assert.doesNotMatch(js, /\{ ifMatch: 1 \}/, 'report dùng revision thật');
+    assert.doesNotMatch(js, /'done' : 'done'/);
+    assert.match(js, /devorbit-admin-theme/);
+    assert.doesNotMatch(js, /localStorage\.(?:get|set)Item\('devorbit-theme'/);
+    assert.match(js, /fld\('eBody', [^)]*type: 'textarea'/);
+    assert.doesNotMatch(js + html, /[◉◐🚫✅]/u);
+  });
+});

@@ -1,4 +1,4 @@
-# DevOrbit · HANDOFF (cập nhật 2026-12-18, sau Pha 4 — nâng cấp giao diện public)
+# DevOrbit · HANDOFF (cập nhật 2026-12-18, sau Pha 5 — Admin Developer Workbench)
 
 > Nguồn sự thật chi tiết theo từng mốc: `planning/STATUS.md`. File này chỉ tóm tắt để người/AI sau bắt nhịp nhanh.
 
@@ -9,7 +9,7 @@
 - **(a) Website công khai tĩnh** trên GitHub Pages. Trang này chỉ hiện bản đã được duyệt.
 - **(b) Admin + API** cho chủ sở hữu. Phần này **chỉ chạy trên máy** (`127.0.0.1:4173`), lưu dữ liệu bằng SQLite ở `.local/`, chưa đưa lên mạng.
 
-Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Chưa push Pha 2. Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`. Pha 3: artifact Pages tự chứa ảnh đã duyệt (`assets/`, SHA-256 trong manifest), video ghim commit jsDelivr, URL chuẩn `/p/<slug>/`, `?v=<hash>` cho CSS/JS, meta CSP/referrer, `npm run ops -- check-links` và `smoke --check-external` (đã chạy với mạng thật). Pha 4: `public.js` không còn chặn vẽ (FCP đo được −20…31%), tìm theo công nghệ + chip lọc, nút × và "Hiện tất cả", breadcrumb + JSON-LD, nút chép SHA-256, Lightbox không rác lịch sử + bấm nền để đóng, chế độ `lite` cho máy yếu, minify nhẹ khi build. **Pha 3 và Pha 4 commit cục bộ, chưa push; trang live chưa đăng lại.**
+Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Chưa push Pha 2. Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`. Pha 3: artifact Pages tự chứa ảnh đã duyệt (`assets/`, SHA-256 trong manifest), video ghim commit jsDelivr, URL chuẩn `/p/<slug>/`, `?v=<hash>` cho CSS/JS, meta CSP/referrer, `npm run ops -- check-links` và `smoke --check-external` (đã chạy với mạng thật). Pha 4: `public.js` không còn chặn vẽ (FCP đo được −20…31%), tìm theo công nghệ + chip lọc, nút × và "Hiện tất cả", breadcrumb + JSON-LD, nút chép SHA-256, Lightbox không rác lịch sử + bấm nền để đóng, chế độ `lite` cho máy yếu, minify nhẹ khi build. Pha 5: Admin viết lại thành App Shell "Developer Workbench" (sidebar/thanh tab, Dark Dimmed + Bình minh, khóa theme riêng `devorbit-admin-theme`, icon SVG), đủ 10 khu vực (Tổng quan, Kanban, Lộ trình, Agent & report, Repo, Chất lượng, Tài liệu, Studio, Thống kê, Cài đặt); không còn `prompt()` — chuyển cột/đóng lỗi/xóa dùng `<dialog>` (Esc = hủy, không gửi); Studio sửa đủ trường + bản dịch EN, `body` là textarea giữ đoạn, xóa nháp có If-Match. API mới: tài liệu CRUD (`safeMarkdown`), sửa agent + prompt có phiên bản, trạng thái nháp, cài đặt (Google/phiên/sao lưu). **Pha 3, 4, 5 commit cục bộ, chưa push; trang live chưa đăng lại.**
 
 ## 2. Trạng thái hiện tại (đã kiểm 2026-12-17)
 
@@ -24,9 +24,9 @@
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
 - **Test trên máy (Windows, Node v26.14.0):**
-  - `npm test`: 338/338 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`; Pha 4 `pha4`).
-  - `npm run ci` đạt: lint 51 tệp, unit 338/338, trình duyệt Edge 375/375, artifact, quét.
-  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 374/374.
+  - `npm test`: 348/348 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`; Pha 4 `pha4`; Pha 5 `pha5`).
+  - `npm run ci` đạt: lint 52 tệp, unit 348/348, trình duyệt Edge 468/468, artifact, quét.
+  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 467/467.
   - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
 - **CI trên GitHub Actions XANH** từ `3e466f3` (4/4 job, kể cả WebKit Linux). R1 đã đóng: `wait_until` trước bị CSP của WebKit chặn nên không chờ.
@@ -49,6 +49,7 @@ Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local P
 
 - **Riêng tư:** "our little universe" là hồi ký riêng của chủ dự án. Không đăng tên người kia, ảnh `couple-art.jpg` hay nội dung thật.
 - **Không ghi bí mật:** không ghi giá trị trong `.env` hay token vào code, commit hoặc log. `samples/private.json` không commit.
+- **Admin (Pha 5):** CSP `style-src 'self'` không cho thuộc tính `style` nội tuyến — dùng class hoặc CSSOM (`el.style.width = …`). Mọi câu hỏi dùng `ask()` (`<dialog>`), không dùng `prompt()/confirm()` (test `pha5.test.js` chặn).
 - **Theme:** khi thêm màu viết cứng cho nền tối trong `public.css`, thêm luật `[data-theme="light"]` tương ứng. Test sẽ kiểm tương phản AA ở cả hai chế độ.
 - **Chưa kiểm trên thiết bị thật:**
   - quét QR bằng điện thoại;

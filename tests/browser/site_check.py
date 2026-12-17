@@ -392,6 +392,8 @@ def run_slow_and_nojs(browser):
     check('tắt JS: video là link tới nguồn', page.locator('a.video-poster').get_attribute('href').startswith('https://www.youtube.com/watch?v='))
     ctx.close()
 
+ADMIN_TABS = ['overview', 'kanban', 'roadmap', 'agents', 'repos', 'quality', 'docs', 'studio', 'insights', 'settings']
+
 def run_admin(browser):
     for scheme in ['light', 'dark']:
         for w in [360, 768, 1440]:
@@ -410,8 +412,8 @@ def run_admin(browser):
                 check('Pha 1 tải lại vẫn đăng nhập nhờ cookie', page.locator('#mainView').is_visible())
             if scheme == 'dark' and page.evaluate("document.documentElement.dataset.theme") != 'dark':
                 page.click('#themeBtn')
-            for tab in ['overview', 'kanban', 'repos', 'studio', 'quality']:
-                page.click(f'[data-tab={tab}]'); page.wait_for_timeout(250)
+            for tab in ADMIN_TABS:
+                page.click(f'[data-tab={tab}]'); wait_until(page, f"document.getElementById('tab-{tab}').dataset.ready === '1'"); page.wait_for_timeout(100)
                 page_checks(page, f'admin/{tab} @{w}', scheme)
                 if w == 360 and scheme == 'light':
                     n = page.evaluate(NAMES); check(f'admin/{tab} tên truy cập', not n, '; '.join(n))
@@ -431,9 +433,9 @@ def admin_page(browser):
 
 def pick(page, did):
     # như người dùng: gõ/chọn rồi rời ô => đúng một sự kiện change
-    page.fill('#draftPick', ''); page.press('#draftPick', 'Tab')  # ô đang giữ đúng id => phải xóa trước, nếu không sẽ không có change
+    page.select_option('#draftPick', '')  # đang chọn đúng id => bỏ chọn trước, nếu không sẽ không có change
     with page.expect_response(lambda r: r.url.endswith('/api/admin/drafts/' + did) and r.request.method == 'GET'):
-        page.fill('#draftPick', did); page.press('#draftPick', 'Tab')
+        page.select_option('#draftPick', did)
     page.wait_for_selector('#editor:not([hidden])'); page.wait_for_timeout(150)
 
 def flash_text(page):
@@ -510,12 +512,14 @@ def run_kanban_nav(browser):
     card.focus(); page.keyboard.press('Shift+ArrowRight'); page.wait_for_timeout(600)
     check('Q06 Shift+→ chuyển todo → doing', items()['Việc thường kiểm bàn phím']['state'] == 'doing', items()['Việc thường kiểm bàn phím']['state'])
     check('Q06 focus vẫn ở thẻ vừa chuyển', 'Việc thường kiểm bàn phím' in page.evaluate("document.activeElement.textContent"))
-    # Ý tưởng → backlog (nút nằm ngoài board — trước đây vô tác dụng)
+    # Ý tưởng → backlog (Pha 5: ý tưởng nằm ở tab Lộ trình)
+    page.click('[data-tab=roadmap]'); page.wait_for_selector('#ideaTitle')
     page.fill('#ideaTitle', 'Ý tưởng chuyển backlog'); page.click('#ideaAdd'); page.wait_for_timeout(400)
     page.locator('li', has_text='Ý tưởng chuyển backlog').locator('button').click(); page.wait_for_timeout(500)
     check('Q06 ý tưởng vào backlog thành 1 việc todo', items().get('Ý tưởng chuyển backlog', {}).get('state') == 'todo')
     check('Q06 nút "Vào backlog" ẩn sau khi chuyển', page.locator('li', has_text='Ý tưởng chuyển backlog').locator('button').count() == 0)
     # Back/Forward giữa các tab
+    page.click('[data-tab=kanban]'); page.wait_for_selector('#board')
     page.click('[data-tab=studio]'); page.wait_for_timeout(300)
     page.go_back(); page.wait_for_timeout(400)
     check('Q19 Back quay về Kanban', page.get_attribute('[data-tab=kanban]', 'aria-selected') == 'true' and 'p=p-happy' in page.url, page.url)
@@ -549,6 +553,103 @@ def run_kanban_nav(browser):
     page.click('[data-tab=repos]'); page.wait_for_selector('#tab-repos table')
     check('Pha 2 Repo: nhãn THIẾU QUYỀN + bảng job gần đây', 'THIẾU QUYỀN' in page.inner_text('#tab-repos') and 'Job đồng bộ gần đây' in page.inner_text('#tab-repos'))
     ctx.close()
+
+def run_pha5(browser):
+    # Pha 5: App Shell, theme riêng, hộp thoại Kanban (Esc = không gửi), đóng lỗi, Studio đủ trường + xóa nháp.
+    ctx = new_ctx(browser, viewport={'width': 1440, 'height': 900}, color_scheme='light')
+    tok = ctx.request.post(BASE + '/api/admin/auth/login', data={'token': 'devorbit-owner-token'}).json()['sessionId']
+    H = {'authorization': 'Bearer ' + tok}
+    page = ctx.new_page(); errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE + '/'); page.evaluate("localStorage.setItem('devorbit-theme', 'dark')")
+    page.goto(BASE + '/admin#/overview'); page.wait_for_selector('#mainView:not([hidden])')
+    check('Pha 5 theme admin không đọc devorbit-theme của trang công khai', page.evaluate("document.documentElement.dataset.theme") == 'light')
+    page.click('#themeBtn')
+    check('Pha 5 đổi theme ghi devorbit-admin-theme, giữ nguyên devorbit-theme',
+          page.evaluate("[document.documentElement.dataset.theme, localStorage.getItem('devorbit-admin-theme'), localStorage.getItem('devorbit-theme')]") == ['dark', 'dark', 'dark'])
+    page.click('#themeBtn')
+    check('Pha 5 không còn emoji ở điều hướng', not any(ch in page.inner_text('.top') + page.inner_text('.side') for ch in '◉◐🚫✅'))
+    side = page.evaluate("(() => { const r = document.querySelector('.side').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })()")
+    check('Pha 5 sidebar cố định bên trái @1440', 200 <= side[0] <= 260 and side[1] > 600, str(side))
+    # KPI bấm => lọc danh sách dự án
+    page.locator('.kpi', has_text='Bị chặn').click(); page.wait_for_timeout(150)
+    check('Pha 5 KPI lọc dự án (aria-pressed + chỉ dự án có việc bị chặn)', page.get_attribute('[data-kpi=blocked]', 'aria-pressed') == 'true'
+          and page.locator('#ovList .proj').count() >= 1 and 'f=blocked' in page.url, page.url)
+    page.fill('#ovQ', 'happy meal'); page.wait_for_timeout(400)
+    check('Pha 5 tìm dự án không dấu + kết hợp bộ lọc KPI', page.locator('#ovList .proj').count() == 0, page.inner_text('#ovCount'))
+    page.locator('.kpi', has_text='Bị chặn').click(); page.wait_for_timeout(150)
+    check('Pha 5 bỏ lọc KPI', page.locator('#ovList .proj').count() == 1 and 'Happy Meal' in page.inner_text('#ovList'))
+    # Kanban: chuyển sang blocked mở <dialog>; Esc hủy => không gửi PATCH
+    item = lambda iid: next(i for c in ctx.request.get(BASE + '/api/admin/projects/p-happy/items', headers=H).json()['board'] for i in c['items'] if i['id'] == iid)
+    page.goto(BASE + '/admin#/kanban?p=p-happy'); page.wait_for_selector('#board')
+    patches = []
+    page.on('request', lambda r: patches.append(r.url) if r.method == 'PATCH' else None)
+    page.locator('.card-item[data-id=i-3] select.move').select_option('blocked')
+    page.wait_for_selector('#dlg[open]')
+    check('Pha 5 hộp thoại có nhãn + focus ở ô lý do', page.evaluate("document.activeElement.id") == 'dlg-blockedReason' and page.locator('label[for=dlg-blockedReason]').count() == 1)
+    page.keyboard.press('Escape'); page.wait_for_timeout(300)
+    check('Pha 5 Esc hủy hẳn: không PATCH, thẻ giữ todo, ô chọn trả về todo', not patches and item('i-3')['state'] == 'todo'
+          and page.locator('.card-item[data-id=i-3] select.move').input_value() == 'todo', str(patches))
+    page.locator('.card-item[data-id=i-3] select.move').select_option('blocked'); page.wait_for_selector('#dlg[open]')
+    page.click('#dlg button[type=submit]')
+    check('Pha 5 thiếu lý do => báo lỗi tại ô, không gửi', page.locator('#dlg-blockedReason-e').is_visible() and not patches)
+    page.fill('#dlg-blockedReason', 'Chờ API bản đồ'); page.click('#dlg button[type=submit]'); page.wait_for_timeout(600)
+    it = item('i-3')
+    check('Pha 5 chặn với lý do thật (không có lý do mặc định)', it['state'] == 'blocked' and it['blocked_reason'] == 'Chờ API bản đồ', str(it.get('blocked_reason')))
+    # Chất lượng: đóng lỗi bằng PATCH /bugs/:id + If-Match
+    page.goto(BASE + '/admin#/quality?p=p-happy'); page.wait_for_selector('#newBugTitle')
+    page.fill('#newBugTitle', 'Lỗi Pha 5 cần đóng'); page.click('#newBug'); page.wait_for_selector('tr:has-text("Lỗi Pha 5 cần đóng")')
+    page.locator('tr', has_text='Lỗi Pha 5 cần đóng').locator('[data-fixbug]').click(); page.wait_for_selector('#dlg[open]')
+    page.fill('#dlg-fixSha', 'xyz'); page.fill('#dlg-regressionCheck', 'tests/pha5.test.js'); page.click('#dlg button[type=submit]')
+    check('Pha 5 SHA sai định dạng bị chặn', page.locator('#dlg-fixSha-e').is_visible())
+    page.fill('#dlg-fixSha', 'abc1234'); page.click('#dlg button[type=submit]'); page.wait_for_timeout(600)
+    bug = next(b for b in ctx.request.get(BASE + '/api/admin/projects/p-happy/bugs', headers=H).json() if b['title'] == 'Lỗi Pha 5 cần đóng')
+    check('Pha 5 đóng lỗi: state closed + fix_sha + regression_check', bug['state'] == 'closed' and bug['fix_sha'] == 'abc1234' and bug['regression_check'] == 'tests/pha5.test.js', str(bug))
+    # Studio: chọn theo tên · slug · trạng thái; body giữ đoạn; sửa EN; xóa nháp
+    drafts = ctx.request.get(BASE + '/api/admin/drafts', headers=H).json()
+    did = next(d['id'] for d in drafts if d['slug'] == 'happy-meal')
+    page.goto(BASE + '/admin#/studio'); page.wait_for_selector('#draftPick')
+    opt = page.locator(f'#draftPick option[value="{did}"]').inner_text()
+    check('Pha 5 chọn draft hiện Tên · slug · trạng thái', 'happy-meal' in opt and ('Đang công khai' in opt or 'Có sửa chưa duyệt' in opt), opt)
+    pick(page, did)
+    check('Pha 5 eBody là textarea + bộ đếm', page.evaluate("document.getElementById('eBody').tagName") == 'TEXTAREA' and '/3000' in page.inner_text('#eBody-c'))
+    body = 'Đoạn một của giới thiệu.\n\nĐoạn hai sau dòng trống.'
+    page.fill('#eBody', body)
+    page.click('#st-en'); page.fill('#enSummary', 'English summary from Studio'); page.fill('#enFeatures', 'Feature A\nFeature B')
+    page.click('#saveDraft'); t = flash_text(page)
+    c = ctx.request.get(f'{BASE}/api/admin/drafts/{did}', headers=H).json()['content']
+    check('Pha 5 lưu body giữ \\n\\n', c['body'] == body, repr(c['body'])[:120] + ' ' + t)
+    check('Pha 5 lưu bản dịch EN', c.get('en', {}).get('summary') == 'English summary from Studio' and c['en'].get('features') == ['Feature A', 'Feature B'], str(c.get('en'))[:200])
+    check('Pha 5 không mất trường khác khi lưu', c.get('stack') and c.get('slug') == 'happy-meal', str(c.get('stack')))
+    pick(page, did)
+    check('Pha 5 mở lại thấy body nhiều đoạn', page.input_value('#eBody') == body)
+    check('Pha 5 nút xóa bị khóa kèm lý do khi đang công khai', page.locator('#deleteDraft').is_disabled() and 'công khai' in page.inner_text('#deleteWhy'))
+    r = ctx.request.post(BASE + '/api/admin/drafts', headers=H, data={'slug': 'nhap-pha5-xoa'})
+    page.reload(); page.wait_for_selector('#draftPick'); pick(page, r.json()['id'])
+    page.click('#deleteDraft'); page.wait_for_selector('#dlg[open]')
+    page.fill('#dlg-confirm', 'sai'); page.click('#dlg button[type=submit]')
+    check('Pha 5 xóa cần gõ đúng slug', page.locator('#dlg-confirm-e').is_visible())
+    page.fill('#dlg-confirm', 'nhap-pha5-xoa'); page.click('#dlg button[type=submit]'); t = flash_text(page)
+    check('Pha 5 xóa bản nháp qua <dialog> + If-Match', 'Đã xóa' in t and not any(d['slug'] == 'nhap-pha5-xoa' for d in ctx.request.get(BASE + '/api/admin/drafts', headers=H).json()), t)
+    # Tài liệu: tạo + xem (Markdown làm sạch)
+    page.goto(BASE + '/admin#/docs?p=p-happy'); page.wait_for_selector('#docNew')
+    page.click('#docNew'); page.wait_for_selector('#docTitle')
+    page.fill('#docTitle', 'Ghi chú phát hành'); page.fill('#docRef', 'v1.0.0'); page.fill('#docMd', '# Tiêu đề\n\n<script>alert(1)</script> **đậm**')
+    page.click('#docSave'); page.wait_for_selector('.doc-view')
+    check('Pha 5 tài liệu render an toàn (không <script>, có <strong>)', page.locator('.doc-view script').count() == 0 and page.locator('.doc-view strong').count() == 1)
+    check('Pha 5 không lỗi JS', not errs, '; '.join(errs[:3]))
+    ctx.close()
+    # App Shell mobile 360: thanh điều hướng ngang, không tràn trang; dialog không tràn
+    m = new_ctx(browser, viewport={'width': 360, 'height': 780}, color_scheme='dark')
+    pg = m.new_page(); pg.goto(BASE + '/admin')
+    pg.fill('#token', 'devorbit-owner-token'); pg.press('#token', 'Enter'); pg.wait_for_selector('#mainView:not([hidden])')
+    check('Pha 5 mobile: điều hướng dạng thanh ngang', pg.evaluate("document.querySelector('.tabs').getAttribute('aria-orientation')") == 'horizontal')
+    pg.goto(BASE + '/admin#/kanban?p=p-pet'); pg.wait_for_selector('#board')
+    pg.locator('.card-item select.move').first.select_option('accepted'); pg.wait_for_selector('#dlg[open]')
+    w = pg.evaluate("document.getElementById('dlg').getBoundingClientRect().width")
+    check('Pha 5 dialog vừa màn 360', w <= 360 and pg.evaluate(OVERFLOW) <= 1, str(w))
+    page_checks(pg, 'admin/dialog @360', 'dark')
+    pg.keyboard.press('Escape'); m.close()
 
 def run_two_sessions(browser):
     # Q20: chủ (phiên A) và khách (phiên B) độc lập.
@@ -634,7 +735,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions, run_google_login]:
+            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_two_sessions, run_google_login]:
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])
             b.close()

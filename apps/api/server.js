@@ -4,7 +4,7 @@
 // - preview: HTML tạm trong dist/preview — không phải công bố
 // - prod: loadConfig từ chối khởi động khi thiếu cấu hình (Q01)
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync, statSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync, statSync, appendFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
@@ -13,7 +13,7 @@ import { createAuthService, tokenFrom, SESSION_COOKIE } from './auth.js';
 import { createSyncEngine } from './sync.js';
 import { loadConfig } from '../../packages/domain/config.js';
 import {
-  projectPublic, releaseGate, scopeProgress, findCycle, normalize, esc as h, scanSecrets, cleanUrl, videoSourceOk
+  projectPublic, releaseGate, scopeProgress, findCycle, normalize, esc as h, scanSecrets, cleanUrl, videoSourceOk, safeMarkdown
 } from '../../packages/domain/rules.js';
 import { packStaticMedia, gitMediaResolver } from '../../packages/domain/media-pack.js';
 import { minifyAsset } from '../../packages/domain/minify.js';
@@ -477,7 +477,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       const items = db.prepare('SELECT * FROM work_item WHERE owner_id = ? AND project_id = ?').all(o, p.id);
       try { p.progress = scopeProgress(items); } catch { p.progress = { percent: null, total: 0, accepted: 0 }; }
       p.blocked = items.filter(i => i.state === 'blocked').length;
-      p.lastActivity = items[0]?.updated_at ?? p.updated_at;
+      p.review = items.filter(i => i.state === 'review').length;
+      p.lastActivity = items.reduce((m, i) => (i.updated_at > m ? i.updated_at : m), p.updated_at);
+      // Pha 5: số theo dự án để KPI tổng quan bấm vào lọc đúng chỗ (lỗi P0/P1 mở, CI thất bại, agent báo cáo cũ).
+      p.critical = db.prepare("SELECT COUNT(*) n FROM bug WHERE owner_id = ? AND project_id = ? AND state = 'open' AND severity IN ('P0','P1')").get(o, p.id).n;
+      p.ciFailure = db.prepare("SELECT COUNT(*) n FROM check_run c JOIN project_repo pr ON pr.repo_id = c.repo_id AND pr.owner_id = c.owner_id WHERE c.owner_id = ? AND pr.project_id = ? AND c.status = 'failure'").get(o, p.id).n;
+      p.staleReports = db.prepare('SELECT COUNT(*) n FROM agent_report WHERE owner_id = ? AND project_id = ? AND reported_at < ?').get(o, p.id, new Date(Date.now() - 24 * 36e5).toISOString()).n;
     }
     const q = normalize(ctx.query.get('q') || '');
     const list = q ? projects.filter(p => normalize(`${p.name} ${p.description || ''} ${p.group_type}`).includes(q)) : projects;
@@ -648,7 +653,103 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     assertOwner(db, 'project', ctx.params.id, o);
     const agents = db.prepare('SELECT * FROM agent WHERE owner_id = ? AND project_id = ?').all(o, ctx.params.id);
     // không hiện "đang chạy" nếu thiếu tín hiệu trực tiếp
-    json(res, 200, agents.map(a => ({ ...a, running: false, lastReport: a.last_report_at })));
+    const ver = db.prepare('SELECT MAX(version) v FROM prompt_revision WHERE owner_id = ? AND agent_id = ?');
+    json(res, 200, agents.map(a => ({ ...a, running: false, lastReport: a.last_report_at, promptVersion: ver.get(o, a.id).v ?? null,
+      // Cũ = quá ngưỡng riêng của agent (mặc định 24 giờ); chưa từng báo cáo => "never", không đoán.
+      staleState: !a.last_report_at ? 'never' : Date.parse(a.last_report_at) < Date.now() - (a.stale_hours || 24) * 36e5 ? 'stale' : 'fresh' })));
+  });
+  // Pha 5: sửa agent (vai trò, phạm vi, nhánh/worktree, SHA, ngưỡng báo cáo cũ) — If-Match bắt buộc như mọi bản ghi sửa được.
+  route('PATCH', '/api/admin/agents/:id', (req, res, ctx, body) => {
+    const o = ctx.principal.id;
+    if (ctx.headers['if-match'] == null) throw new HttpError(428, 'Thiếu If-Match');
+    checkIfMatch(db, 'agent', ctx.params.id, o, ctx.headers['if-match']);
+    const sets = {};
+    for (const [k, col] of [['name', 'name'], ['role', 'role'], ['scope', 'scope'], ['branch', 'branch'], ['worktree', 'worktree'], ['sha', 'sha']]) {
+      if (body?.[k] === undefined) continue;
+      const v = body[k] === null ? null : String(body[k]).trim().slice(0, 200);
+      if (k === 'name' && !v) throw new HttpError(422, 'Thiếu tên agent');
+      if (k === 'sha' && v && !/^[0-9a-f]{7,40}$/i.test(v)) throw new HttpError(422, 'SHA phải là 7–40 ký tự hex');
+      sets[col] = v || null;
+    }
+    if (body?.staleHours !== undefined) {
+      if (!Number.isInteger(body.staleHours) || body.staleHours < 1 || body.staleHours > 720) throw new HttpError(422, 'Ngưỡng báo cáo cũ: số giờ nguyên 1–720');
+      sets.stale_hours = body.staleHours;
+    }
+    const cols = Object.keys(sets);
+    if (cols.length) db.prepare(`UPDATE agent SET ${cols.map(c => c + ' = ?').join(', ')}, revision = revision + 1, updated_at = ? WHERE id = ? AND owner_id = ?`)
+      .run(...cols.map(c => sets[c]), nowIso(), ctx.params.id, o);
+    audit(db, o, ctx.principal.id, 'agent.update', ctx.params.id, cols.join(',') || 'không thay đổi');
+    json(res, 200, { ok: true, revision: db.prepare('SELECT revision FROM agent WHERE id = ?').get(ctx.params.id).revision });
+  });
+  // Prompt có phiên bản: chỉ thêm bản mới, không sửa/xóa bản cũ (lịch sử giao việc giữ nguyên).
+  route('GET', '/api/admin/agents/:id/prompts', (req, res, ctx) => {
+    const o = ctx.principal.id;
+    assertOwner(db, 'agent', ctx.params.id, o);
+    json(res, 200, db.prepare('SELECT id, version, body, created_at FROM prompt_revision WHERE owner_id = ? AND agent_id = ? ORDER BY version DESC').all(o, ctx.params.id));
+  });
+  route('POST', '/api/admin/agents/:id/prompts', (req, res, ctx, body) => {
+    const o = ctx.principal.id;
+    assertOwner(db, 'agent', ctx.params.id, o);
+    const text = String(body?.body ?? '').trim();
+    if (!text) throw new HttpError(422, 'Prompt trống');
+    if (text.length > 20000) throw new HttpError(422, 'Prompt quá dài (tối đa 20000 ký tự)');
+    const v = db.prepare('SELECT COALESCE(MAX(version), 0) n FROM prompt_revision WHERE owner_id = ? AND agent_id = ?').get(o, ctx.params.id).n + 1;
+    db.prepare('INSERT INTO prompt_revision(owner_id,agent_id,id,version,body,created_at) VALUES (?,?,?,?,?,?)').run(o, ctx.params.id, `pr-${ctx.params.id}-${v}`, v, text, nowIso());
+    audit(db, o, ctx.principal.id, 'agent.prompt', ctx.params.id, 'v' + v);
+    json(res, 201, { version: v });
+  });
+
+  // ==================== DOCS (Pha 5): tài liệu theo dự án, Markdown render an toàn ở máy chủ ====================
+  const docOut = d => ({ ...d, html: safeMarkdown(d.markdown || '', { hosts: hosts() }) });
+  route('GET', '/api/admin/projects/:id/docs', (req, res, ctx) => {
+    const o = ctx.principal.id;
+    assertOwner(db, 'project', ctx.params.id, o);
+    const rows = db.prepare('SELECT id, project_id, title, markdown, revision_ref, note, revision, created_at, updated_at FROM doc WHERE owner_id = ? AND project_id = ? ORDER BY updated_at DESC').all(o, ctx.params.id);
+    const q = normalize(ctx.query.get('q') || '');
+    json(res, 200, (q ? rows.filter(d => normalize(`${d.title} ${d.markdown || ''} ${d.note || ''} ${d.revision_ref || ''}`).includes(q)) : rows)
+      .map(d => ({ id: d.id, title: d.title, revision_ref: d.revision_ref, revision: d.revision, updated_at: d.updated_at, excerpt: String(d.markdown || '').slice(0, 160) })));
+  });
+  const docBody = (body, partial) => {
+    const out = {};
+    if (!partial || body?.title !== undefined) { const t = String(body?.title ?? '').trim(); if (!t) throw new HttpError(422, 'Thiếu tiêu đề tài liệu'); out.title = t.slice(0, 160); }
+    if (body?.markdown !== undefined) { const m = String(body.markdown ?? ''); if (m.length > 50000) throw new HttpError(422, 'Tài liệu quá dài (tối đa 50000 ký tự)'); out.markdown = m; }
+    if (body?.note !== undefined) out.note = String(body.note ?? '').slice(0, 500) || null;
+    if (body?.revisionRef !== undefined) {
+      const r = String(body.revisionRef ?? '').trim();
+      if (r && !/^[\w.\-/@#:]{1,80}$/.test(r)) throw new HttpError(422, 'revision_ref chỉ gồm chữ, số và . - _ / @ # : (tối đa 80)');
+      out.revision_ref = r || null;
+    }
+    return out;
+  };
+  route('POST', '/api/admin/projects/:id/docs', (req, res, ctx, body) => {
+    const o = ctx.principal.id;
+    assertOwner(db, 'project', ctx.params.id, o);
+    const d = docBody(body, false), id = 'doc-' + Math.random().toString(36).slice(2, 10);
+    db.prepare('INSERT INTO doc(owner_id,project_id,id,title,markdown,revision_ref,note,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(o, ctx.params.id, id, d.title, d.markdown ?? '', d.revision_ref ?? null, d.note ?? null, nowIso(), nowIso());
+    audit(db, o, ctx.principal.id, 'doc.create', id);
+    json(res, 201, { id, revision: 1 });
+  });
+  route('GET', '/api/admin/docs/:id', (req, res, ctx) => {
+    json(res, 200, docOut(checkIfMatch(db, 'doc', ctx.params.id, ctx.principal.id)));
+  });
+  route('PATCH', '/api/admin/docs/:id', (req, res, ctx, body) => {
+    const o = ctx.principal.id;
+    if (ctx.headers['if-match'] == null) throw new HttpError(428, 'Thiếu If-Match');
+    checkIfMatch(db, 'doc', ctx.params.id, o, ctx.headers['if-match']);
+    const sets = docBody(body, true), cols = Object.keys(sets);
+    if (cols.length) db.prepare(`UPDATE doc SET ${cols.map(c => c + ' = ?').join(', ')}, revision = revision + 1, updated_at = ? WHERE id = ? AND owner_id = ?`)
+      .run(...cols.map(c => sets[c]), nowIso(), ctx.params.id, o);
+    audit(db, o, ctx.principal.id, 'doc.update', ctx.params.id, cols.join(',') || 'không thay đổi');
+    json(res, 200, docOut(db.prepare('SELECT * FROM doc WHERE id = ?').get(ctx.params.id)));
+  });
+  route('DELETE', '/api/admin/docs/:id', (req, res, ctx) => {
+    const o = ctx.principal.id;
+    if (ctx.headers['if-match'] == null) throw new HttpError(428, 'Thiếu If-Match');
+    const row = checkIfMatch(db, 'doc', ctx.params.id, o, ctx.headers['if-match']);
+    db.prepare('DELETE FROM doc WHERE id = ? AND owner_id = ?').run(ctx.params.id, o);
+    audit(db, o, ctx.principal.id, 'doc.delete', ctx.params.id, row.title);
+    json(res, 200, { ok: true, deleted: ctx.params.id });
   });
   route('POST', '/api/admin/projects/:id/agents', (req, res, ctx, body) => {
     const o = ctx.principal.id;
@@ -797,7 +898,14 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   route('GET', '/api/admin/drafts', (req, res, ctx) => {
     const o = ctx.principal.id;
     const rows = db.prepare('SELECT * FROM product_draft WHERE owner_id = ? ORDER BY updated_at DESC').all(o);
-    json(res, 200, rows.map(r => ({ id: r.id, slug: r.slug, revision: r.revision, updated_at: r.updated_at, content: JSON.parse(r.content) })));
+    // Pha 5: kèm trạng thái để Studio hiện "Tên · slug · trạng thái" (không bắt chủ dự án nhớ id d-xxxx).
+    const live = db.prepare("SELECT approved_at FROM public_revision WHERE owner_id = ? AND draft_id = ? AND state = 'published' ORDER BY approved_at DESC LIMIT 1");
+    const cmp = db.prepare('SELECT COUNT(*) n FROM campaign WHERE owner_id = ? AND draft_id = ?');
+    json(res, 200, rows.map(r => {
+      const content = JSON.parse(r.content), pub = live.get(o, r.id);
+      const status = !pub ? 'draft' : r.updated_at > (pub.approved_at || '') ? 'changed' : 'published';
+      return { id: r.id, slug: r.slug, name: content.name || r.slug, revision: r.revision, updated_at: r.updated_at, content, status, published: !!pub, campaigns: cmp.get(o, r.id).n };
+    }));
   });
   route('GET', '/api/admin/drafts/:id', (req, res, ctx) => {
     const o = ctx.principal.id;
@@ -1143,6 +1251,9 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     json(res, 200, {
       mode: config.mode, demo: config.demo, analyticsEnabled: config.analyticsEnabled,
       publicBaseUrl: config.publicBaseUrl, adminOrigin: config.adminOrigin,
+      google: { configured: !!config.googleClientId, note: config.googleClientId ? 'Đăng nhập Google đã cấu hình (GOOGLE_CLIENT_ID)' : 'Chưa cấu hình GOOGLE_CLIENT_ID — chỉ đăng nhập token cục bộ' },
+      session: { id: ctx.session?.id ? String(ctx.session.id).slice(0, 8) : null, name: ctx.principal.name || null, expiresAt: ctx.session?.expires_at || null },
+      backup: latestBackup(),
       github: { name: repoSource.name, verified: repoSource.verified ?? false, lastVerifiedAt: repoSource.lastVerifiedAt || null,
         note: repoSource.name === 'mock' ? 'GitHub thật CHƯA KẾT NỐI (thiếu GITHUB_TOKEN/GitHub App) — đang dùng mock'
           : repoSource.verified ? 'GitHub thật: lần gọi API gần nhất thành công' : 'GitHub thật đã cấu hình, chưa gọi API lần nào trong phiên này' }
@@ -1311,10 +1422,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
               : 'text/css; charset=utf-8';
             // Bật Google (M8): chỉ mở đúng các URL GIS theo tài liệu Google; COOP cho phép popup đăng nhập (khi FedCM tắt).
             const gis = config.googleClientId && file === 'index.html' && dir === ADMIN_DIR;
+            // Pha 5: Studio xem trước ảnh thư viện — chỉ host media đã duyệt (cùng danh sách với trang public).
+            const adminImgHosts = (config.allowedMediaHosts || []).map(x => ' https://' + x).join('');
             const csp = file === 'index.html'
               ? (gis
-                ? "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
-                : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
+                ? "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:" + adminImgHosts + "; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+                : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" + adminImgHosts + "; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
               : "default-src 'none'";
             // Admin: luôn hỏi lại (no-cache + ETag) để bản sửa có hiệu lực ngay; public: cache 5 phút.
             // ?v= khớp hash hiện tại => nội dung bất biến theo URL, cache dài; khác/không có => 5 phút như cũ.
@@ -1359,6 +1472,17 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
 }
 
 // ---------- helpers ----------
+// Pha 5: trạng thái backup gần nhất cho tab Cài đặt — chỉ đọc manifest *.db.json do `npm run backup` ghi (BACKUP_DIR, mặc định backups/).
+function latestBackup(dir = process.env.BACKUP_DIR || 'backups') {
+  try {
+    if (!existsSync(dir)) return { state: 'none', dir, note: 'Chưa có bản sao lưu nào — chạy npm run backup' };
+    const list = readdirSync(dir).filter(f => f.endsWith('.db.json')).map(f => { try { return JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { return null; } })
+      .filter(m => m?.kind === 'devorbit-backup' && m.createdAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (!list.length) return { state: 'none', dir, note: 'Chưa có bản sao lưu nào — chạy npm run backup' };
+    const m = list[0], ageH = (Date.now() - Date.parse(m.createdAt)) / 36e5;
+    return { state: ageH > 24 * 7 ? 'old' : 'ok', dir, count: list.length, file: m.file, createdAt: m.createdAt, bytes: m.bytes, sha256: m.sha256, integrity: m.integrity };
+  } catch (e) { return { state: 'error', dir, note: 'Không đọc được thư mục backup: ' + e.message }; }
+}
 function assertOwner(db, table, id, ownerId) {
   const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
   if (!row) throw new HttpError(404, 'Không tìm thấy');

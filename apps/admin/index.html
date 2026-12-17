@@ -3,57 +3,82 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex,nofollow">
   <title>DevOrbit · Quản trị</title>
   <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
 </head>
 <body>
+  <a class="skip" href="#content">Bỏ qua tới nội dung</a>
   <header class="top">
-    <strong class="brand">◉ DevOrbit</strong>
+    <a class="brand" href="#/overview" aria-label="DevOrbit · Tổng quan">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><ellipse cx="16" cy="16" rx="14" ry="5.6" transform="rotate(-25 16 16)"/><circle cx="16" cy="16" r="7"/></svg>
+      <span>DevOrbit</span><span class="brand-sub">Workbench</span>
+    </a>
     <span id="demoLabel" class="demo" hidden>Bản mẫu cục bộ · Dữ liệu giả lập · Chưa kết nối GitHub</span>
     <span class="spacer"></span>
-    <button id="themeBtn" class="ghost" aria-label="Đổi giao diện sáng/tối">◐</button>
-    <button id="logoutBtn" class="ghost" hidden>Đăng xuất</button>
+    <a id="publicLink" class="icon-btn" href="/" target="_blank" rel="noopener" hidden aria-label="Mở trang công khai (tab mới)" title="Mở trang công khai"></a>
+    <button id="themeBtn" class="icon-btn" type="button" aria-label="Đổi giao diện sáng/tối" title="Đổi giao diện sáng/tối"></button>
+    <button id="logoutBtn" class="ghost" type="button" hidden>Đăng xuất</button>
   </header>
 
   <p id="netStatus" class="net" role="alert" hidden>Mất kết nối mạng — thay đổi chưa được lưu lên máy chủ. Nội dung đang sửa được giữ trên máy này.</p>
 
   <!-- Đăng nhập -->
-  <section id="loginView" class="view" hidden>
-    <h1>Đăng nhập</h1>
-    <p>Chỉ chủ sở hữu cấu hình được truy cập dữ liệu riêng (Q02).</p>
-    <div id="gsiBox" hidden>
-      <div id="gsiBtn"></div>
-      <p><small>Đăng nhập bằng tài khoản Google của chủ sở hữu. Máy chủ kiểm token được cấp cho đúng ứng dụng này.</small></p>
-    </div>
-    <form id="loginForm">
-      <label for="token">Token phiên
+  <section id="loginView" class="login" hidden aria-labelledby="loginTitle">
+    <div class="login-card">
+      <h1 id="loginTitle">Đăng nhập</h1>
+      <p class="muted">Chỉ chủ sở hữu cấu hình được truy cập dữ liệu riêng.</p>
+      <div id="gsiBox" hidden>
+        <div id="gsiBtn"></div>
+        <p class="note">Đăng nhập bằng tài khoản Google của chủ sở hữu. Máy chủ kiểm token được cấp cho đúng ứng dụng này.</p>
+      </div>
+      <form id="loginForm">
+        <label for="token">Token phiên</label>
         <input id="token" type="text" autocomplete="off" placeholder="devorbit-owner-token (local)" required>
-      </label>
-      <p><small>Local: token giả lập <code>devorbit-owner-token</code>. Không dùng được ở prod.</small></p>
-      <button type="submit">Đăng nhập</button>
-    </form>
-    <p id="loginErr" role="alert" class="err"></p>
+        <p class="note">Local: token giả lập <code>devorbit-owner-token</code>. Không dùng được ở prod.</p>
+        <button type="submit" class="primary">Đăng nhập</button>
+      </form>
+      <p id="loginErr" role="alert" class="err"></p>
+    </div>
   </section>
 
-  <!-- Giao diện chính -->
-  <main id="mainView" hidden>
-    <nav class="tabs" role="tablist" aria-label="Các khu vực">
-      <button data-tab="overview" role="tab">Tổng quan</button>
-      <button data-tab="kanban" role="tab">Dự án · Kanban</button>
-      <button data-tab="repos" role="tab">Repo · Đồng bộ</button>
-      <button data-tab="studio" role="tab">Studio</button>
-      <button data-tab="quality" role="tab">Chất lượng</button>
+  <!-- App shell: điều hướng cố định (desktop) / thanh cuộn ngang (điện thoại) + vùng nội dung -->
+  <div id="mainView" class="shell" hidden>
+    <nav class="side" aria-label="Khu vực quản trị">
+      <div class="tabs" role="tablist" aria-label="Khu vực">
+        <button type="button" role="tab" data-tab="overview" aria-controls="tab-overview" id="t-overview"></button>
+        <button type="button" role="tab" data-tab="kanban" aria-controls="tab-kanban" id="t-kanban"></button>
+        <button type="button" role="tab" data-tab="roadmap" aria-controls="tab-roadmap" id="t-roadmap"></button>
+        <button type="button" role="tab" data-tab="agents" aria-controls="tab-agents" id="t-agents"></button>
+        <button type="button" role="tab" data-tab="repos" aria-controls="tab-repos" id="t-repos"></button>
+        <button type="button" role="tab" data-tab="quality" aria-controls="tab-quality" id="t-quality"></button>
+        <button type="button" role="tab" data-tab="docs" aria-controls="tab-docs" id="t-docs"></button>
+        <button type="button" role="tab" data-tab="studio" aria-controls="tab-studio" id="t-studio"></button>
+        <button type="button" role="tab" data-tab="insights" aria-controls="tab-insights" id="t-insights"></button>
+        <button type="button" role="tab" data-tab="settings" aria-controls="tab-settings" id="t-settings"></button>
+      </div>
     </nav>
+    <main id="content" tabindex="-1">
+      <section id="tab-overview" class="tab" role="tabpanel" aria-labelledby="t-overview"></section>
+      <section id="tab-kanban" class="tab" role="tabpanel" aria-labelledby="t-kanban"></section>
+      <section id="tab-roadmap" class="tab" role="tabpanel" aria-labelledby="t-roadmap"></section>
+      <section id="tab-agents" class="tab" role="tabpanel" aria-labelledby="t-agents"></section>
+      <section id="tab-repos" class="tab" role="tabpanel" aria-labelledby="t-repos"></section>
+      <section id="tab-quality" class="tab" role="tabpanel" aria-labelledby="t-quality"></section>
+      <section id="tab-docs" class="tab" role="tabpanel" aria-labelledby="t-docs"></section>
+      <section id="tab-studio" class="tab" role="tabpanel" aria-labelledby="t-studio"></section>
+      <section id="tab-insights" class="tab" role="tabpanel" aria-labelledby="t-insights"></section>
+      <section id="tab-settings" class="tab" role="tabpanel" aria-labelledby="t-settings"></section>
+    </main>
+  </div>
 
-    <section id="tab-overview" class="tab" role="tabpanel"></section>
-    <section id="tab-kanban" class="tab" role="tabpanel"></section>
-    <section id="tab-repos" class="tab" role="tabpanel"></section>
-    <section id="tab-studio" class="tab" role="tabpanel"></section>
-    <section id="tab-quality" class="tab" role="tabpanel"></section>
-    <p id="flash" class="flash" role="status" hidden></p>
-  </main>
+  <!-- Thông báo: góc trên, dưới thanh đầu trang — không che nút thao tác ở đáy/cạnh nội dung -->
+  <p id="flash" class="toast" role="status" aria-live="polite" hidden></p>
+  <!-- Hộp thoại dùng chung (chuyển cột Kanban, đóng lỗi, xóa…): <dialog> gốc, Esc = hủy hẳn -->
+  <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
 
-  <noscript><p>Cần bật JavaScript để dùng DevOrbit.</p></noscript>
-  <script src="/app.js"></script>
+  <noscript><p class="login">Cần bật JavaScript để dùng DevOrbit.</p></noscript>
 </body>
 </html>

@@ -119,7 +119,7 @@ export function createAuthService(store, config) {
     const owner = store2.db.prepare('SELECT * FROM owner WHERE id = ?').get(row.owner_id);
     if (!owner) throw new HttpError(401, 'Chủ sở hữu của phiên không còn');
     if (config.ownerUid && row.owner_id !== config.ownerUid) throw new HttpError(403, 'Phiên không thuộc chủ sở hữu cấu hình');
-    return { owner, principal: { id: row.owner_id, uid: row.uid, name: row.name }, session: { id: row.id, via } };
+    return { owner, principal: { id: row.owner_id, uid: row.uid, name: row.name }, session: { id: row.id, via, expires_at: row.expires_at } };
   }
 
   // Đăng xuất phiên hiện tại (theo token). Audit ghi đúng chủ của phiên, không gán cứng.

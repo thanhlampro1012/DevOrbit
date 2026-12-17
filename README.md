@@ -13,7 +13,7 @@ Trạng thái chi tiết theo từng mốc nằm ở `planning/STATUS.md`. Cách
 | Phần | Chạy ở đâu | Trạng thái (2026-12-17) |
 |---|---|---|
 | **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live). Xem chi tiết bên dưới. |
-| **(b) Admin + API** (quản lý repo, việc, bản nháp, duyệt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Chưa đưa lên mạng. Điều kiện nếu muốn đưa lên: xem "Giới hạn production". |
+| **(b) Admin + API** — "Developer Workbench" (tổng quan, Kanban, lộ trình, agent & report, repo, chất lượng, tài liệu, Studio, thống kê, cài đặt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Chưa đưa lên mạng. Điều kiện nếu muốn đưa lên: xem "Giới hạn production". |
 
 Chi tiết phần (a):
 

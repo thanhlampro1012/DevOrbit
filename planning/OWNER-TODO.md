@@ -7,7 +7,7 @@ Cập nhật: 2026-12-18 (sau Pha 4)
 
 ## 0. Cho phép đăng các pha lên GitHub (quyết định của bạn)
 
-- [ ] Nói với Claude "push" để đẩy các commit Pha 3, Pha 4 trở đi lên `main`. Hiện chúng chỉ nằm trên máy.
+- [ ] Nói với Claude "push" để đẩy các commit Pha 3, Pha 4, Pha 5 trở đi lên `main`. Hiện chúng chỉ nằm trên máy.
 - [ ] Nói với Claude "đăng Pages" để đăng lại trang live bằng artifact mới. Trang mới tự chứa ảnh (không còn đọc từ `raw.githubusercontent.com`), dùng URL `/p/<slug>/` và có `?v=` cho CSS/JS. Hoặc tự chạy theo `docs/05-runbook.md` §6–7:
   ```powershell
   $env:PUBLIC_BASE_URL = "https://thanhlampro1012.github.io/DevOrbit/"
@@ -57,6 +57,10 @@ Lưu ý: lần chạy `npm start` đầu tiên sẽ nâng DB thật từ v6 lên
   - bấm nút "Chép SHA-256" ở trang có bản tải, rồi dán ra chỗ khác xem có đúng mã không;
   - bấm một chip công nghệ ở cuối trang chủ, xem danh mục có lọc đúng không;
   - mở ảnh, vuốt qua vài ảnh, rồi bấm Back: trang phải quay về trang trước, không lùi qua từng ảnh.
+- [ ] Pha 5 (R13): mở Admin trên máy (`npm start`, vào `http://localhost:4173/admin`) và thử bằng tay vài phút:
+  - kéo một thẻ Kanban sang "Bị chặn", điền lý do; thử bấm Esc ở hộp thoại — thẻ phải giữ nguyên cột;
+  - mở Studio, sửa phần Giới thiệu có 2 đoạn và tab Tiếng Anh, bấm Lưu, mở lại xem còn đúng không;
+  - nếu dùng điện thoại hoặc trình đọc màn hình (NVDA): thử thanh tab và hộp thoại.
 
 ## 6. GoatCounter
 
