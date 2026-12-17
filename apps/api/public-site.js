@@ -112,13 +112,21 @@ export function techGroups(items) {
   return TECH.map(([group, list]) => [group, list.map(([name, re]) => [name, items.filter(p => (p.stack || []).some(s => re.test(s))).length])
     .filter(([, n]) => n).sort((a, b) => b[1] - a[1])]).filter(([, l]) => l.length);
 }
+// Mọi đoạn dạng "Nhãn: nội dung" (vd. Học vấn, Kinh nghiệm) => ô thông tin gọn; còn lại là đoạn văn.
+function bio(about) {
+  if (!about.length) return '';
+  const facts = about.map(t => t.match(/^([^:]{2,24}):\s+(.+)$/));
+  return facts.every(Boolean)
+    ? `<dl class="facts">${facts.map(m => `<div><dt>${h(m[1])}</dt><dd>${h(m[2])}</dd></div>`).join('')}</dl>`
+    : `<div class="bio">${about.map(t => `<p>${h(t)}</p>`).join('')}</div>`;
+}
 function aboutBlock(items, profile) {
   const groups = techGroups(items), about = profile?.about || [];
   if (!groups.length && !about.length) return '';
   const tech = groups.length ? `<div class="tech">${groups.map(([g, l]) => `<div><h3>${h(g)}</h3><ul class="chips">${l.map(([name, n]) =>
     `<li>${h(name)} <span class="n">${n} dự án</span></li>`).join('')}</ul></div>`).join('')}</div>` : '';
   return `<section class="about" aria-labelledby="ve-minh"><h2 id="ve-minh">${about.length ? 'Về mình' : 'Công nghệ đã dùng'}</h2>
-    ${about.length ? `<div class="bio">${about.map(t => `<p>${h(t)}</p>`).join('')}</div>` : ''}${tech}</section>`;
+    ${bio(about)}${tech}</section>`;
 }
 // Liên hệ: chỉ link chủ dự án tự khai (https/mailto đã kiểm ở config).
 function contactList(contacts) {
@@ -338,7 +346,7 @@ export function renderDetail({ pub, downloads = [], related = [], prev = null, n
   ${pub.cover ? `<div class="backdrop" aria-hidden="true">${pic(pub.cover, ' alt="" width="1600" height="900"', SZ.blur)}</div>` : ''}
   <header class="p-hero">
     ${pub.cover ? pic(pub.cover, ` class="cover" alt="Ảnh bìa ${h(pub.name)}" width="1600" height="900"`, SZ.hero) : ''}
-    <p>${badge(PLATFORM_LABEL[pub.platform])} ${badge(STATUS_LABEL[pub.status], 'st-' + pub.status)}${pub.category ? ' ' + badge(pub.category, 'cat') : ''}</p>
+    <p>${badge(PLATFORM_LABEL[pub.platform])} ${badge(STATUS_LABEL[pub.status], 'st-' + pub.status)}${pub.category && pub.category.toLowerCase() !== PLATFORM_LABEL[pub.platform].toLowerCase() ? ' ' + badge(pub.category, 'cat') : ''}</p>
     <h1>${h(pub.name)}</h1>
     <p class="lead">${h(pub.summary)}</p>
     ${cta || secondary ? `<div class="actions">${cta ? `<a class="btn primary"${CTA_EVENT[cta.kind] ? ` data-ev="${CTA_EVENT[cta.kind]}"` : ''} href="${h(cta.href)}"${cta.kind === 'video' ? '' : ' rel="noopener noreferrer"'}>${h(cta.label)}</a>` : ''}${secondary}</div>` : ''}

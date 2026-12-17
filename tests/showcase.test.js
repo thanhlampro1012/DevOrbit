@@ -449,6 +449,8 @@ describe('M9.9 hồ sơ tác giả, thông số kỹ thuật, nhật ký phát t
     const t = renderCatalog({ items: [], author: 'A', base: '', normalize: s => s, profile: { about: ['Mình <b>học</b> lớp 12.', 'Đoạn hai.'] } });
     assert.match(t, /<h2 id="ve-minh">Về mình<\/h2>\s*<div class="bio"><p>Mình &lt;b&gt;học&lt;\/b&gt; lớp 12\.<\/p><p>Đoạn hai\.<\/p><\/div>/);
     assert.doesNotMatch(renderCatalog({ items: [], author: 'A', base: '', normalize: s => s, profile: null }), /class="about"/);
+    const f = renderCatalog({ items: [], author: 'A', base: '', normalize: s => s, profile: { about: ['Học vấn: Khoa CNTT <x>', 'Kinh nghiệm: 2 năm'] } });
+    assert.match(f, /<dl class="facts"><div><dt>Học vấn<\/dt><dd>Khoa CNTT &lt;x&gt;<\/dd><\/div><div><dt>Kinh nghiệm<\/dt><dd>2 năm<\/dd><\/div><\/dl>/);
     assert.deepEqual(techGroups([{ stack: ['Next.js 16 · React 19', 'TypeScript'] }, { stack: ['React 19 · TypeScript', 'Dexie (IndexedDB)'] }, { stack: ['Pixel-art · MIT'] }]),
       [['Web', [['TypeScript', 2], ['React', 2], ['Next.js', 1], ['IndexedDB', 1]]]]);
   });
