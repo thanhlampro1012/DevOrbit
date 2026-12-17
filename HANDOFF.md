@@ -29,10 +29,7 @@
   - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 296/296.
   - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
-- **⚠ CI trên GitHub Actions đang ĐỎ** từ commit `ab12049` (lần xanh cuối: `babaf68`).
-  - Chỉ job `cross-browser (webkit)` trên Linux thất bại; Node 24, Node 26 và Firefox đều xanh.
-  - Các test hỏng là test giao diện phụ thuộc thời gian: lọc/bento, nút dính đáy, mục lục cuối trang, tìm không khớp.
-  - Đây là rủi ro P1; việc sửa thuộc pha sau.
+- **CI trên GitHub Actions XANH** từ `3e466f3` (4/4 job, kể cả WebKit Linux). R1 đã đóng: `wait_until` trước bị CSP của WebKit chặn nên không chờ.
 - **Issue GitHub:** #1 (Google) và #3 (Pages) đã đóng. Còn mở #2: quét QR bằng điện thoại thật.
 
 ## 3. Cách đăng bản mới lên Pages
@@ -61,9 +58,8 @@ Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local P
 
 ## 5. Bước tiếp theo (chờ chủ dự án)
 
-1. Sửa job WebKit trên GitHub Actions (P1): thay các chờ cố định bằng chờ điều kiện, tái hiện trên Linux.
 1a. Sau Pha 1: đăng nhập Google một lần ở `http://localhost:4173/admin` để xác nhận JWKS với Google thật (R8). Phiên cũ đã bị vô hiệu khi lên migration v7, nên cần đăng nhập lại.
-1b. Sau Pha 2: thêm quyền Contents, Pull requests, Dependabot alerts cho `GITHUB_TOKEN`, chạy `npm run ops -- sync`, xem tab Quality (R10).
+1b. Đã sync thật 2026-12-18 (10/10 repo đạt, R10). Còn: thêm quyền **Dependabot alerts** cho token (mọi repo) và Contents, Pull requests, Checks cho 2 repo private; ngắt 2 repo demo `r-meal`/`r-pet` nếu không dùng (đang làm `ops sync` exit 1).
 2. Chia sẻ link (CV, LinkedIn). Sau vài ngày, xem GoatCounter.
 3. Tùy chọn:
    - thêm hướng dẫn SmartScreen ("More info → Run anyway") vào mục Bắt đầu của 3 bản tải;

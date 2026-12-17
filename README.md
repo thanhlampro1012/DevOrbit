@@ -99,7 +99,7 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 
   Tất cả các bước trên chưa làm (NOT RUN).
 - **Bộ đếm sự kiện nội bộ** (`ANALYTICS_ENABLED`) chỉ chạy khi có server. Trang Pages tĩnh đếm lượt xem bằng GoatCounter.
-- **Chưa production-ready** theo `docs/04-qa.md`: CI GitHub đang đỏ, GitHub App và thiết bị thật chưa xác minh.
+- **Chưa production-ready** theo `docs/04-qa.md`: Admin/API chưa lên hạ tầng thật (R2), GitHub App và thiết bị thật chưa xác minh.
 
 ## Cấu trúc
 
