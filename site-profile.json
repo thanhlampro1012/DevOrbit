@@ -1,5 +1,6 @@
 {
   "tagline": "Làm web app, công cụ Windows và game indie bằng TypeScript, Rust, .NET và Godot.",
+  "about": "Mình là sinh viên năm 2 ngành Công nghệ Thông tin tại Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM (HCMUS). Mình bắt đầu lập trình và quản lý hệ thống từ hai năm trước.\n\nMình đang tìm cơ hội thực tập và làm việc tại các công ty, tập đoàn lớn, mong góp được chút thành quả cho gia đình và xã hội.",
   "contacts": [
     { "label": "Email", "url": "mailto:thanhlampro1012@gmail.com" },
     { "label": "Facebook", "url": "https://www.facebook.com/1012.thanhlam/" },
