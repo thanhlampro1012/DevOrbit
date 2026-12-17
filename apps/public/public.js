@@ -237,6 +237,104 @@
     Array.prototype.forEach.call(document.querySelectorAll('.card .media img'), function (i) { i.style.viewTransitionName = ''; });
   });
 
+  // ---- Tìm sản phẩm ngay trên trang (cả bản tĩnh GitHub Pages, nơi không có máy chủ xử lý ?q=) ----
+  // Lọc theo data-k (máy chủ đã bỏ dấu sẵn) => "tom tat" khớp "tóm tắt". URL giữ ?q= để gửi link/tải lại vẫn đúng.
+  var form = document.querySelector('form.search[data-live]');
+  if (form) {
+    var input = form.querySelector('input[name="q"]');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.grid > .card[data-k]'));
+    var count = document.querySelector('.count[data-total]'), empty = document.querySelector('.empty');
+    var filterLinks = document.querySelectorAll('.filters a');
+    var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd'); };
+    var update = function () {
+      var raw = input.value.trim().slice(0, 80), q = norm(raw), n = 0;
+      cards.forEach(function (c) { var on = !q || c.getAttribute('data-k').indexOf(q) >= 0; c.hidden = !on; if (on) n++; });
+      if (count) count.textContent = n + ' / ' + count.getAttribute('data-total') + ' sản phẩm';
+      if (empty) empty.hidden = n > 0;
+      var u = new URL(location.href);
+      if (raw) u.searchParams.set('q', raw); else u.searchParams.delete('q');
+      if (u.href !== location.href) history.replaceState(history.state, '', u);
+      // Chuyển nền tảng vẫn giữ từ khóa đang tìm
+      Array.prototype.forEach.call(filterLinks, function (a) {
+        var l = new URL(a.href); if (raw) l.searchParams.set('q', raw); else l.searchParams.delete('q'); a.href = l.href;
+      });
+    };
+    // Thẻ trượt về chỗ mới thay vì nhảy cóc (View Transition trong trang; không hỗ trợ / giảm chuyển động => đổi ngay)
+    // Gõ nhanh: chuyển cảnh mới thay chuyển cảnh cũ; chỉ lần mới nhất được dọn tên/lớp (seq).
+    var seq = 0;
+    var animate = function () {
+      if (still || !document.startViewTransition) { update(); return; }
+      var my = ++seq;
+      var name = function () { cards.forEach(function (c, i) { c.style.viewTransitionName = c.hidden ? '' : 'k' + i; }); };
+      name(); root.classList.add('vt-local');
+      var vt = document.startViewTransition(function () { update(); name(); });
+      quiet(vt);
+      var done = function () { if (my !== seq) return; cards.forEach(function (c) { c.style.viewTransitionName = ''; }); root.classList.remove('vt-local'); };
+      vt.finished.then(done, done);
+    };
+    form.hidden = false;
+    input.addEventListener('input', animate);
+    form.addEventListener('submit', function (e) { e.preventDefault(); update(); });
+    var q0 = new URLSearchParams(location.search).get('q');
+    if (q0 && !input.value) input.value = q0.slice(0, 80);
+    if (input.value) update();
+  }
+
+  // ---- Trang chi tiết: mục lục sáng theo mục đang đọc; nút chính dính đáy chỉ hiện khi nút ở hero đã khuất ----
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+  if (tocLinks.length) {
+    var tocUl = document.querySelector('.toc ul'), tocBusy = false;
+    var secs = tocLinks.map(function (a) { var t = document.getElementById(a.getAttribute('href').slice(1)); return t && (t.closest('section') || t); });
+    // Mục đang đọc = mục cuối cùng đã chạm dưới thanh dính (~170px). Đã cuộn tới đáy trang => mục cuối còn thấy
+    // (mục ngắn ở cuối trang không bao giờ cuộn lên tới thanh dính được).
+    var mark = function () {
+      tocBusy = false;
+      var cur = -1, atEnd = root.scrollTop + root.clientHeight >= root.scrollHeight - 4;
+      secs.forEach(function (s, i) { if (!s) return; var r = s.getBoundingClientRect(); if (r.top <= 170 || (atEnd && r.top < root.clientHeight)) cur = i; });
+      tocLinks.forEach(function (a, i) {
+        if (i !== cur) { a.removeAttribute('aria-current'); return; }
+        if (a.getAttribute('aria-current')) return;
+        a.setAttribute('aria-current', 'location');
+        // Hàng mục lục cuộn ngang (điện thoại): kéo mục đang đọc vào giữa, không đụng tới cuộn dọc của trang
+        if (tocUl && tocUl.scrollWidth > tocUl.clientWidth) tocUl.scrollTo({ left: a.offsetLeft - (tocUl.clientWidth - a.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
+      });
+    };
+    window.addEventListener('scroll', function () { if (!tocBusy) { tocBusy = true; requestAnimationFrame(mark); } }, { passive: true });
+    window.addEventListener('resize', mark, { passive: true });
+    mark();
+  }
+  var dock = document.querySelector('.dock'), heroActions = document.querySelector('.p-hero .actions');
+  if (dock && heroActions && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) {
+      var en = es[0]; dock.classList.toggle('on', !en.isIntersecting && en.boundingClientRect.top < 0);
+      if (!dock.classList.contains('ready')) requestAnimationFrame(function () { dock.classList.add('ready'); });
+    }).observe(heroActions);
+  }
+
+  // ---- Phím tắt: "/" tới ô tìm; ←/→ sang sản phẩm trước/tiếp theo (trang chi tiết) ----
+  // Bỏ qua khi đang gõ chữ, giữ phím bổ trợ (Alt+← là Back của trình duyệt), hoặc lightbox đang mở (←/→ dành cho ảnh).
+  root.classList.add('kbd-js');
+  document.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+    var t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if (typing) return;
+    if (e.key === '/') {
+      var q = document.querySelector('form.search:not([hidden]) input[name="q"]');
+      if (!q) return;
+      e.preventDefault();
+      q.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+      q.focus({ preventScroll: true }); q.select();
+    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !currentBox() && !(t.closest && t.closest('.toc'))) {
+      var l = document.querySelector(e.key === 'ArrowRight' ? 'a[rel="next"]' : 'a[rel="prev"]');
+      if (!l) return;
+      e.preventDefault();
+      // Có ảnh bìa trong thẻ "tiếp theo" => bay thành ảnh bìa trang sau, giống khi bấm chuột
+      var hc = document.querySelector('.p-hero > .cover'), img = l.closest('.card') && coverOf(l.closest('.card'));
+      if (img) { if (hc) hc.style.viewTransitionName = 'none'; img.style.viewTransitionName = 'cover'; }
+      location.href = l.href;
+    }
+  });
+
   var share = document.querySelector('.share-btn');
   if (share) {
     share.hidden = false;

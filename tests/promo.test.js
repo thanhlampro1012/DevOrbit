@@ -231,7 +231,9 @@ describe('M5.1 xuất site tĩnh', () => {
     assert.doesNotMatch(all, /Bản nháp riêng|Đã gỡ|devorbit-owner-token|owner-local/);
     assert.match(read(dir, 'p/happy-meal/index.html'), /http-equiv="refresh" content="0; url=https:\/\/me\.github\.io\/DevOrbit\/p\/happy"/);
     assert.match(read(dir, 'index.html'), /href="https:\/\/me\.github\.io\/DevOrbit\/public\.css"/);
-    assert.doesNotMatch(read(dir, 'index.html'), /role="search"/); // bản tĩnh không có ô tìm phụ thuộc máy chủ
+    // Bản tĩnh: ô tìm ẩn sẵn (tắt JS => không có nút vô tác dụng), JS lọc trên trang theo data-k đã bỏ dấu.
+    assert.match(read(dir, 'index.html'), /<form class="search"[^>]*role="search" data-live hidden>/);
+    assert.match(read(dir, 'index.html'), /<li class="card[^"]*" data-k="[a-z0-9 .,:;\-–·!?()/&#;]+">/);
     const m = JSON.parse(read(dir, 'manifest.json'));
     assert.deepEqual(m.products.map(p => p.slug).sort(), ['happy', 'pet']);
     for (const f of m.files) assert.equal(createHash('sha256').update(readFileSync(join(dir, f.path))).digest('hex'), f.sha256, f.path);

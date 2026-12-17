@@ -168,6 +168,46 @@ def run_lightbox_video(browser):
     check('GPC bật => không gửi sự kiện', not sent)
     ctx.close()
 
+def run_showcase_ux(browser):
+    # M9.5: tìm tức thì, phím tắt, mục lục dính, nút chính dính đáy, trước/tiếp theo
+    VIS = "[...document.querySelectorAll('.grid:not(.one) > .card')].filter(c => !c.hidden).length"
+    ctx = new_ctx(browser, viewport={'width': 1280, 'height': 800})
+    page = ctx.new_page(); errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE + '/'); page.wait_for_load_state('load')
+    total = page.evaluate(VIS)
+    page.locator('body').click(position={'x': 2, 'y': 300}); page.keyboard.press('/')
+    check('phím "/" => focus ô tìm', page.evaluate('document.activeElement.id') == 'q')
+    page.keyboard.type('thu cung'); page.wait_for_timeout(600)  # không dấu vẫn khớp "Thú cưng"
+    check('tìm tức thì không dấu, không tải lại trang', page.evaluate(VIS) == 1 and 'q=thu+cung' in page.url and total > 1, f'{total} -> {page.evaluate(VIS)} {page.url}')
+    check('số đếm cập nhật', page.locator('.count').inner_text().startswith('1 / '), page.locator('.count').inner_text())
+    page.locator('#q').fill('khongcosanphamnay'); page.wait_for_timeout(600)
+    check('không khớp => báo trống', page.locator('.empty').is_visible() and page.evaluate(VIS) == 0)
+    page.locator('#q').fill(''); page.wait_for_timeout(600)
+    check('xóa từ khóa => đủ thẻ, URL sạch', page.evaluate(VIS) == total and 'q=' not in page.url)
+    page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
+    ids = page.evaluate("[...document.querySelectorAll('.toc a')].map(a => a.getAttribute('href').slice(1))")
+    check('mục lục: ≥ 3 mục, mục nào cũng có đích', len(ids) >= 3 and all(page.locator('#' + i).count() == 1 for i in ids), str(ids))
+    # behavior 'instant': trang đặt scroll-behavior:smooth, Firefox cuộn mượt lâu hơn thời gian chờ
+    page.evaluate("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })"); page.wait_for_timeout(400)
+    check('cuối trang => mục lục sáng mục cuối', page.evaluate("(document.querySelector('.toc a[aria-current]')||{}).getAttribute?.('href')") == '#' + ids[-1])
+    check('mục phụ gập sẵn, tiêu đề vẫn là h2', page.locator('.fold details').count() >= 1 and page.locator('.fold summary h2').count() >= 1 and not page.evaluate("document.querySelector('.fold details').open"))
+    nxt = page.locator('a[rel="next"]').get_attribute('href')
+    page.locator('body').click(position={'x': 2, 'y': 300}); page.keyboard.press('ArrowRight')
+    try: page.wait_for_url(nxt, timeout=5000)
+    except Exception: pass
+    check('phím → sang sản phẩm tiếp theo', page.url == nxt, f'{page.url} != {nxt}')
+    check('không lỗi JS (tìm, mục lục, phím tắt)', not errs, '; '.join(errs[:3]))
+    ctx.close()
+    ctx = new_ctx(browser, viewport={'width': 390, 'height': 800})
+    page = ctx.new_page(); page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
+    hidden0 = page.evaluate("getComputedStyle(document.querySelector('.dock')).visibility") == 'hidden'
+    page.evaluate('scrollBy(0, 900)'); page.wait_for_timeout(600)
+    dock = page.locator('.dock .btn')
+    check('mobile: nút chính dính đáy chỉ hiện khi nút hero đã khuất', hidden0 and dock.is_visible() and dock.get_attribute('href') == page.locator('.p-hero .btn.primary').get_attribute('href'))
+    check('mobile: trang chi tiết không tràn ngang', page.evaluate(OVERFLOW) <= 1)
+    ctx.close()
+
 def run_slow_and_nojs(browser):
     # Q18 mạng chậm (~3G): CTA vẫn là link thật, dùng được trước khi JS tải xong.
     ctx = new_ctx(browser, viewport={'width': 360, 'height': 740})
@@ -178,7 +218,7 @@ def run_slow_and_nojs(browser):
         cdp.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 400, 'downloadThroughput': 50 * 1024, 'uploadThroughput': 20 * 1024})
     ctx.route(BASE + '/public.js', lambda r: (time.sleep(1.5), r.continue_()))
     t0 = time.time(); page.goto(BASE + '/p/desktop-pet', wait_until='domcontentloaded')
-    href = page.locator('.btn.primary').get_attribute('href')
+    href = page.locator('.p-hero .btn.primary').get_attribute('href')
     check('Q18 CTA có trước khi JS tải', href == 'https://dl.example.org/pet-1.0.exe', str(href))
     size = page.evaluate("document.documentElement.outerHTML.length")
     check('Q18 HTML trang chi tiết gọn (< 40 KB)', size < 40_000, f'{size} B')
@@ -411,7 +451,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_lightbox_video, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions, run_google_login]:
+            for step in [run_public, run_lightbox_video, run_showcase_ux, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions, run_google_login]:
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])
             b.close()

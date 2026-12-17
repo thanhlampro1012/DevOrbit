@@ -17,7 +17,7 @@ import {
 } from '../../packages/domain/rules.js';
 import { createMockGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs } from './public-site.js';
+import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -68,7 +68,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
   const connectOrigins = () => { const ep = analyticsEndpoint(false); return !ep ? [] : ep.startsWith('/') ? ["'self'"] : [new URL(ep).origin]; };
   function publicHtml(res, code, body) {
     res.writeHead(code, {
-      'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': publicCsp(mediaHosts(), connectOrigins()),
+      'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': publicCsp(mediaHosts(), connectOrigins(), { speculation: usesPrefetch(config.publicBaseUrl) }),
       'Referrer-Policy': 'strict-origin-when-cross-origin', ...SEC
     });
     res.end(body);
@@ -139,7 +139,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker } 
     : config.analyticsEndpoint || (staticSite ? null : '/api/public/events');
   function detailPage(x, items, { staticSite = false } = {}) {
     const related = items.map(i => i.pub).filter(p => p.slug !== x.pub.slug && p.platform === x.pub.platform && p.status === 'released').slice(0, 3);
-    return renderDetail({ pub: x.pub, downloads: x.downloads, related, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite) });
+    // Trước / tiếp theo theo đúng thứ tự trang chủ, quay vòng (chỉ khi có từ 2 sản phẩm).
+    const order = catalogOrder(items.map(i => i.pub)), i = order.findIndex(p => p.slug === x.pub.slug), n = order.length;
+    const nav = n > 1 && i >= 0 ? { prev: order[(i - 1 + n) % n], next: order[(i + 1) % n] } : {};
+    return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite) });
   }
   function buildStaticSite() {
     const base = config.publicBaseUrl, items = publishedItems(), pubs = items.map(x => x.pub);

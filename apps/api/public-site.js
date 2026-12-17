@@ -16,9 +16,10 @@ export function abs(base, path = '/') {
 }
 
 // CSP cho trang public: ảnh/video chỉ từ host được duyệt; iframe chỉ youtube-nocookie (sau khi khách bấm).
-export function publicCsp(mediaHosts = [], connectOrigins = []) {
+// speculation: chỉ khi trang có luật tải trước (site HTTPS) — Safari chưa biết từ khóa này và báo lỗi console.
+export function publicCsp(mediaHosts = [], connectOrigins = [], { speculation = false } = {}) {
   const hs = mediaHosts.map(x => 'https://' + x).join(' ');
-  return ["default-src 'none'", "script-src 'self' 'inline-speculation-rules'", "style-src 'self'", `img-src 'self' data:${hs ? ' ' + hs : ''}`,
+  return ["default-src 'none'", `script-src 'self'${speculation ? " 'inline-speculation-rules'" : ''}`, "style-src 'self'", `img-src 'self' data:${hs ? ' ' + hs : ''}`,
     `media-src ${hs || "'none'"}`, 'frame-src https://www.youtube-nocookie.com', "form-action 'self'",
     "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
     ...(connectOrigins.length ? ['connect-src ' + connectOrigins.join(' ')] : [])].join('; ');
@@ -26,7 +27,10 @@ export function publicCsp(mediaHosts = [], connectOrigins = []) {
 
 // Tải trước trang đích khi khách sắp bấm (rê chuột / chạm) để chuyển trang không phải chờ mạng.
 // Chỉ link nội bộ dưới base, không mở tab mới; chỉ tải HTML (prefetch), không chạy JS trang đích.
+// Chỉ khi site chạy HTTPS (Safari từ chối prefetch trên http và báo lỗi console).
+export const usesPrefetch = base => /^https:\/\//i.test(String(base || ''));
 function prefetchRules(base) {
+  if (!usesPrefetch(base)) return '';
   const rules = { prefetch: [{ where: { and: [{ href_matches: abs(base, '/') + '*' }, { selector_matches: 'a[href]:not([target]):not([download])' }] }, eagerness: 'moderate' }] };
   return `<script type="speculationrules">${JSON.stringify(rules).replace(/</g, '\\u003c')}</script>`;
 }
@@ -71,21 +75,30 @@ ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công b�
 }
 
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
-function card(p, base) {
+function card(p, base, extra = '', linkAttr = '') {
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
-  return `<li class="card tone-${h(p.tone || 'blue')}"><div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
-    <h3><a href="${h(abs(base, '/p/' + p.slug))}">${h(p.name)}</a></h3>
+  return `<li class="card tone-${h(p.tone || 'blue')}"${extra}><div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
+    <h3><a href="${h(abs(base, '/p/' + p.slug))}"${linkAttr}>${h(p.name)}</a></h3>
     <p>${h(p.summary)}</p>
     <p>${badge(PLATFORM_LABEL[p.platform])} ${badge(STATUS_LABEL[p.status], 'st-' + p.status)}</p></li>`;
 }
 
 // ---------- Trang chủ / danh mục ----------
-// staticSite: bản xuất tĩnh — không có máy chủ xử lý ?q=, nên ẩn ô tìm; lọc dùng trang /c/<nền tảng>/ dựng sẵn.
+// staticSite: bản xuất tĩnh — không có máy chủ xử lý ?q=: ô tìm để hidden, /public.js bật và lọc ngay trên trang
+// (tắt JS => không có ô tìm vô tác dụng). Lọc nền tảng dùng trang /c/<nền tảng>/ dựng sẵn.
+// Lưới luôn chứa mọi sản phẩm của danh mục; thẻ không khớp ?q= mang hidden. data-k = chữ đã bỏ dấu để JS lọc giống máy chủ.
+// Thứ tự hiển thị chung: nổi bật trước, rồi theo order, rồi tên (trang chủ và nút "trước / tiếp theo" dùng chung).
+export function catalogOrder(items) {
+  return [...items].sort((a, b) => (b.featured - a.featured) || (a.order - b.order) || a.name.localeCompare(b.name, 'vi'));
+}
 export function renderCatalog({ items, author, base, cat = '', q = '', normalize, staticSite = false }) {
-  const sorted = [...items].sort((a, b) => (b.featured - a.featured) || (a.order - b.order) || a.name.localeCompare(b.name, 'vi'));
+  const sorted = catalogOrder(items);
   const featured = sorted.find(p => p.featured) || null;
   const nq = staticSite ? '' : normalize(q || '');
-  const list = sorted.filter(p => (!cat || p.platform === cat) && (!nq || normalize(`${p.name} ${p.summary} ${p.category}`).includes(nq)));
+  const key = p => normalize(`${p.name} ${p.summary} ${p.category}`);
+  const inCat = sorted.filter(p => !cat || p.platform === cat);
+  const hit = p => !nq || key(p).includes(nq);
+  const shown = inCat.filter(hit).length;
   const catPath = k => (k ? `/c/${k}/` : '/');
   // Chỉ hiện bộ lọc có sản phẩm (không tạo trang rỗng/liên kết chết ở bản tĩnh).
   const present = new Set(items.map(p => p.platform));
@@ -100,15 +113,18 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
   ${featured && !cat && !q ? `<section aria-labelledby="noi-bat"><h2 id="noi-bat">Nổi bật</h2><ul class="grid one">${card(featured, base)}</ul></section>` : ''}
   <section aria-labelledby="danh-muc"><h2 id="danh-muc">Danh mục</h2>
   <nav aria-label="Lọc theo nền tảng"><ul class="filters">${filters}</ul></nav>
-  ${staticSite ? '' : `<form class="search" method="get" action="${h(abs(base, catPath(cat)))}" role="search">
-    <label for="q">Tìm sản phẩm</label><input id="q" name="q" type="search" value="${h(q)}" maxlength="80">
-    <button type="submit">Tìm</button></form>`}
-  <p class="count" role="status">${list.length} / ${items.length} sản phẩm</p>
-  ${list.length ? `<ul class="grid">${list.map(p => card(p, base)).join('')}</ul>` : '<p class="empty">Chưa có sản phẩm phù hợp.</p>'}
+  <form class="search" method="get" action="${h(abs(base, catPath(cat)))}" role="search" data-live${staticSite ? ' hidden' : ''}>
+    <label for="q">Tìm sản phẩm<kbd class="kbd" aria-hidden="true">/</kbd></label><input id="q" name="q" type="search" value="${h(q)}" maxlength="80" autocomplete="off" aria-keyshortcuts="/">
+    <button type="submit">Tìm</button></form>
+  <p class="count" role="status" data-total="${items.length}">${shown} / ${items.length} sản phẩm</p>
+  ${inCat.length ? `<ul class="grid">${inCat.map(p => card(p, base, ` data-k="${h(key(p))}"${hit(p) ? '' : ' hidden'}`)).join('')}</ul>` : ''}
+  <p class="empty"${shown ? ' hidden' : ''}>Chưa có sản phẩm phù hợp.</p>
   </section>`;
   const desc = items.length ? `${items.length} sản phẩm của ${author || 'tác giả'}` : 'Chưa có sản phẩm nào được công bố.';
   const title = (author || 'DevOrbit') + ' · ' + (cat ? 'Sản phẩm ' + PLATFORM_LABEL[cat] : 'Sản phẩm');
-  return shell({ title, desc, canonical: abs(base, catPath(cat)), base, body, robots: q ? 'noindex,follow' : 'index,follow' });
+  // Ảnh khi chia sẻ link (Messenger, Zalo…): ảnh bìa thật của sản phẩm nổi bật / sản phẩm đầu tiên của danh mục.
+  const ogImage = (cat ? inCat : sorted).find(p => p.cover)?.cover || '';
+  return shell({ title, desc, canonical: abs(base, catPath(cat)), base, body, image: ogImage, robots: q ? 'noindex,follow' : 'index,follow' });
 }
 
 // Trang chuyển hướng tĩnh cho slug cũ đã duyệt (hosting tĩnh không có 301).
@@ -123,6 +139,10 @@ function fmtSize(n) { if (!n) return ''; return n >= 1048576 ? (n / 1048576).toF
 function fmtDuration(s) { return s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''; }
 function list(title, id, arr) {
   return arr.length ? `<section aria-labelledby="${id}"><h2 id="${id}">${h(title)}</h2><ul>${arr.map(x => `<li>${h(x)}</li>`).join('')}</ul></section>` : '';
+}
+// Mục phụ: gập sẵn để trang gọn; tiêu đề vẫn là h2 (trong summary) để trình đọc màn hình duyệt theo tiêu đề.
+function folded(id, title, inner) {
+  return `<section aria-labelledby="${id}" class="fold"><details><summary><h2 id="${id}">${h(title)}</h2></summary>${inner}</details></section>`;
 }
 
 function videoBlock(p) {
@@ -166,7 +186,7 @@ function downloadsBlock(downloads) {
 }
 
 // ---------- Trang chi tiết ----------
-export function renderDetail({ pub, downloads = [], related = [], base, author, rev, preview = false, analyticsEndpoint = null }) {
+export function renderDetail({ pub, downloads = [], related = [], prev = null, next = null, base, author, rev, preview = false, analyticsEndpoint = null }) {
   const url = abs(base, '/p/' + pub.slug);
   const cta = primaryCta(pub, downloads);
   const secondary = [
@@ -182,6 +202,14 @@ export function renderDetail({ pub, downloads = [], related = [], base, author, 
     ...(oses.length ? { operatingSystem: oses.join(', ') } : pub.platform === 'web' ? { operatingSystem: 'Web' } : {}),
     ...(author ? { author: { '@type': 'Person', name: author } } : {}),
     ...(pub.cover ? { image: pub.cover } : {}) };
+  // Mục lục dính: chỉ các mục thật sự có trên trang; ít hơn 3 mục thì không cần.
+  const tocItems = [
+    pub.video && ['video', 'Video'], pub.media.length && ['gallery', 'Ảnh'], pub.features.length && ['loi-ich', 'Lợi ích'], ['gioi-thieu', 'Giới thiệu'],
+    pub.gettingStarted.length && ['bat-dau', 'Bắt đầu'], downloads.length && ['tai', 'Bản tải'], pub.faq.length && ['faq', 'Hỏi đáp']
+  ].filter(Boolean);
+  const toc = tocItems.length >= 3 ? `<nav class="toc" aria-label="Mục trong trang"><ul>${tocItems.map(([id, label]) => `<li><a href="#${id}">${label}</a></li>`).join('')}</ul></nav>` : '';
+  // Nút chính dính đáy màn hình trên điện thoại (cùng link, cùng sự kiện đo với nút ở hero).
+  const dock = cta ? `<div class="dock"><a class="btn primary"${CTA_EVENT[cta.kind] ? ` data-ev="${CTA_EVENT[cta.kind]}"` : ''} href="${h(cta.href)}"${cta.kind === 'video' ? '' : ' rel="noopener noreferrer"'}>${h(cta.label)}</a></div>` : '';
   const body = `<article class="product">
   ${pub.cover ? `<div class="backdrop" aria-hidden="true"><img src="${h(pub.cover)}" alt="" width="1600" height="900"></div>` : ''}
   <header class="p-hero">
@@ -191,21 +219,25 @@ export function renderDetail({ pub, downloads = [], related = [], base, author, 
     <p class="lead">${h(pub.summary)}</p>
     ${cta || secondary ? `<div class="actions">${cta ? `<a class="btn primary"${CTA_EVENT[cta.kind] ? ` data-ev="${CTA_EVENT[cta.kind]}"` : ''} href="${h(cta.href)}"${cta.kind === 'video' ? '' : ' rel="noopener noreferrer"'}>${h(cta.label)}</a>` : ''}${secondary}</div>` : ''}
   </header>
+  ${toc}
   ${videoBlock(pub)}
   ${galleryBlock(pub)}
   ${pub.features.length ? `<section aria-labelledby="loi-ich"><h2 id="loi-ich">Lợi ích</h2><ul class="features">${pub.features.map(f => `<li>${h(f)}</li>`).join('')}</ul></section>` : ''}
   <section aria-labelledby="gioi-thieu"><h2 id="gioi-thieu">Giới thiệu</h2>${pub.body.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean).map(s => `<p>${h(s)}</p>`).join('')}</section>
   ${list('Cách bắt đầu', 'bat-dau', pub.gettingStarted)}
-  ${list('Yêu cầu máy', 'yeu-cau', pub.requirements)}
+  ${pub.requirements.length ? folded('yeu-cau', 'Yêu cầu máy', `<ul>${pub.requirements.map(x => `<li>${h(x)}</li>`).join('')}</ul>`) : ''}
   ${list('Giới hạn hiện tại', 'gioi-han', pub.limits)}
   ${downloadsBlock(downloads)}
   ${pub.faq.length ? `<section aria-labelledby="faq"><h2 id="faq">Câu hỏi thường gặp</h2>${pub.faq.map(f => `<details><summary>${h(f.q)}</summary><p>${h(f.a)}</p></details>`).join('')}</section>` : ''}
-  ${pub.changelog.length ? `<section aria-labelledby="thay-doi"><h2 id="thay-doi">Thay đổi phiên bản</h2><ul>${pub.changelog.map(c => `<li><strong>${h(c.version)}</strong>${c.date ? ' · ' + h(c.date) : ''} — ${h(c.notes)}</li>`).join('')}</ul></section>` : ''}
+  ${pub.changelog.length ? folded('thay-doi', 'Thay đổi phiên bản', `<ul>${pub.changelog.map(c => `<li><strong>${h(c.version)}</strong>${c.date ? ' · ' + h(c.date) : ''} — ${h(c.notes)}</li>`).join('')}</ul>`) : ''}
   <section aria-labelledby="chia-se"><h2 id="chia-se">Chia sẻ</h2>
     <label for="share-url">Đường dẫn</label> <input id="share-url" class="share-url" readonly value="${h(url)}">
     <button type="button" class="share-btn" data-ev="share" data-url="${h(url)}" data-title="${h(pub.name)}" hidden>Chia sẻ / sao chép</button></section>
   ${rev && !preview ? `<p class="rev"><small>Bản duyệt ${h(String(rev.approved_at || '').slice(0, 10))}</small></p>` : ''}
+  ${dock}
   </article>
+  ${next ? `<section aria-labelledby="tiep-theo" class="next"><h2 id="tiep-theo">Sản phẩm tiếp theo</h2><ul class="grid one">${card(next, base, '', ' rel="next" aria-keyshortcuts="ArrowRight"')}</ul>
+    ${prev && prev.slug !== next.slug ? `<p class="pn"><a rel="prev" aria-keyshortcuts="ArrowLeft" href="${h(abs(base, '/p/' + prev.slug))}">← Sản phẩm trước: ${h(prev.name)}</a></p>` : ''}</section>` : ''}
   ${related.length ? `<section aria-labelledby="lien-quan"><h2 id="lien-quan">Sản phẩm liên quan</h2><ul class="grid">${related.map(p => card(p, base)).join('')}</ul></section>` : ''}`;
   return shell({ title: `${pub.name} · ${author || 'DevOrbit'}`, desc: pub.summary, canonical: url, base, image: pub.cover || '', jsonLd, body, preview,
     analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null, tone: pub.tone || 'blue' });

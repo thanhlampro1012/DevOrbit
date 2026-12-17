@@ -22,6 +22,8 @@
 html { -webkit-text-size-adjust:100%; scroll-behavior:smooth; overflow:auto; }
 body { margin:0; min-height:100vh; background:var(--bg); color:var(--fg); font:16px/1.65 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif; overflow-wrap:anywhere; overflow-x:hidden; overflow-x:clip; }
 img { max-width:100%; height:auto; display:block; }
+/* Thuộc tính hidden luôn thắng display của lớp (ô tìm bản tĩnh, thẻ không khớp, nút chia sẻ khi tắt JS) */
+[hidden] { display:none !important; }
 a { color:var(--accent); text-underline-offset:3px; }
 ::selection { background:rgba(83,155,245,.35); color:var(--fg-strong); }
 :focus-visible { outline:3px solid var(--accent); outline-offset:3px; border-radius:6px; }
@@ -188,6 +190,10 @@ h2::after { content:""; flex:1; height:1px; align-self:center; min-width:24px;
 .card:hover { border-color:rgba(143,188,249,.35); box-shadow:var(--surface-shadow), 0 20px 44px -18px rgba(83,155,245,.4); }
 .card a { text-decoration:none; color:inherit; }
 .card a::after { content:""; position:absolute; inset:0; border-radius:inherit; } /* cả card bấm được */
+/* Bàn phím: viền focus bao CẢ thẻ (vùng bấm thật), không chỉ dòng tên. Viền trong suốt trên link vẫn hiện ở chế độ tương phản cao. */
+.card h3 a:focus-visible { outline:3px solid transparent; }
+.card:has(h3 a:focus-visible) { outline:3px solid var(--accent); outline-offset:4px; border-color:rgba(143,188,249,.35); }
+.card:has(h3 a:focus-visible) h3 { color:#8fbcf9; }
 .card h3 { margin:.7em 0 .25em; color:var(--fg-strong); font-size:1.2rem; transition:color .3s; }
 .card:hover h3 { color:#8fbcf9; }
 .card p { margin:.35em 0; color:var(--muted); }
@@ -368,6 +374,9 @@ body[class*="tone-"] h2::before { border-color:rgba(var(--tone),.55); }
   ::view-transition-new(cover) { animation:none; }
   /* Đến bằng chuyển trang: không chạy lại letterbox/hiện dần ở hero (ảnh bìa đang bay tới đúng chỗ) */
   html.vt::before, html.vt::after { display:none; }
+  /* Lọc trong trang: trang đứng yên, chỉ các thẻ trượt về chỗ mới / mờ dần khi ra-vào */
+  html.vt-local::view-transition-old(root), html.vt-local::view-transition-new(root) { animation:none; }
+  html.vt-local::view-transition-group(*) { animation-duration:.35s; animation-timing-function:cubic-bezier(.2,.75,.2,1); }
   html.vt .p-hero > .cover { animation:none; }
   /* Đến bằng chuyển trang: chữ hero hiện gần như ngay, chỉ trượt nhẹ */
   html.vt .p-hero > *, html.vt .hero > :not(h1) { animation-duration:.3s; animation-delay:0s; }
@@ -376,3 +385,51 @@ body[class*="tone-"] h2::before { border-color:rgba(var(--tone),.55); }
 @keyframes vtOut { to { opacity:0; transform:scale(.985); filter:blur(4px); } }
 @keyframes vtIn { from { opacity:0; transform:translateY(18px); } }
 @media (forced-colors: active), print { .backdrop { display:none; } }
+
+/* ---------- M9.5 · Đợt 1: điều hướng trang chi tiết, tìm tức thì, phím tắt ---------- */
+/* Mục lục dính ngay dưới thanh kính; điện thoại: một hàng cuộn ngang (không làm trang tràn ngang) */
+.toc { position:sticky; top:70px; z-index:20; display:flex; justify-content:center; margin:18px 0 0; }
+.toc ul { display:flex; gap:4px; list-style:none; margin:0; padding:5px; max-width:100%; overflow-x:auto; scrollbar-width:none; border-radius:999px;
+  background-color:var(--glass); background-image:linear-gradient(180deg,var(--glass-hi),rgba(255,255,255,0) 60%);
+  border:1px solid var(--glass-edge); box-shadow:var(--glass-shadow); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); }
+.toc ul::-webkit-scrollbar { display:none; }
+.toc a { display:inline-flex; align-items:center; min-height:44px; padding:0 15px; border-radius:999px; white-space:nowrap; font-size:.92rem;
+  color:var(--fg); text-decoration:none; transition:background-color .25s, color .25s, box-shadow .25s; }
+.toc a:hover { color:var(--fg-strong); background-color:rgba(255,255,255,.07); }
+.toc a[aria-current] { color:var(--fg-strong); background-color:rgba(var(--tone),.24); box-shadow:inset 0 0 0 1px rgba(var(--tone),.55); }
+.product section, .product h2[id], .next { scroll-margin-top:150px; }
+
+/* Mục phụ gập sẵn: tiêu đề giữ dáng h2 của trang, thêm mũi tên; cả hàng là vùng bấm (≥ 44px) */
+.fold > details { background:none; border:0; box-shadow:none; padding:0; margin:0; border-radius:0; }
+.fold summary { list-style:none; display:flex; align-items:center; gap:14px; min-height:44px; margin:2.4em 0 .9em; border-radius:12px; }
+.fold summary::-webkit-details-marker { display:none; }
+.fold summary h2 { flex:1; margin:0; }
+.fold summary::after { content:""; flex:none; width:10px; height:10px; margin:0 10px 4px 0; border-right:2px solid var(--fg-strong); border-bottom:2px solid var(--fg-strong);
+  rotate:45deg; transition:rotate .3s var(--ease-out); }
+.fold details[open] > summary::after { rotate:-135deg; margin-bottom:-4px; }
+.fold details[open] > summary { margin-bottom:.9em; }
+
+/* Nút chính dính đáy màn hình (điện thoại): bản sao của nút ở hero, JS chỉ bật (.on) khi nút hero đã cuộn khuất.
+   Mặc định ẩn => không chớp lúc mở trang trước khi JS chạy; tắt JS thì vẫn còn nút ở hero. */
+.dock { display:none; }
+@media (max-width:759px) {
+  .dock { display:flex; justify-content:center; position:sticky; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); z-index:25; margin-top:28px; pointer-events:none; }
+  .dock .btn { pointer-events:auto; width:100%; max-width:440px; min-height:52px; justify-content:center; font-size:1.02rem;
+    box-shadow:var(--glass-shadow), 0 14px 34px -10px rgba(0,0,0,.75), 0 8px 26px -10px rgba(var(--tone),.65); }
+  .dock.ready { transition:opacity .25s, translate .35s var(--ease-out), visibility .35s; }
+  .dock:not(.on) { opacity:0; translate:0 28px; visibility:hidden; }
+}
+
+/* Sản phẩm tiếp theo + link về sản phẩm trước */
+.pn { margin:14px 0 0; }
+.pn a { display:inline-flex; align-items:center; min-height:44px; text-decoration:none; }
+.pn a:hover { text-decoration:underline; }
+
+/* Gợi ý phím tắt: chỉ khi có JS (phím chạy được) và có bàn phím/chuột */
+.kbd { display:none; }
+@media (hover:hover) and (pointer:fine) {
+  html.kbd-js .kbd { display:inline-grid; place-items:center; min-width:1.6em; height:1.6em; margin-left:6px; padding:0 .35em; border-radius:6px;
+    border:1px solid var(--glass-edge); background:rgba(255,255,255,.06); color:var(--fg-strong); font:600 .8rem/1 ui-monospace,SFMono-Regular,Consolas,monospace; }
+}
+@media (forced-colors: active) { .toc a[aria-current] { outline:2px solid CanvasText; } }
+@media print { .toc, .dock { display:none; } }

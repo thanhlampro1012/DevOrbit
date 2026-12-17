@@ -111,6 +111,26 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     assert.match(csp, /script-src 'self'/);
     assert.doesNotMatch(csp, /unsafe-inline/);
   });
+  test('trước / tiếp theo đúng thứ tự trang chủ, quay vòng; ảnh chia sẻ trang chủ là ảnh bìa thật', async () => {
+    // Thứ tự trang chủ: Happy Meal (nổi bật) → Desktop Pet → Eclipse
+    const nav = async slug => { const t = (await app.api('GET', '/p/' + slug)).text;
+      return [t.match(/<a href="[^"]*\/p\/([a-z-]+)" rel="next"/)?.[1], t.match(/<a rel="prev"[^>]*href="[^"]*\/p\/([a-z-]+)"/)?.[1]]; };
+    assert.deepEqual(await nav('desktop-pet'), ['eclipse', 'happy-meal']);
+    assert.deepEqual(await nav('eclipse'), ['happy-meal', 'desktop-pet']); // cuối danh sách => quay về đầu
+    assert.deepEqual(await nav('happy-meal'), ['desktop-pet', 'eclipse']);
+    const home = (await app.api('GET', '/')).text;
+    assert.match(home, /<meta property="og:image" content="https:\/\/cdn\.example\.org\/cover\.png">/);
+    assert.match(home, /<meta name="twitter:card" content="summary_large_image">/);
+  });
+  test('trang chi tiết: mục lục chỉ trỏ tới mục có thật; nút dính trùng CTA; mục phụ gập sẵn vẫn là h2', async () => {
+    const t = (await app.api('GET', '/p/desktop-pet')).text;
+    const toc = t.match(/<nav class="toc"[^>]*>(.*?)<\/nav>/s)[1];
+    const ids = [...toc.matchAll(/href="#([a-z-]+)"/g)].map(m => m[1]);
+    assert.ok(ids.length >= 3, ids.join());
+    for (const id of ids) assert.match(t, new RegExp(`id="${id}"`), 'mục lục trỏ tới #' + id);
+    const hero = t.match(/<a class="btn primary"[^>]*>[^<]*<\/a>/)[0];
+    assert.match(t, new RegExp(`<div class="dock">${hero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</div>`));
+  });
   test('lọc theo nền tảng + tìm không dấu; số đếm khớp danh sách', async () => {
     const w = await app.api('GET', '/?cat=windows');
     assert.match(w.text, /1 \/ 3 sản phẩm/);
@@ -119,6 +139,12 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     assert.match(w.text, /aria-current="page">Windows/);
     const s = await app.api('GET', '/?q=' + encodeURIComponent('tom tat eclipse'));
     assert.match(s.text, /1 \/ 3 sản phẩm/);
+    // Lưới vẫn đủ thẻ (để JS lọc lại tức thì), thẻ không khớp mang hidden; data-k đã bỏ dấu, chữ thường
+    const grid = s.text.slice(s.text.indexOf('<ul class="grid">'));
+    assert.equal((grid.match(/<li class="card/g) || []).length, 3);
+    assert.equal((grid.match(/<li class="card[^>]* hidden>/g) || []).length, 2);
+    assert.doesNotMatch(grid.match(/data-k="([^"]*)"/g).join(' '), /[A-ZÀ-ỹđ]/);
+    assert.match(s.text, /<p class="empty" hidden>/);
     assert.match((await app.api('GET', '/?cat=hack')).text, /3 \/ 3/); // giá trị lạ bị bỏ qua
   });
   test('web: CTA "Dùng thử"; video chỉ là poster + link (không iframe/video khi tải trang)', async () => {
@@ -292,4 +318,32 @@ describe('M4.3 bản tải: kiểm link, thu hồi riêng, bật lại', () => {
   test('khách không gọi được API quản trị bản tải', async () => {
     assert.equal((await app.api('POST', `/api/admin/drafts/${id}/links/revoke`, { body: { url } })).status, 401);
   });
+});
+
+test('tải trước trang đích: chỉ site HTTPS, chỉ link dưới base, không preview; CSP chỉ thêm inline-speculation-rules', async () => {
+  const { renderCatalog, renderDetail, publicCsp } = await import('../apps/api/public-site.js');
+  const { normalize } = await import('../packages/domain/rules.js');
+  const items = projectPublic([{ slug: 'a', name: 'A', category: 'X', summary: 'S', body: 'B', platform: 'web', state: 'published', approved: true, sample: false }]);
+  const https = renderCatalog({ items, base: 'https://me.github.io/DevOrbit/', normalize, staticSite: true });
+  const rules = JSON.parse(https.match(/<script type="speculationrules">(.*?)<\/script>/s)[1]);
+  assert.deepEqual(rules.prefetch[0].where.and[0], { href_matches: 'https://me.github.io/DevOrbit/*' });
+  assert.equal(rules.prefetch[0].eagerness, 'moderate');
+  assert.doesNotMatch(renderCatalog({ items, base: 'http://127.0.0.1:4173', normalize }), /speculationrules/);
+  assert.doesNotMatch(renderDetail({ pub: items[0], base: 'https://me.github.io/DevOrbit/', preview: true }), /speculationrules/);
+  const csp = publicCsp([], [], { speculation: true });
+  assert.match(csp, /script-src 'self' 'inline-speculation-rules';/);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
+  assert.match(publicCsp(), /script-src 'self';/); // site http (không có luật tải trước) => không thêm từ khóa
+});
+
+test('mục phụ (yêu cầu máy, thay đổi phiên bản) gập trong details, tiêu đề vẫn là h2 có id', async () => {
+  const { renderDetail } = await import('../apps/api/public-site.js');
+  const [pub] = projectPublic([{ slug: 'a', name: 'A', category: 'X', summary: 'S', body: 'B', platform: 'windows', state: 'published', approved: true, sample: false,
+    requirements: ['Windows 10'], changelog: [{ version: '1.0', date: '2026-12-01', notes: 'Bản đầu' }], limits: ['Chưa có macOS'] }]);
+  const t = renderDetail({ pub, base: 'https://me.github.io/DevOrbit/' });
+  assert.match(t, /<section aria-labelledby="yeu-cau" class="fold"><details><summary><h2 id="yeu-cau">Yêu cầu máy<\/h2><\/summary><ul><li>Windows 10<\/li>/);
+  assert.match(t, /<details><summary><h2 id="thay-doi">Thay đổi phiên bản<\/h2><\/summary>/);
+  assert.match(t, /<section aria-labelledby="gioi-han"><h2 id="gioi-han">Giới hạn hiện tại<\/h2>/); // giới hạn: luôn mở (minh bạch)
+  assert.doesNotMatch(t, /rel="next"|class="dock"/); // không có sản phẩm khác / không có CTA
+  assert.doesNotMatch(t, /class="toc"/); // chỉ 1 mục chính (Giới thiệu) => không cần mục lục
 });
