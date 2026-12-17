@@ -12,3 +12,5 @@ samples/private.json
 # Khóa GitHub App và mọi file khóa
 *.pem
 *.key
+# Cache của công cụ serena (cục bộ, không commit)
+.serena/

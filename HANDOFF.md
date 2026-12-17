@@ -1,54 +1,62 @@
-# DevOrbit · HANDOFF (cập nhật 2026-12-16, sau M8)
+# DevOrbit · HANDOFF (cập nhật 2026-12-17, sau M10.5)
 
-## 1. Mục tiêu đang làm
+> Nguồn sự thật chi tiết theo từng mốc: `planning/STATUS.md`. File này chỉ tóm tắt để người/AI sau bắt nhịp nhanh.
 
-Xây DevOrbit theo `prompts/START.md`, gồm hai phần chính:
+## 1. Dự án là gì
 
-- Dịch vụ của chủ sở hữu kèm app quản trị, dùng cho repo cá nhân.
-- Trang trưng bày công khai, chỉ hiện bản đã được duyệt.
+Ứng dụng Node ESM, 0 dependency, gồm hai phần:
 
-Đã làm xong M0 → M8:
+- **Phần quản trị** cho chủ sở hữu, chạy trên máy, lưu dữ liệu bằng SQLite ở `.local/`.
+- **Trang trưng bày công khai** trên GitHub Pages. Trang này chỉ hiện bản đã được duyệt.
 
-- M0 → M7 chạy cục bộ: một lệnh chạy được, dùng SQLite.
-- M8 nối dịch vụ thật:
-  - GitHub thật đã xác minh;
-  - repo public đã có CI chạy trên GitHub Actions;
-  - lệnh đăng GitHub Pages đã sẵn;
-  - code đăng nhập Google đã sẵn.
+Đã làm xong M0 → M10.5.
 
-## 2. Trạng thái hiện tại (đã kiểm)
+## 2. Trạng thái hiện tại (đã kiểm 2026-12-17)
 
-- **Repo:** <https://github.com/thanhlampro1012/DevOrbit> để public.
-  - Commit dùng email noreply của GitHub, cấu hình riêng cho repo này.
-  - `samples/private.json` (danh sách dự án thật) **không** được commit. Khi clone, `npm run demo` dùng `samples/private.example.json`.
+- **Trang live:** <https://thanhlampro1012.github.io/DevOrbit/>
+  - Tiếng Việt ở gốc, tiếng Anh dưới `/en/`.
+  - Có 11 sản phẩm thật; Pin 2 sản phẩm nổi bật: PieWheel và our little universe.
+  - Hai giao diện: tối "Deep Space", và sáng dịu mắt. Trang tự theo cài đặt hệ thống; nút ☀/☾ đổi và nhớ lựa chọn.
+  - Đếm lượt xem bằng GoatCounter, mã `thanhlam`. Chỉ chủ dự án xem số liệu.
+  - Bản mới nhất: gh-pages `b1d67be`.
+- **Bản tải thử ("Thử nghiệm", file chưa ký số):**
+  - `EclipseAscension@v0.1.1-preview`, nằm ở Releases của repo game.
+  - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
+  - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
 - **Test:**
-  - `npm test`: 196/196.
-  - Kiểm trên trình duyệt: 258/258 trên Edge 159, Firefox 162 và WebKit 27.2 (`PW_BROWSER=firefox|webkit`).
-  - `npm run ci`: đạt.
-- **CI trên GitHub:** gồm job `ci` (Node 24 và 26) và `cross-browser` (Firefox, WebKit). Cả 4 job đều xanh ở commit `6da3604`.
-- **GitHub thật:** chạy với token của `gh` trên repo DevOrbit.
-  - Đọc được 22 repo.
-  - Đồng bộ đúng issue #1–#3 và check-run CI thật.
-  - Token chỉ truyền qua biến môi trường, không ghi ra file.
-- **Mã M8:**
-  - `packages/domain/adapters.js`: `createGitHubAdapter`, `issueToItem`;
-  - `apps/api/auth.js`: `verifyGoogleToken`;
-  - `apps/ops/ops.js`: `publishPages`, `pagesUrlFor`;
-  - `apps/admin/app.js`: `setupGoogle`, `loginWith`;
-  - test: `tests/github.test.js`, `tests/google.test.js`, `tests/browser/serve-google.mjs`.
-- **Cách cài đặt:** `docs/05-runbook.md` mục 7 (Pages), 7a (Google), 7b (GitHub). Chi tiết từng mốc nằm trong `planning/STATUS.md`.
+  - `npm run ci` đạt: lint 43 tệp, unit 232/232, trình duyệt Edge 288/288, artifact, quét.
+  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 288/288.
+  - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
+- **Issue GitHub:** #1 (Google) và #3 (Pages) đã đóng. Còn mở #2: quét QR bằng điện thoại thật.
 
-## 3. Vấn đề còn mở
+## 3. Cách đăng bản mới lên Pages
 
-- **Google: đã xác minh thật (2026-12-16).** Client ID thật trong `.env` (không commit), đăng nhập bằng Chrome tại `http://localhost:4173/admin`, phiên có UID Google thật. Nếu Google báo `no registered origin`: thêm `http://localhost` và `http://localhost:4173` vào *Authorized JavaScript origins*, đợi vài phút. Issue #1 đã đóng.
-- **Pages chưa bật:** đợi đến khi có sản phẩm thật đã duyệt. Lệnh dùng: `npm run pages`, rồi `npm run pages -- --push`, rồi bật Pages cho nhánh `gh-pages`.
-- **GitHub App:** mới test luồng JWT bằng khóa tự sinh, chưa chạy với một App thật. Cách dùng token đã xác minh.
-- **Chưa kiểm trên thiết bị thật:** quét QR bằng điện thoại, Safari thật, trình đọc màn hình.
-- **Issue trên GitHub:** #1 (Google) đã đóng; còn mở #2 (QR), #3 (Pages). Đây là việc thật, đồng thời là dữ liệu kiểm đồng bộ.
+1. `PUBLIC_BASE_URL=https://thanhlampro1012.github.io/DevOrbit npm run -s artifact`
+2. `npm run -s ops -- approve --dir <dir> --by "<tên người duyệt>"`
+3. `npm run -s deploy -- --dir <dir>`
+4. `npm run -s smoke`
+5. `npm run -s pages` (chạy thử)
+6. `npm run -s pages -- --push`, chỉ làm khi chủ dự án đồng ý.
+7. `git push origin main`
+8. Kiểm tra trang live.
 
-## 4. Bước tiếp theo
+Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local PORT=4410 … apps/api/main.js`): PATCH bản nháp rồi approve, kèm `if-match`.
 
-Chờ chỉ thị của chủ dự án. Ưu tiên:
+## 4. Lưu ý quan trọng
 
-1. Nhập sản phẩm thật, duyệt, rồi `npm run pages -- --push`.
-2. Kiểm trên điện thoại thật.
+- **Riêng tư:** "our little universe" là hồi ký riêng của chủ dự án. Không đăng tên người kia, ảnh `couple-art.jpg` hay nội dung thật.
+- **Không ghi bí mật:** không ghi giá trị trong `.env` hay token vào code, commit hoặc log. `samples/private.json` không commit.
+- **Theme:** khi thêm màu viết cứng cho nền tối trong `public.css`, thêm luật `[data-theme="light"]` tương ứng. Test sẽ kiểm tương phản AA ở cả hai chế độ.
+- **Chưa kiểm trên thiết bị thật:**
+  - quét QR bằng điện thoại;
+  - Safari thật;
+  - trình đọc màn hình;
+  - cảnh báo SmartScreen khi chạy bản tải trên máy Windows khác.
+
+## 5. Bước tiếp theo (chờ chủ dự án)
+
+1. Chia sẻ link (CV, LinkedIn). Sau vài ngày, xem GoatCounter.
+2. Tùy chọn:
+   - thêm hướng dẫn SmartScreen ("More info → Run anyway") vào mục Bắt đầu của 3 bản tải;
+   - làm ảnh xem trước tiếng Anh cho các trang `/en/`.
+3. Khi app ra bản chính thức, đổi trạng thái "Thử nghiệm" thành "Đã phát hành" và cập nhật `downloads`.
