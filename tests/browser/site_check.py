@@ -135,6 +135,17 @@ def run_lightbox_video(browser):
     check('Q18 không request YouTube trước khi bấm', not any('youtube' in u for u in ctx.ext), str(ctx.ext))
     lazy = page.evaluate("[...document.querySelectorAll('.thumbs img, .lightbox img, .video-poster img')].every(i => i.loading === 'lazy')")
     check('Q18 ảnh thư viện/poster lazy', lazy)
+    # M9.8: gallery ảnh đầu trải hết hàng, dải còn lại kín hàng; lightbox nằm trên thanh menu dính
+    rows_ok = page.evaluate("""(() => { const u = document.querySelector('.thumbs'); if (!u) return true; const li = [...u.children], R = u.offsetLeft + u.offsetWidth, m = {};
+      if (li[0].offsetWidth < u.offsetWidth - 2) return false;
+      for (const x of li) m[x.offsetTop] = Math.max(m[x.offsetTop] || 0, x.offsetLeft + x.offsetWidth);
+      return Object.values(m).every(v => Math.abs(v - R) <= 1.5); })()""")
+    check('gallery: ảnh đầu trải hết hàng, không ảnh lẻ hàng', rows_ok)
+    if page.locator('.thumbs a').count():
+        page.evaluate("location.hash = '#anh-1'"); page.wait_for_timeout(500)
+        top = page.evaluate("(() => { const e = document.elementFromPoint(innerWidth / 2, 30); return !!(e && e.closest('.lightbox')); })()")
+        check('lightbox phủ lên trên thanh menu', top)
+        page.evaluate("history.replaceState(null, '', location.pathname)"); page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
     td = page.evaluate("getComputedStyle(document.querySelector('.btn')).transitionDuration")
     check('giảm chuyển động: không transition', td in ('0s', ''), td)
     # Lightbox bằng bàn phím
@@ -186,7 +197,9 @@ def run_showcase_ux(browser):
     page.locator('#q').fill(''); page.wait_for_timeout(600)
     check('xóa từ khóa => đủ thẻ, URL sạch', page.evaluate(VIS) == total and 'q=' not in page.url)
     # Chờ chuyển cảnh lọc xong rồi mới rời trang: rời giữa chừng => Chromium hủy chuyển cảnh và ghi lỗi console (không phải lỗi trang)
-    page.wait_for_function("!document.documentElement.classList.contains('vt-local')", timeout=5000)
+    for _ in range(50):  # wait_for_function dạng chuỗi bị CSP của WebKit chặn (eval)
+        if not page.evaluate("document.documentElement.classList.contains('vt-local')"): break
+        page.wait_for_timeout(100)
     page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
     ids = page.evaluate("[...document.querySelectorAll('.toc a')].map(a => a.getAttribute('href').slice(1))")
     check('mục lục: ≥ 3 mục, mục nào cũng có đích', len(ids) >= 3 and all(page.locator('#' + i).count() == 1 for i in ids), str(ids))
@@ -219,12 +232,12 @@ def run_bento_poster(browser):
     WIDTHS = "[...document.querySelectorAll('.grid.bento > .card')].filter(c => !c.hidden).map(c => Math.round(c.getBoundingClientRect().width))"
     # offset* (bố cục) chứ không getBoundingClientRect: thẻ đang trượt vào (hiện dần) không làm lệch hàng
     ROWS_FULL = """(() => { const g = document.querySelector('.grid.bento'), right = g.offsetLeft + g.offsetWidth, m = {};
-      for (const c of g.children) { if (c.hidden) continue; m[c.offsetTop] = Math.max(m[c.offsetTop] || 0, c.offsetLeft + c.offsetWidth); }
+      for (const c of g.children) { if (c.hidden || !c.offsetParent) continue; m[c.offsetTop] = Math.max(m[c.offsetTop] || 0, c.offsetLeft + c.offsetWidth); }
       return Object.values(m).every(v => Math.abs(v - right) <= 1.5); })()"""
     check('bento: mọi hàng kín, không lỗ', page.evaluate(ROWS_FULL))
-    sz = page.evaluate("Object.fromEntries(['b-l', 'b-s'].map(k => [k, [...document.querySelectorAll('.grid.bento > .' + k)].map(c => c.offsetWidth)]))")
+    sz = page.evaluate("Object.fromEntries(['b-l', 'b-s'].map(k => [k, [...document.querySelectorAll('.grid.bento > .' + k)].filter(c => c.offsetParent).map(c => c.offsetWidth)]))")
     check('bento: thẻ lớn rộng hơn thẻ nhỏ (khi có cả hai)', not (sz['b-l'] and sz['b-s']) or min(sz['b-l']) > max(sz['b-s']) * 1.3, str(sz))
-    hit = page.evaluate("""(() => { const el = document.querySelector('.grid.bento > .card .badge'); el.scrollIntoView({ block: 'center', behavior: 'instant' }); const b = el.getBoundingClientRect();
+    hit = page.evaluate("""(() => { const el = document.querySelector('.grid.bento > .card:not(.dup) .badge'); el.scrollIntoView({ block: 'center', behavior: 'instant' }); const b = el.getBoundingClientRect();
       const e = document.elementFromPoint(b.left + 4, b.top + b.height / 2); return !!(e && e.closest('a')); })()""")
     check('bấm vào nhãn trong thẻ cũng mở sản phẩm', hit)
     if page.locator('.card.poster').count():
@@ -240,7 +253,7 @@ def run_bento_poster(browser):
     page.locator('#q').fill(''); page.wait_for_timeout(700)
     check('hết lọc => bento trở lại, hàng vẫn kín', not page.evaluate("document.querySelector('.grid.bento').classList.contains('flat')") and page.evaluate(ROWS_FULL))
     amb = "getComputedStyle(document.querySelector('.cosmos')).getPropertyValue('--amb').replace(/\\s/g, '')"
-    page.focus('.grid.bento > .card h3 a'); page.wait_for_timeout(1000)
+    page.focus('.grid.bento > .card:not(.dup) h3 a'); page.wait_for_timeout(1000)
     check('focus thẻ => ánh nền ửng theo tông', not page.evaluate(amb).endswith(',0)'), page.evaluate(amb))
     check('không lỗi JS (bento, banner, ánh nền)', not errs, '; '.join(errs[:3]))
     ctx.close()

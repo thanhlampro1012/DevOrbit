@@ -122,6 +122,16 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     assert.match(home, /<meta property="og:image" content="https:\/\/cdn\.example\.org\/cover\.png">/);
     assert.match(home, /<meta name="twitter:card" content="summary_large_image">/);
   });
+  test('trang chi tiết: "liên quan" không lặp thẻ trước/tiếp theo; footer có tên tác giả, không chữ "Bản duyệt"', async () => {
+    const t = (await app.api('GET', '/p/desktop-pet')).text;
+    const pn = t.match(/<nav class="pn"[^>]*>(.*?)<\/nav>/s)?.[1] || '';
+    const pnSlugs = [...pn.matchAll(/\/p\/([a-z-]+)"/g)].map(m => m[1]);
+    assert.ok(pnSlugs.length >= 1, 'có thẻ trước/tiếp theo');
+    const rel = t.match(/<section aria-labelledby="lien-quan">(.*?)<\/section>/s)?.[1] || '';
+    for (const s of pnSlugs) assert.doesNotMatch(rel, new RegExp(`/p/${s}"`), 'liên quan lặp ' + s);
+    assert.match(t, /<footer class="site"><p><span>© \d{4} /);
+    assert.doesNotMatch(t, /Bản duyệt|chủ sở hữu duyệt/);
+  });
   test('trang chi tiết: mục lục chỉ trỏ tới mục có thật; nút dính trùng CTA; mục phụ gập sẵn vẫn là h2', async () => {
     const t = (await app.api('GET', '/p/desktop-pet')).text;
     const toc = t.match(/<nav class="toc"[^>]*>(.*?)<\/nav>/s)[1];
@@ -373,6 +383,7 @@ test('bento lấp kín hàng (6 cột: lớn = 3, nhỏ = 2); banner Nổi bật
   assert.match(feat, /<div class="media"><img src="https:\/\/cdn\.example\.org\/a\.png" alt=""/);
   assert.equal((feat.match(/<a /g) || []).length, 1, 'banner chỉ có một link');
   assert.ok(t.includes('<ul class="grid bento">'));
-  assert.deepEqual([...t.matchAll(/<li class="card tone-\w+ b-(\w)"/g)].map(m => m[1]), bentoSizes(5));
+  assert.deepEqual([...t.matchAll(/<li class="card tone-\w+ b-(\w)"/g)].map(m => m[1]), bentoSizes(4)); // thẻ của sản phẩm ở banner ẩn khỏi bento
+  assert.equal((t.match(/ b-s dup"/g) || []).length, 1, 'đúng một thẻ trùng banner, chỉ hiện khi lọc');
   assert.match(t, /<div class="cosmos" aria-hidden="true">.*<i class="amb"><\/i><\/div>/);
 });
