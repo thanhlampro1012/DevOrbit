@@ -18,10 +18,17 @@ export function abs(base, path = '/') {
 // CSP cho trang public: ảnh/video chỉ từ host được duyệt; iframe chỉ youtube-nocookie (sau khi khách bấm).
 export function publicCsp(mediaHosts = [], connectOrigins = []) {
   const hs = mediaHosts.map(x => 'https://' + x).join(' ');
-  return ["default-src 'none'", "script-src 'self'", "style-src 'self'", `img-src 'self' data:${hs ? ' ' + hs : ''}`,
+  return ["default-src 'none'", "script-src 'self' 'inline-speculation-rules'", "style-src 'self'", `img-src 'self' data:${hs ? ' ' + hs : ''}`,
     `media-src ${hs || "'none'"}`, 'frame-src https://www.youtube-nocookie.com', "form-action 'self'",
     "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
     ...(connectOrigins.length ? ['connect-src ' + connectOrigins.join(' ')] : [])].join('; ');
+}
+
+// Tải trước trang đích khi khách sắp bấm (rê chuột / chạm) để chuyển trang không phải chờ mạng.
+// Chỉ link nội bộ dưới base, không mở tab mới; chỉ tải HTML (prefetch), không chạy JS trang đích.
+function prefetchRules(base) {
+  const rules = { prefetch: [{ where: { and: [{ href_matches: abs(base, '/') + '*' }, { selector_matches: 'a[href]:not([target]):not([download])' }] }, eagerness: 'moderate' }] };
+  return `<script type="speculationrules">${JSON.stringify(rules).replace(/</g, '\\u003c')}</script>`;
 }
 
 // Logo trang trí (aria-hidden): lõi gradient + vệ tinh quay trên quỹ đạo nghiêng.
@@ -54,7 +61,7 @@ function shell({ title, desc, canonical, base, image, jsonLd, body, robots = 'in
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${meta}
 ${FAVICON}
-<link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/public.js'))}" defer></script></head>
+<link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/public.js'))}" defer></script>${preview ? '' : prefetchRules(base)}</head>
 <body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}><a class="skip" href="#main">Bỏ qua tới nội dung</a>
 <div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
