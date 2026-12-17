@@ -77,7 +77,7 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 | `PW_BROWSER=firefox npm run test:browser` | 832/832 |
 | `PW_BROWSER=webkit npm run test:browser` | 832/832 trên Windows |
 | `npm run drill` | ĐẠT: 11 kịch bản (thêm release chạy thử, status, backup-copy, retention, khôi phục sau mất ổ) (`dist/drill/<thời điểm>/drill.log`) |
-| GitHub Actions (Linux) | **XANH** từ `3e466f3` (4/4 job, kể cả WebKit). Pha 3–7 chưa push nên chưa chạy trên CI |
+| GitHub Actions (Linux) | **XANH** trên `ba0f2c9` (2026-12-18): ci node 24 + 26, Firefox, WebKit; workflow `link-check` success |
 
 ## Tích hợp thật
 
@@ -86,7 +86,7 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 | GitHub (token, chỉ đọc) | PASS (2026-12-16): đọc 22 repo, đồng bộ issue và check-run thật |
 | GitHub App | NOT RUN: chỉ test luồng JWT bằng khóa tự sinh |
 | Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Chưa thử trên domain công khai |
-| GitHub Pages | PASS: live với 11 sản phẩm VI/EN; bản mới nhất gh-pages `aeafbf6` |
+| GitHub Pages | PASS: live với 11 sản phẩm VI/EN; bản mới nhất gh-pages `9642853` (2026-12-18): `/p/<slug>/`, `?v=`, kiểm live 18/18 |
 | GoatCounter | Mã đã gắn trên trang live (site `thanhlam`). NOT RUN: chưa đối chiếu số liệu trên bảng GoatCounter (cần chủ dự án đăng nhập) |
 | Bản tải thử (GitHub Releases) | PASS: 3 prerelease, tải lại khớp SHA-256. File chưa ký số |
 

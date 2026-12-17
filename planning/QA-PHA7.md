@@ -4,6 +4,12 @@ Ngày kiểm: 2026-12-18. Người kiểm: Claude (lập trình viên chính). *
 Bốn trạng thái tách biệt theo `docs/04-qa.md`: **PASS** (đã chạy, đạt), **FAIL** (đã chạy, không đạt), **BLOCKED** (không chạy được vì thiếu quyền/hạ tầng), **NOT RUN** (chưa chạy, thường vì cần thiết bị thật hoặc con người).
 Bản CSV cùng nội dung: `templates/qa.csv`.
 
+## 0. Cập nhật sau bàn giao (2026-12-18)
+
+**Sau bàn giao (2026-12-18, theo chỉ thị chủ dự án "giải quyết rồi commit, push và đẩy lên web"):** push `main` `ca899f6..ba0f2c9`; CI GitHub Actions run 50149917980 trên `ba0f2c9` **XANH** 4/4 job (ci 24, ci 26, Firefox, WebKit) + 4 gói bằng chứng (`ci-evidence-node24/26/firefox/webkit`); workflow `link-check` (workflow_dispatch, run 50150443665) **success**; ngắt 2 repo mẫu `r-meal`/`r-pet` (backup `pre-disconnect-demo` trước) ⇒ `ops sync` exit 0, 10/10; `release --by "Phạm Thành Lâm"` ĐẠT 6 bước (lần đầu bị chặn đúng vì `.env` có `PUBLIC_BASE_URL` localhost ⇒ chạy lại với URL Pages); quét riêng tư bản đăng (không `couple-art`, không `/api/admin`, 0 bí mật); `smoke --check-external` 586/586; `pages --push` ⇒ gh-pages `9642853` (284 tệp); Pages deploy success; kiểm live **18/18 PASS** (giờ có `?v=`, sitemap `/p/<slug>/`), link-check 30 trang + 16 link ngoài 0 hỏng.
+
+Hệ quả cho bảng dưới: mục "Pages: cache-busting" và "sitemap có / cuối" chuyển **PASS trên live**; R15 **đã đóng**; R10 còn phần quyền Dependabot (chủ dự án). Phần còn lại không tự làm được (cần người/thiết bị/hạ tầng): Google thật, webhook (cần R2), GitHub App, GoatCounter, thiết bị thật — giữ nguyên trạng thái. Vẫn **chưa production-ready** vì còn P1 R2 (Admin/API chưa lên hạ tầng HTTPS thật).
+
 ## 1. Phiên bản và môi trường
 
 | Mục | Giá trị |
@@ -12,7 +18,7 @@ Bản CSV cùng nội dung: `templates/qa.csv`.
 | Commit được kiểm | `4264c3a` (Pha 6) + thay đổi Pha 7 (sửa log treo server, ma trận trình duyệt mới) — commit Pha 7 là commit ngay sau `4264c3a` (`git log --oneline -2`) |
 | Runtime | Node v26.14.0 (`engines: >=24`, dùng `node:sqlite`), Windows 11 Home 10.0.26300 |
 | Kiểm trình duyệt | Python 3.13.17, Playwright 1.66.0; Edge (msedge 159.0.4402.55), Firefox 162.0, WebKit 27.2 — tất cả trên Windows, **mô phỏng** (không phải thiết bị thật) |
-| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> — nhánh `gh-pages` `aeafbf6` (bản trước Pha 3; Pha 3–7 **chưa đăng**) |
+| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> — nhánh `gh-pages` `9642853` (đăng 2026-12-18, bản Pha 3–7; trước đó `aeafbf6`) |
 | Admin/API | Chỉ chạy trên máy: `npm start` → `http://127.0.0.1:4173/admin`. Chưa có hạ tầng HTTPS thật (R2) |
 
 ## 2. Lệnh đã chạy và kết quả thực tế
@@ -123,10 +129,10 @@ Cấu hình trong `.env` (mẫu không bí mật: `.env.example`; `npm start`/`n
 | — | P0 | Không có P0 đã biết |
 | R2 | **P1** | Admin/API chưa lên hạ tầng HTTPS thật — chỉ dùng trên máy |
 | R8 | P2 | Google JWKS chưa thử với Google thật sau Pha 1 |
-| R10 | P2 | Token thiếu quyền Dependabot alerts; 2 repo demo `permission-lost` làm `ops sync` exit 1 |
+| R10 | P2 | Token thiếu quyền Dependabot alerts (2 repo mẫu đã ngắt — sync exit 0) |
 | R5 | P2 | GitHub App chưa có; token cá nhân rộng quyền hơn cần |
 | R14 | P2 | `backup-copy` lên đám mây không mã hóa |
-| R15 | P2 | Workflow `ci.yml` mới + `link-check.yml` chưa chạy trên GitHub Actions (chưa push) |
+| R15 | Đã đóng | Workflow mới đã chạy xanh trên GitHub (2026-12-18) |
 | R3, R12, R13 | P2 | Thiết bị thật, trình đọc màn hình, cảm ứng thật: NOT RUN |
 | R6 | P2 | GoatCounter chưa đối chiếu số liệu |
 | R4 | P2 | Bản tải chưa ký số (SmartScreen) |

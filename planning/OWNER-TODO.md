@@ -5,12 +5,11 @@ Làm sau khi xong hết các pha. Làm xong mục nào thì đánh dấu `[x]` v
 
 Cập nhật: 2026-12-18 (sau Pha 7 — bàn giao cuối: `planning/QA-PHA7.md`)
 
-## 0. Cho phép đăng các pha lên GitHub (quyết định của bạn)
+## 0. Đăng các pha lên GitHub — **đã làm 2026-12-18** (bạn bảo Claude "commit, push và đẩy lên web")
 
 - [ ] Làm checklist 5 phút trên iPhone + Android ở `planning/QA-PHA7.md` §9 (thay cho các mục thiết bị thật rải rác ở §5).
-- [ ] Nói với Claude "push" để đẩy các commit Pha 3 → Pha 7 lên `main`. Hiện chúng chỉ nằm trên máy.
-  Sau khi push, workflow mới `link-check` (Pha 6) mới xuất hiện trên GitHub; nó tự chạy mỗi thứ Hai, hoặc bấm tay ở tab Actions → link-check → Run workflow.
-- [ ] Nói với Claude "đăng Pages" để đăng lại trang live bằng artifact mới. Trang mới tự chứa ảnh (không còn đọc từ `raw.githubusercontent.com`), dùng URL `/p/<slug>/` và có `?v=` cho CSS/JS. Hoặc tự chạy theo `docs/05-runbook.md` §6–7:
+- [x] 2026-12-18: Claude đã push Pha 3 → Pha 7 lên `main` (`ca899f6..ba0f2c9`). Workflow `link-check` tự chạy mỗi thứ Hai (hoặc bấm tay ở tab Actions → link-check → Run workflow).
+- [x] 2026-12-18: Claude đã đăng Pages (gh-pages `9642853`, duyệt dưới tên bạn theo chỉ thị). Kiểm live 18/18. Lần sau tự đăng: Trang mới tự chứa ảnh (không còn đọc từ `raw.githubusercontent.com`), dùng URL `/p/<slug>/` và có `?v=` cho CSS/JS. Hoặc tự chạy theo `docs/05-runbook.md` §6–7:
   ```powershell
   $env:PUBLIC_BASE_URL = "https://thanhlampro1012.github.io/DevOrbit/"
   npm run ops -- release --by "Phạm Thành Lâm"   # Pha 6: backup → artifact → duyệt → deploy → smoke → pages chạy thử
@@ -30,11 +29,11 @@ Cập nhật: 2026-12-18 (sau Pha 7 — bàn giao cuối: `planning/QA-PHA7.md`)
 
 Vì sao cần: hiện tab Quality báo "Chưa có dữ liệu (thiếu quyền Dependabot alerts)" ở mọi repo.
 
-## 2. Dọn 2 repo demo
+## 2. Dọn 2 repo demo — **đã làm 2026-12-18**
 
-- [ ] Vào Admin → tab Repo → **Ngắt kết nối** `meal-happy` (r-meal) và `desktop-pet` (r-pet). Đây là repo mẫu, không có trên GitHub.
+- [x] Claude đã ngắt kết nối `meal-happy` (r-meal) và `desktop-pet` (r-pet) theo chỉ thị "giải quyết hết" (có backup `pre-disconnect-demo` trước; dữ liệu cũ giữ nguyên; nối lại được ở Admin → Repo). `npm run ops -- sync` giờ exit 0 (10/10 repo thật).
 
-Vì sao cần: hai repo này làm `npm run ops -- sync` luôn báo lỗi (exit 1). Claude không tự ngắt vì đây là dữ liệu thật của bạn.
+Trước đây hai repo này làm `npm run ops -- sync` luôn báo lỗi (exit 1).
 
 ## 3. Đăng nhập Google một lần (R8)
 
