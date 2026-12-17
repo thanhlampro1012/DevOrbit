@@ -67,7 +67,7 @@ ${meta}
 ${FAVICON}
 <link rel="stylesheet" href="${h(abs(base, '/public.css'))}"><script src="${h(abs(base, '/public.js'))}" defer></script>${preview ? '' : prefetchRules(base)}</head>
 <body${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}><a class="skip" href="#main">Bỏ qua tới nội dung</a>
-<div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i></div><div class="progress" aria-hidden="true"></div>
+<div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
 <header class="site"><div class="bar"><a class="brand" href="${h(abs(base, '/'))}">${LOGO}<span>DevOrbit</span></a></div></header>
 <main id="main">${body}</main>
@@ -75,12 +75,38 @@ ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công b�
 }
 
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
-function card(p, base, extra = '', linkAttr = '') {
+function card(p, base, extra = '', linkAttr = '', cls = '') {
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
-  return `<li class="card tone-${h(p.tone || 'blue')}"${extra}><div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
+  return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
     <h3><a href="${h(abs(base, '/p/' + p.slug))}"${linkAttr}>${h(p.name)}</a></h3>
     <p>${h(p.summary)}</p>
     <p>${badge(PLATFORM_LABEL[p.platform])} ${badge(STATUS_LABEL[p.status], 'st-' + p.status)}</p></li>`;
+}
+
+// Banner "Nổi bật" kiểu poster phim: nền là chính ảnh bìa phóng lớn + làm mờ (trải hết bề ngang), ảnh bìa nét đứng nguyên
+// tỉ lệ 16:9 (bìa có chữ — không cắt). Vẫn là .card: dùng chung link phủ cả khối, viền focus, ảnh bìa bay khi chuyển trang.
+// "Xem chi tiết" chỉ là hình dáng nút (aria-hidden) nằm dưới link phủ => bấm vào đâu cũng mở trang sản phẩm.
+function poster(p, base) {
+  return `<div class="card poster tone-${h(p.tone || 'blue')}">${p.cover ? `<div class="poster-bg" aria-hidden="true"><img src="${h(p.cover)}" alt="" loading="lazy" width="400" height="225"></div>` : ''}
+    <div class="poster-body">${p.category ? `<p class="eyebrow">${h(p.category)}</p>` : ''}
+    <h3><a href="${h(abs(base, '/p/' + p.slug))}">${h(p.name)}</a></h3>
+    <p class="poster-sum">${h(p.summary)}</p>
+    <p>${badge(PLATFORM_LABEL[p.platform])} ${badge(STATUS_LABEL[p.status], 'st-' + p.status)}</p>
+    <span class="btn primary" aria-hidden="true">Xem chi tiết</span></div>
+    <div class="media">${p.cover ? `<img src="${h(p.cover)}" alt="" width="1600" height="900">` : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div></div>`;
+}
+// Lưới bento (màn rộng, 6 cột): hàng 2 thẻ lớn (3+3) xen hàng 3 thẻ nhỏ (2+2+2), luôn lấp kín hàng cuối.
+// Kích thước tính theo đủ danh sách; khi đang lọc (một số thẻ ẩn) lưới mang .flat => trở về cột đều.
+export function bentoSizes(n) {
+  if (n < 2) return n ? ['w'] : [];
+  const rows = [];
+  for (let left = n; left > 0;) {
+    const want = rows.length % 2 ? 3 : 2;
+    if (left >= want) { rows.push(want); left -= want; }
+    else if (left === 2) { rows.push(2); left = 0; }
+    else { rows.push(...(rows.pop() === 3 ? [2, 2] : [3])); left = 0; } // dư 1: gộp với hàng trước (3+1 = 2+2, 2+1 = 3)
+  }
+  return rows.flatMap(r => Array(r).fill(r === 2 ? 'l' : 's'));
 }
 
 // ---------- Trang chủ / danh mục ----------
@@ -99,6 +125,7 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
   const inCat = sorted.filter(p => !cat || p.platform === cat);
   const hit = p => !nq || key(p).includes(nq);
   const shown = inCat.filter(hit).length;
+  const sizes = bentoSizes(inCat.length);
   const catPath = k => (k ? `/c/${k}/` : '/');
   // Chỉ hiện bộ lọc có sản phẩm (không tạo trang rỗng/liên kết chết ở bản tĩnh).
   const present = new Set(items.map(p => p.platform));
@@ -110,14 +137,14 @@ export function renderCatalog({ items, author, base, cat = '', q = '', normalize
   const released = items.filter(p => p.status === 'released').length;
   const stats = items.length ? `<ul class="stats" aria-label="Tổng quan"><li><b>${items.length}</b>sản phẩm</li><li><b>${present.size}</b>nền tảng</li>${released ? `<li><b>${released}</b>đã phát hành</li>` : ''}</ul>` : '';
   const body = `<section class="hero">${ORBITS}<p class="eyebrow">DevOrbit · Showcase</p><h1 class="glow-title">${h(author || 'Sản phẩm')}</h1><p>Các sản phẩm đã phát hành và đang phát triển.</p>${stats}<span class="cue" aria-hidden="true"></span></section>
-  ${featured && !cat && !q ? `<section aria-labelledby="noi-bat"><h2 id="noi-bat">Nổi bật</h2><ul class="grid one">${card(featured, base)}</ul></section>` : ''}
+  ${featured && !cat && !q ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">Nổi bật</h2>${poster(featured, base)}</section>` : ''}
   <section aria-labelledby="danh-muc"><h2 id="danh-muc">Danh mục</h2>
   <nav aria-label="Lọc theo nền tảng"><ul class="filters">${filters}</ul></nav>
   <form class="search" method="get" action="${h(abs(base, catPath(cat)))}" role="search" data-live${staticSite ? ' hidden' : ''}>
     <label for="q">Tìm sản phẩm<kbd class="kbd" aria-hidden="true">/</kbd></label><input id="q" name="q" type="search" value="${h(q)}" maxlength="80" autocomplete="off" aria-keyshortcuts="/">
     <button type="submit">Tìm</button></form>
   <p class="count" role="status" data-total="${items.length}">${shown} / ${items.length} sản phẩm</p>
-  ${inCat.length ? `<ul class="grid">${inCat.map(p => card(p, base, ` data-k="${h(key(p))}"${hit(p) ? '' : ' hidden'}`)).join('')}</ul>` : ''}
+  ${inCat.length ? `<ul class="grid bento${shown < inCat.length ? ' flat' : ''}">${inCat.map((p, i) => card(p, base, ` data-k="${h(key(p))}"${hit(p) ? '' : ' hidden'}`, '', ' b-' + sizes[i])).join('')}</ul>` : ''}
   <p class="empty"${shown ? ' hidden' : ''}>Chưa có sản phẩm phù hợp.</p>
   </section>`;
   const desc = items.length ? `${items.length} sản phẩm của ${author || 'tác giả'}` : 'Chưa có sản phẩm nào được công bố.';

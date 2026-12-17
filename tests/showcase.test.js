@@ -140,7 +140,9 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     const s = await app.api('GET', '/?q=' + encodeURIComponent('tom tat eclipse'));
     assert.match(s.text, /1 \/ 3 sản phẩm/);
     // Lưới vẫn đủ thẻ (để JS lọc lại tức thì), thẻ không khớp mang hidden; data-k đã bỏ dấu, chữ thường
-    const grid = s.text.slice(s.text.indexOf('<ul class="grid">'));
+    const grid = s.text.slice(s.text.indexOf('<ul class="grid bento flat">')); // đang lọc => lưới đều (.flat)
+    assert.ok(s.text.includes('<ul class="grid bento flat">'));
+    assert.doesNotMatch(s.text, /class="feature"/); // đang tìm => không banner Nổi bật
     assert.equal((grid.match(/<li class="card/g) || []).length, 3);
     assert.equal((grid.match(/<li class="card[^>]* hidden>/g) || []).length, 2);
     assert.doesNotMatch(grid.match(/data-k="([^"]*)"/g).join(' '), /[A-ZÀ-ỹđ]/);
@@ -346,4 +348,31 @@ test('mục phụ (yêu cầu máy, thay đổi phiên bản) gập trong detail
   assert.match(t, /<section aria-labelledby="gioi-han"><h2 id="gioi-han">Giới hạn hiện tại<\/h2>/); // giới hạn: luôn mở (minh bạch)
   assert.doesNotMatch(t, /rel="next"|class="dock"/); // không có sản phẩm khác / không có CTA
   assert.doesNotMatch(t, /class="toc"/); // chỉ 1 mục chính (Giới thiệu) => không cần mục lục
+});
+
+test('bento lấp kín hàng (6 cột: lớn = 3, nhỏ = 2); banner Nổi bật kiểu poster vẫn là thẻ bấm được', async () => {
+  const { bentoSizes, renderCatalog } = await import('../apps/api/public-site.js');
+  const { normalize } = await import('../packages/domain/rules.js');
+  assert.deepEqual(bentoSizes(0), []);
+  assert.deepEqual(bentoSizes(1), ['w']);
+  for (let n = 2; n <= 30; n++) {
+    const sz = bentoSizes(n);
+    assert.equal(sz.length, n);
+    let col = 0;
+    for (const x of sz) { col += x === 'l' ? 3 : 2; assert.ok(col <= 6, 'thẻ không vắt qua hàng (n=' + n + ')'); if (col === 6) col = 0; }
+    assert.equal(col, 0, 'hàng cuối kín (n=' + n + ')');
+  }
+  const row = (slug, extra = {}) => ({ slug, name: slug.toUpperCase(), category: 'Công cụ', summary: 'Tóm tắt ' + slug, body: 'B', platform: 'web', state: 'published', approved: true, sample: false, ...extra });
+  const items = projectPublic([row('a', { featured: true, cover: 'https://cdn.example.org/a.png' }), row('b'), row('c'), row('d'), row('e')], ['cdn.example.org']);
+  const t = renderCatalog({ items, base: 'https://me.github.io/DevOrbit/', normalize, staticSite: true });
+  const feat = t.slice(t.indexOf('<section class="feature"'), t.indexOf('<section aria-labelledby="danh-muc"'));
+  assert.match(feat, /<h2 id="noi-bat">Nổi bật<\/h2><div class="card poster tone-/);
+  assert.match(feat, /<h3><a href="https:\/\/me\.github\.io\/DevOrbit\/p\/a">A<\/a><\/h3>/);
+  assert.match(feat, /<span class="btn primary" aria-hidden="true">Xem chi tiết<\/span>/); // hình nút dưới link phủ, không phải nút riêng
+  assert.match(feat, /<div class="poster-bg" aria-hidden="true"><img [^>]*alt=""/);
+  assert.match(feat, /<div class="media"><img src="https:\/\/cdn\.example\.org\/a\.png" alt=""/);
+  assert.equal((feat.match(/<a /g) || []).length, 1, 'banner chỉ có một link');
+  assert.ok(t.includes('<ul class="grid bento">'));
+  assert.deepEqual([...t.matchAll(/<li class="card tone-\w+ b-(\w)"/g)].map(m => m[1]), bentoSizes(5));
+  assert.match(t, /<div class="cosmos" aria-hidden="true">.*<i class="amb"><\/i><\/div>/);
 });

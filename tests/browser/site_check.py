@@ -185,6 +185,8 @@ def run_showcase_ux(browser):
     check('không khớp => báo trống', page.locator('.empty').is_visible() and page.evaluate(VIS) == 0)
     page.locator('#q').fill(''); page.wait_for_timeout(600)
     check('xóa từ khóa => đủ thẻ, URL sạch', page.evaluate(VIS) == total and 'q=' not in page.url)
+    # Chờ chuyển cảnh lọc xong rồi mới rời trang: rời giữa chừng => Chromium hủy chuyển cảnh và ghi lỗi console (không phải lỗi trang)
+    page.wait_for_function("!document.documentElement.classList.contains('vt-local')", timeout=5000)
     page.goto(BASE + '/p/happy-meal'); page.wait_for_load_state('load')
     ids = page.evaluate("[...document.querySelectorAll('.toc a')].map(a => a.getAttribute('href').slice(1))")
     check('mục lục: ≥ 3 mục, mục nào cũng có đích', len(ids) >= 3 and all(page.locator('#' + i).count() == 1 for i in ids), str(ids))
@@ -206,6 +208,45 @@ def run_showcase_ux(browser):
     dock = page.locator('.dock .btn')
     check('mobile: nút chính dính đáy chỉ hiện khi nút hero đã khuất', hidden0 and dock.is_visible() and dock.get_attribute('href') == page.locator('.p-hero .btn.primary').get_attribute('href'))
     check('mobile: trang chi tiết không tràn ngang', page.evaluate(OVERFLOW) <= 1)
+    ctx.close()
+
+def run_bento_poster(browser):
+    # M9.6: banner Nổi bật kiểu poster, lưới bento (đang lọc => cột đều), ánh nền theo tông thẻ
+    ctx = new_ctx(browser, viewport={'width': 1280, 'height': 800})
+    page = ctx.new_page(); errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE + '/'); page.wait_for_load_state('load')
+    WIDTHS = "[...document.querySelectorAll('.grid.bento > .card')].filter(c => !c.hidden).map(c => Math.round(c.getBoundingClientRect().width))"
+    # offset* (bố cục) chứ không getBoundingClientRect: thẻ đang trượt vào (hiện dần) không làm lệch hàng
+    ROWS_FULL = """(() => { const g = document.querySelector('.grid.bento'), right = g.offsetLeft + g.offsetWidth, m = {};
+      for (const c of g.children) { if (c.hidden) continue; m[c.offsetTop] = Math.max(m[c.offsetTop] || 0, c.offsetLeft + c.offsetWidth); }
+      return Object.values(m).every(v => Math.abs(v - right) <= 1.5); })()"""
+    check('bento: mọi hàng kín, không lỗ', page.evaluate(ROWS_FULL))
+    sz = page.evaluate("Object.fromEntries(['b-l', 'b-s'].map(k => [k, [...document.querySelectorAll('.grid.bento > .' + k)].map(c => c.offsetWidth)]))")
+    check('bento: thẻ lớn rộng hơn thẻ nhỏ (khi có cả hai)', not (sz['b-l'] and sz['b-s']) or min(sz['b-l']) > max(sz['b-s']) * 1.3, str(sz))
+    hit = page.evaluate("""(() => { const el = document.querySelector('.grid.bento > .card .badge'); el.scrollIntoView({ block: 'center', behavior: 'instant' }); const b = el.getBoundingClientRect();
+      const e = document.elementFromPoint(b.left + 4, b.top + b.height / 2); return !!(e && e.closest('a')); })()""")
+    check('bấm vào nhãn trong thẻ cũng mở sản phẩm', hit)
+    if page.locator('.card.poster').count():
+        p = page.locator('.card.poster')
+        p.scroll_into_view_if_needed()
+        check('banner Nổi bật: một link, nút hình ẩn khỏi trình đọc màn hình', p.locator('a').count() == 1 and p.locator('.btn[aria-hidden="true"]').count() == 1)
+        hit = page.evaluate("""(() => { const el = document.querySelector('.poster .btn'); el.scrollIntoView({ block: 'center', behavior: 'instant' }); const b = el.getBoundingClientRect();
+          const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e && e.closest('a') ? e.closest('a').getAttribute('href') : ''; })()""")
+        check('bấm "Xem chi tiết" trên banner => link sản phẩm', '/p/' in hit, hit)
+        check('banner: nền ảnh mờ chỉ trang trí', page.locator('.poster-bg[aria-hidden="true"]').count() == p.locator('.poster-bg').count())
+    page.locator('#q').fill('thu cung'); page.wait_for_timeout(700)
+    check('đang lọc => lưới đều (.flat), thẻ không giãn', page.evaluate("document.querySelector('.grid.bento').classList.contains('flat')") and page.evaluate(WIDTHS)[0] < 420, str(page.evaluate(WIDTHS)))
+    page.locator('#q').fill(''); page.wait_for_timeout(700)
+    check('hết lọc => bento trở lại, hàng vẫn kín', not page.evaluate("document.querySelector('.grid.bento').classList.contains('flat')") and page.evaluate(ROWS_FULL))
+    amb = "getComputedStyle(document.querySelector('.cosmos')).getPropertyValue('--amb').replace(/\\s/g, '')"
+    page.focus('.grid.bento > .card h3 a'); page.wait_for_timeout(1000)
+    check('focus thẻ => ánh nền ửng theo tông', not page.evaluate(amb).endswith(',0)'), page.evaluate(amb))
+    check('không lỗi JS (bento, banner, ánh nền)', not errs, '; '.join(errs[:3]))
+    ctx.close()
+    ctx = new_ctx(browser, viewport={'width': 390, 'height': 800})
+    page = ctx.new_page(); page.goto(BASE + '/'); page.wait_for_load_state('load')
+    check('mobile: trang chủ (banner + bento) không tràn ngang', page.evaluate(OVERFLOW) <= 1)
     ctx.close()
 
 def run_slow_and_nojs(browser):
@@ -451,7 +492,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_lightbox_video, run_showcase_ux, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions, run_google_login]:
+            for step in [run_public, run_lightbox_video, run_showcase_ux, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_two_sessions, run_google_login]:
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])
             b.close()

@@ -149,6 +149,20 @@
       });
     }
 
+    // Ánh nền ửng theo tông của thẻ đang rê chuột / focus bàn phím (màu lấy từ lớp tone-* do server gắn)
+    if (cosmos) {
+      var lit = null;
+      var glow = function (c) {
+        if (c === lit) return; lit = c;
+        var t = c && getComputedStyle(c).getPropertyValue('--tone').trim();
+        cosmos.style.setProperty('--amb', t ? 'rgba(' + t + ',.3)' : 'rgba(83,155,245,0)');
+      };
+      var cardOf = function (e) { var c = e.target.closest && e.target.closest('.card'); return c && !c.hidden ? c : null; };
+      if (finePointer) document.addEventListener('pointerover', function (e) { glow(cardOf(e)); }, { passive: true });
+      document.addEventListener('focusin', function (e) { glow(cardOf(e)); });
+      document.addEventListener('focusout', function (e) { if (!e.relatedTarget) glow(null); });
+    }
+
     // Trường sao: 3 lớp độ sâu, trôi chậm + lấp lánh + thỉnh thoảng sao băng. Dừng khi tab ẩn.
     // Dựng khi trình duyệt rảnh sau "load": trang trí không tranh tài nguyên với nội dung/đo lường.
     var startStars = function () {
@@ -249,6 +263,7 @@
     var update = function () {
       var raw = input.value.trim().slice(0, 80), q = norm(raw), n = 0;
       cards.forEach(function (c) { var on = !q || c.getAttribute('data-k').indexOf(q) >= 0; c.hidden = !on; if (on) n++; });
+      if (cards[0]) cards[0].parentElement.classList.toggle('flat', n < cards.length); // đang lọc => lưới đều, hết lọc => bento
       if (count) count.textContent = n + ' / ' + count.getAttribute('data-total') + ' sản phẩm';
       if (empty) empty.hidden = n > 0;
       var u = new URL(location.href);
