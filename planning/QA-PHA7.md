@@ -10,6 +10,8 @@ Bản CSV cùng nội dung: `templates/qa.csv`.
 
 Hệ quả cho bảng dưới: mục "Pages: cache-busting" và "sitemap có / cuối" chuyển **PASS trên live**; R15 **đã đóng**; R10 còn phần quyền Dependabot (chủ dự án). Phần còn lại không tự làm được (cần người/thiết bị/hạ tầng): Google thật, webhook (cần R2), GitHub App, GoatCounter, thiết bị thật — giữ nguyên trạng thái. Vẫn **chưa production-ready** vì còn P1 R2 (Admin/API chưa lên hạ tầng HTTPS thật).
 
+**Sửa lỗi sau đăng (2026-12-18):** CI GitHub trên `26dd382` đỏ 1/835 ("Pha 5 không lỗi JS": `querySelectorAll` của null) — race ở Studio: chọn bản nháp A rồi đổi sang B khi A còn đang tải ⇒ kết quả A ghi vào khung đã tách khỏi trang (lỗi JS), và có lúc **editor hiện bản A đè lên lựa chọn B** (dễ sửa nhầm bản nháp). Sửa `openDraft()` trong `apps/admin/app.js`: bỏ kết quả cũ nếu khung đã tách hoặc lựa chọn đã đổi. Test hồi quy `run_studio_race` (làm chậm fetch trong trang): FAIL trước khi sửa, PASS sau. Kiểm lại: `npm run ci` ĐẠT (unit 369/369, Edge 836/836), Firefox 833/833, WebKit 833/833. Chỉ ảnh hưởng Admin cục bộ ⇒ không cần đăng lại Pages.
+
 ## 1. Phiên bản và môi trường
 
 | Mục | Giá trị |

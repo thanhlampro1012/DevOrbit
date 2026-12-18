@@ -557,6 +557,27 @@ def run_kanban_nav(browser):
     check('Pha 2 Repo: nhãn THIẾU QUYỀN + bảng job gần đây', 'THIẾU QUYỀN' in page.inner_text('#tab-repos') and 'Job đồng bộ gần đây' in page.inner_text('#tab-repos'))
     ctx.close()
 
+def run_studio_race(browser):
+    # Hồi quy (CI đỏ ở 26dd382): chọn bản nháp A rồi đổi ngay sang B khi A còn đang tải => không lỗi JS, editor hiện B.
+    ctx = new_ctx(browser, viewport={'width': 1440, 'height': 900})
+    ctx.request.post(BASE + '/api/admin/auth/login', data={'token': 'devorbit-owner-token'})
+    drafts = ctx.request.get(BASE + '/api/admin/drafts').json()
+    a, b = drafts[0], drafts[1]
+    # Làm chậm phản hồi của A ngay trong trang (route + sleep sẽ chặn luồng điều khiển Playwright).
+    ctx.add_init_script("""(() => { const f = window.fetch; window.fetch = (u, o) => String(u).endsWith('/api/admin/drafts/%s')
+      ? new Promise(r => setTimeout(r, 700)).then(() => f(u, o)) : f(u, o); })()""" % a['id'])
+    page = ctx.new_page(); errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE + '/admin#/studio'); page.wait_for_selector('#draftPick')
+    page.select_option('#draftPick', a['id'])
+    with page.expect_response(lambda r: r.url.endswith('/api/admin/drafts/' + a['id'])):  # chờ đúng phản hồi chậm của A về
+        page.select_option('#draftPick', b['id'])
+    page.wait_for_selector('#edH')
+    check('Studio đổi bản nháp khi bản trước còn đang tải: không lỗi JS, editor là bản sau', not errs and b['slug'] in page.inner_text('#edH'),
+          '; '.join(errs)[:200] + ' | ' + page.inner_text('#edH')[:80])
+    ctx.close()
+
+
 def run_pha7_matrix(browser):
     # Pha 7 (nghiệm thu Q16): mọi bề rộng × sáng/tối với giảm chuyển động (VI + EN) và tắt JS; Admin đủ 7 bề rộng; forced-colors.
     ANIM = "document.getAnimations().filter(a => a.playState === 'running' && (a.effect && a.effect.getComputedTiming().duration || 0) > 50).length"
@@ -813,7 +834,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_two_sessions, run_google_login]:
+            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_studio_race, run_two_sessions, run_google_login]:
                 if os.environ.get('PW_ONLY') and step.__name__ not in os.environ['PW_ONLY'].split(','): continue  # chạy riêng bước khi sửa lỗi; CI luôn chạy đủ
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])

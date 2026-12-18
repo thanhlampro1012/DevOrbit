@@ -994,9 +994,13 @@ async function openDraft() {
   const wrap = $('#editorWrap');
   if (!view.d) { editing = null; wrap.innerHTML = ''; return; }
   wrap.innerHTML = LOADING;
+  const want = view.d;
   let d;
-  try { d = await req('GET', '/drafts/' + encodeURIComponent(view.d)); }
-  catch (e) { wrap.innerHTML = failHtml(e.message); $('[data-retry]', wrap).addEventListener('click', openDraft); return; }
+  try { d = await req('GET', '/drafts/' + encodeURIComponent(want)); }
+  catch (e) { if (!wrap.isConnected || view.d !== want) return; wrap.innerHTML = failHtml(e.message); $('[data-retry]', wrap).addEventListener('click', openDraft); return; }
+  // Trong lúc chờ mạng, tab Studio có thể đã vẽ lại hoặc chủ đã chọn bản nháp khác: bỏ kết quả cũ
+  // (trước đây ghi vào khung đã tách khỏi trang rồi $('#editor') = null => lỗi JS, CI đỏ 26dd382).
+  if (!wrap.isConnected || view.d !== want) return;
   const sum = api.drafts.find(x => x.id === d.id) || {};
   editing = { id: d.id, rev: d.revision, content: d.content || {}, slug: d.slug, summary: sum, media: d.media || [], published: (d.revisions || []).some(r => r.state === 'published') };
   const c = editing.content, en = c.en || {};
