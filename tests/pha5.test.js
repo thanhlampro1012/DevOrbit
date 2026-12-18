@@ -3,7 +3,7 @@
 // CSP admin cho ảnh thumbnail, và bản admin không còn prompt()/style inline/khóa theme chung.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start } from '../apps/api/server.js';
@@ -133,7 +133,8 @@ describe('Trang admin', () => {
     assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
   });
   test('mã admin: không prompt()/confirm(), không style inline, khóa theme riêng, eBody là textarea', () => {
-    const js = readFileSync('apps/admin/app.js', 'utf8'), html = readFileSync('apps/admin/index.html', 'utf8');
+    // Admin đã tách thành ES module: quét app.js + mọi tệp apps/admin/js/*.js.
+    const js = ['apps/admin/app.js', ...readdirSync('apps/admin/js').filter(f => f.endsWith('.js')).map(f => 'apps/admin/js/' + f)].map(f => readFileSync(f, 'utf8')).join('\n'), html = readFileSync('apps/admin/index.html', 'utf8');
     assert.doesNotMatch(js, /\b(?:window\.)?(?:prompt|confirm|alert)\(/);
     assert.doesNotMatch(js + html, /style="/);
     assert.doesNotMatch(js, /\{ ifMatch: 1 \}/, 'report dùng revision thật');
@@ -153,5 +154,25 @@ describe('Trang admin', () => {
     assert.match(r.text, /devorbit-admin-theme/);
     assert.doesNotMatch(r.text, /'devorbit-theme'/);
     assert.ok(Buffer.byteLength(r.text) < 1024, 'script chặn vẽ phải rất nhỏ');
+  });
+  test('Admin là ES module: app.js type=module, mọi import được phục vụ (JS, ETag, no-cache), đường dẫn lạ 404', async () => {
+    const html = (await s.api('GET', '/admin')).text;
+    assert.match(html, /<script type="module" src="\/app\.js"><\/script>/);
+    // Đi hết đồ thị import từ /app.js (giải URL tương đối giống trình duyệt).
+    const seen = new Set(), queue = ['/app.js'];
+    while (queue.length) {
+      const p = queue.shift();
+      if (seen.has(p)) continue;
+      seen.add(p);
+      const r = await s.api('GET', p);
+      assert.equal(r.status, 200, p);
+      assert.match(r.headers.get('content-type'), /^text\/javascript/, p);
+      assert.equal(r.headers.get('cache-control'), 'no-cache', p);
+      assert.ok(r.headers.get('etag'), p);
+      for (const m of r.text.matchAll(/^import [^;]+ from '([^']+)';/gm)) queue.push(new URL(m[1], 'http://x' + p).pathname);
+    }
+    const files = readdirSync('apps/admin/js').filter(f => f.endsWith('.js'));
+    assert.equal(seen.size, files.length + 1, 'mọi tệp trong apps/admin/js đều được dùng: ' + [...seen].join(', '));
+    for (const p of ['/admin-js/none.js', '/admin-js/../api/server.js', '/admin-js/%2e%2e/api/server.js']) assert.notEqual((await s.api('GET', p)).status, 200, p);
   });
 });

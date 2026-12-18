@@ -314,6 +314,7 @@ describe('M4.3 bản tải: kiểm link, thu hồi riêng, bật lại', () => {
     assert.doesNotMatch(page.text, /tool-2\.0\.exe/);
     assert.match(page.text, /tool-2\.0-mac\.dmg/);
     assert.match(page.text, /class="btn primary"[^>]*>Tải xuống/); // không còn bản Windows stable
+    assert.doesNotMatch(page.text, /SmartScreen/); // chỉ còn bản macOS => không nhắc SmartScreen
     // kiểm link định kỳ không tự bật lại bản đã thu hồi
     await app.api('POST', `/api/admin/drafts/${id}/check-links`, { token: app.token });
     assert.doesNotMatch((await app.api('GET', '/p/tool/')).text, /tool-2\.0\.exe/);
@@ -324,7 +325,9 @@ describe('M4.3 bản tải: kiểm link, thu hồi riêng, bật lại', () => {
     assert.doesNotMatch((await app.api('GET', '/p/tool/')).text, /tool-2\.0\.exe/);
     const chk = await app.api('POST', `/api/admin/drafts/${id}/check-links`, { token: app.token });
     assert.ok(chk.json.links.every(l => l.state === 'ok'));
-    assert.match((await app.api('GET', '/p/tool/')).text, /Tải cho Windows/);
+    const back = (await app.api('GET', '/p/tool/')).text;
+    assert.match(back, /Tải cho Windows/);
+    assert.match(back, /class="smartscreen"><small>Windows có thể hiện cảnh báo SmartScreen[^<]*Run anyway/); // bản Windows chưa ký số
     const st = (await app.api('GET', `/api/admin/drafts/${id}/links`, { token: app.token })).json.links;
     assert.ok(st.every(l => l.checked_at));
   });

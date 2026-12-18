@@ -29,6 +29,7 @@ const T = {
     gallery: 'Ảnh sản phẩm', platform: 'Nền tảng', version: 'Phiên bản', size: 'Dung lượng', date: 'Ngày', dl: 'Tải', beta: 'Thử nghiệm',
     viaGh: 'Dẫn ra GitHub Releases', shaNote: 'Do chủ sở hữu khai báo — đối chiếu sau khi tải', notProvided: 'Chưa có', downloads: 'Bản tải',
     dlNote: 'Chỉ hiển thị liên kết đã kiểm tra. Nhấp tải không đảm bảo cài đặt thành công trên mọi máy.', tech: 'Công nghệ',
+    smartScreen: 'Windows có thể hiện cảnh báo SmartScreen vì bản tải chưa ký số: bấm “Thông tin thêm” (More info) → “Vẫn chạy” (Run anyway). Nên đối chiếu SHA-256 trước khi chạy.',
     lastUpdate: 'Cập nhật gần nhất', source: 'Mã nguồn', techSpecs: 'Thông số kỹ thuật', pnNext: 'Tiếp theo →', pnPrev: '← Trước',
     tryIt: 'Dùng thử', watch: 'Xem video', otherDl: 'Bản tải khác', otherOs: 'Chọn nền tảng khác', coverOf: n => 'Ảnh bìa ' + n, onPage: 'Mục trong trang',
     tocImages: 'Ảnh', highlights: 'Lợi ích', intro: 'Giới thiệu', start: 'Bắt đầu', faqShort: 'Hỏi đáp', getStarted: 'Cách bắt đầu',
@@ -52,6 +53,7 @@ const T = {
     gallery: 'Screenshots', platform: 'Platform', version: 'Version', size: 'Size', date: 'Date', dl: 'Download', beta: 'Beta',
     viaGh: 'Hosted on GitHub Releases', shaNote: 'Declared by the owner — verify after downloading', notProvided: 'Not provided', downloads: 'Downloads',
     dlNote: 'Only checked links are shown. A download does not guarantee it installs on every machine.', tech: 'Tech stack',
+    smartScreen: 'Windows SmartScreen may warn because the build is not code-signed: click “More info” → “Run anyway”. Check the SHA-256 before running it.',
     lastUpdate: 'Last update', source: 'Source code', techSpecs: 'Technical specs', pnNext: 'Next →', pnPrev: '← Previous',
     tryIt: 'Try it', watch: 'Watch video', otherDl: 'Other downloads', otherOs: 'Other platforms', coverOf: n => 'Cover of ' + n, onPage: 'On this page',
     tocImages: 'Screenshots', highlights: 'Highlights', intro: 'Overview', start: 'Get started', faqShort: 'FAQ', getStarted: 'Getting started',
@@ -422,7 +424,7 @@ function downloadsBlock(downloads, t) {
   return `<section id="tai" aria-labelledby="tai-h"><h2 id="tai-h">${t.downloads}</h2>
     <div class="table-wrap"><table><thead><tr><th scope="col">${t.platform}</th><th scope="col">${t.version}</th><th scope="col">${t.size}</th><th scope="col">${t.date}</th><th scope="col">${t.dl}</th><th scope="col">SHA-256</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p><small>${t.dlNote}</small></p></section>`;
+    <p><small>${t.dlNote}</small></p>${downloads.some(d => d.os === 'windows') ? `<p class="smartscreen"><small>${t.smartScreen}</small></p>` : ''}</section>`;
 }
 
 // Thông số kỹ thuật: bảng ngắn từ dữ liệu đã duyệt (nền tảng, công nghệ, phiên bản, mã nguồn).

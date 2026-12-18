@@ -137,7 +137,7 @@ Cấu hình trong `.env` (mẫu không bí mật: `.env.example`; `npm start`/`n
 | R15 | Đã đóng | Workflow mới đã chạy xanh trên GitHub (2026-12-18) |
 | R3, R12, R13 | P2 | Thiết bị thật, trình đọc màn hình, cảm ứng thật: NOT RUN |
 | R6 | P2 | GoatCounter chưa đối chiếu số liệu |
-| R4 | P2 | Bản tải chưa ký số (SmartScreen) |
+| R4 | P2 | Bản tải chưa ký số (SmartScreen) — đã có hướng dẫn trên trang |
 | R11 | P2 | Nhánh `gh-pages` chứa ảnh (~15 MB) |
 | R16 | P3 | Log stderr không tự xoay vòng |
 

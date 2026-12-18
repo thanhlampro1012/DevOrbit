@@ -71,13 +71,13 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 371/371 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6) |
+| `npm test` | 372/372 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6) |
 | `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 58 tệp, quét bí mật repo, media --check, unit 371/371, trình duyệt Edge 836/836, artifact, quét |
+| `npm run ci` | ĐẠT. Gồm lint 69 tệp, quét bí mật repo, media --check, unit 372/372, trình duyệt Edge 836/836, artifact, quét |
 | `PW_BROWSER=firefox npm run test:browser` | 833/833 |
 | `PW_BROWSER=webkit npm run test:browser` | 833/833 trên Windows |
 | `npm run drill` | ĐẠT: 11 kịch bản (thêm release chạy thử, status, backup-copy, retention, khôi phục sau mất ổ) (`dist/drill/<thời điểm>/drill.log`) |
-| GitHub Actions (Linux) | **XANH** trên `ec4e554` (2026-12-18): ci node 24 + 26, Firefox, WebKit; workflow `link-check` success |
+| GitHub Actions (Linux) | **XANH** trên `5264c07` (2026-12-18): ci node 24 + 26, Firefox, WebKit; workflow `link-check` success |
 
 ## Tích hợp thật
 
@@ -97,7 +97,7 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 - Trình đọc màn hình (NVDA / VoiceOver).
 - Cảm ứng thật trên Kanban của admin.
 - Mạng chậm thật. Hiện chỉ mô phỏng 3G.
-- Cảnh báo SmartScreen khi chạy bản tải trên máy Windows khác.
+- Cảnh báo SmartScreen khi chạy bản tải trên máy Windows khác (trang đã có hướng dẫn "More info → Run anyway").
 
 ## Giới hạn production
 

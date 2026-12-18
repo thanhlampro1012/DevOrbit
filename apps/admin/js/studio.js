@@ -1,0 +1,355 @@
+// DevOrbit · Admin · tab Studio (Q10 Q11 Q20): soạn, duyệt, bản sửa, chia sẻ, chiến dịch, media, link
+import { $, $$, api, BACKUP, icon, esc, when, LOADING, emptyHtml, failHtml, req, flash, ask, confirmAsk, view, writeHash, render, wide, fld, updateCounter, bindCounters } from './core.js';
+
+// ==================== STUDIO (Q10 Q11 Q20) ====================
+export const DRAFT_STATUS = { published: 'Đang công khai', changed: 'Có sửa chưa duyệt', draft: 'Nháp' };
+export const SECTIONS = [['basic', 'Cơ bản & SEO'], ['media', 'Video & Media'], ['tech', 'Kỹ thuật'], ['en', 'Tiếng Anh'], ['publish', 'Xuất bản & chia sẻ']];
+export let editing = null; // { id, rev, content, slug, summary }
+export async function renderStudio(el) {
+  const drafts = api.drafts = await req('GET', '/drafts');
+  if (view.d && !drafts.some(d => d.id === view.d)) view.d = '';
+  el.innerHTML = `
+    <div class="page-head"><h1>Studio nội dung</h1><button type="button" id="exportSite">Xuất toàn bộ site tĩnh</button></div>
+    <section class="card"><div class="toolbar">
+      <div class="field grow"><label for="draftPick">Bản nháp</label><select id="draftPick" aria-describedby="draftPickH">
+        <option value="">— Chọn bản nháp (${drafts.length}) —</option>${drafts.map(d =>
+          `<option value="${esc(d.id)}"${d.id === view.d ? ' selected' : ''}>${esc(d.name)} · ${esc(d.slug)} · ${DRAFT_STATUS[d.status] || d.status}</option>`).join('')}</select>
+        <p class="hint" id="draftPickH">Duyệt tạo revision mới — sửa sau duyệt phải duyệt lại (Q20). Xuất site tĩnh: thư mục mới trong dist/site/, không tự deploy.</p></div></div>
+      <details><summary>${icon('plus')} Tạo bản nháp mới</summary><div class="row">
+        <div class="field grow"><label for="slug">Slug (a-z, 0-9, -)</label><input id="slug" pattern="^[a-z0-9]+(-[a-z0-9]+)*$" maxlength="72"></div>
+        <button type="button" id="newDraft" class="primary">Tạo từ mẫu</button></div></details></section>
+    <div id="editorWrap">${drafts.length ? '' : emptyHtml('Chưa có bản nháp', 'Tạo bản nháp mới từ mẫu ở trên.')}</div>`;
+  $('#draftPick').addEventListener('change', e => { view.d = e.target.value; view.sec = view.sec || ''; writeHash(); openDraft(); });
+  $('#newDraft').addEventListener('click', async () => {
+    const slug = $('#slug').value.trim();
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) { flash('Slug phải dạng a-z, 0-9, -', false); return $('#slug').focus(); }
+    try { const r = await req('POST', '/drafts', { content: null, slug }); flash('Đã tạo bản nháp ' + slug); view.d = r.id; writeHash(); render(); }
+    catch (e2) { flash(e2.message, false); }
+  });
+  $('#exportSite').addEventListener('click', async () => {
+    try { const r = await req('POST', '/site/export', {}); flash(`Đã xuất ${r.files} tệp vào ${r.dir}`); } catch (e2) { flash(e2.message, false); }
+  });
+  if (view.d) await openDraft();
+}
+export async function openDraft() {
+  const wrap = $('#editorWrap');
+  if (!view.d) { editing = null; wrap.innerHTML = ''; return; }
+  wrap.innerHTML = LOADING;
+  const want = view.d;
+  let d;
+  try { d = await req('GET', '/drafts/' + encodeURIComponent(want)); }
+  catch (e) { if (!wrap.isConnected || view.d !== want) return; wrap.innerHTML = failHtml(e.message); $('[data-retry]', wrap).addEventListener('click', openDraft); return; }
+  // Trong lúc chờ mạng, tab Studio có thể đã vẽ lại hoặc chủ đã chọn bản nháp khác: bỏ kết quả cũ
+  // (trước đây ghi vào khung đã tách khỏi trang rồi $('#editor') = null => lỗi JS, CI đỏ 26dd382).
+  if (!wrap.isConnected || view.d !== want) return;
+  const sum = api.drafts.find(x => x.id === d.id) || {};
+  editing = { id: d.id, rev: d.revision, content: d.content || {}, slug: d.slug, summary: sum, media: d.media || [], published: (d.revisions || []).some(r => r.state === 'published') };
+  const c = editing.content, en = c.en || {};
+  const lines = a => (a || []).join('\n');
+  const sec = SECTIONS.some(([k]) => k === view.sec) ? view.sec : 'basic';
+  const panel = (k, html) => `<div role="tabpanel" id="sp-${k}" aria-labelledby="st-${k}"${k === sec ? '' : ' hidden'}>${html}</div>`;
+  wrap.innerHTML = `<section class="card" id="editor" aria-labelledby="edH">
+    <header><h2 id="edH">${esc(c.name || d.slug)} <span class="pill mono">${esc(d.slug)}</span></h2>
+      <span class="badge ${sum.status === 'published' ? 'ok' : sum.status === 'changed' ? 'warn' : ''}">${DRAFT_STATUS[sum.status] || 'Nháp'}</span></header>
+    <div class="subtabs" role="tablist" aria-label="Nhóm trường">${SECTIONS.map(([k, l]) =>
+      `<button type="button" role="tab" id="st-${k}" aria-controls="sp-${k}" aria-selected="${k === sec}" tabindex="${k === sec ? 0 : -1}" data-sec="${k}">${l}</button>`).join('')}</div>
+    ${panel('basic', `<div class="fields two">
+      ${fld('eName', 'Tên sản phẩm', { value: c.name, max: 80 })}${fld('eCat', 'Danh mục', { value: c.category, max: 30 })}
+      ${fld('eSummary', 'Tóm tắt (meta description)', { type: 'textarea', rows: 2, value: c.summary, max: 200, wide: true })}
+      ${fld('eBody', 'Giới thiệu', { type: 'textarea', rows: 6, value: c.body, max: 3000, wide: true, hint: 'Để trống một dòng giữa hai đoạn — dòng trống được giữ nguyên.' })}
+      ${fld('ePlatform', 'Nền tảng', { type: 'select', value: c.platform || 'other', options: [['web', 'Web'], ['windows', 'Windows'], ['game', 'Game'], ['other', 'Khác']] })}
+      ${fld('eStatus', 'Trạng thái', { type: 'select', value: c.status || 'released', options: [['released', 'Đã phát hành'], ['beta', 'Thử nghiệm'], ['in-development', 'Đang phát triển']] })}
+      ${fld('eTone', 'Tông màu trang', { type: 'select', value: c.tone || 'blue', options: [['blue', 'Xanh dương'], ['green', 'Xanh lá'], ['gold', 'Vàng cam'], ['purple', 'Tím'], ['rose', 'Hồng'], ['teal', 'Xanh ngọc']] })}
+      ${fld('eOrder', 'Thứ tự trong danh mục', { type: 'number', value: c.order ?? '', min: 0, hint: 'Số nhỏ đứng trước; trống = cuối' })}
+      <div class="field"><span class="label-like note">Nổi bật</span><label class="check"><input type="checkbox" id="eFeatured" data-f${c.featured === true ? ' checked' : ''}> Hiện ở khu nổi bật trang chủ</label></div>
+      ${fld('eSource', 'Mã nguồn (https)', { type: 'url', value: c.source })}
+      ${fld('eDemo', 'Link dùng thử (https, host cho phép)', { type: 'url', value: c.demo })}
+      ${fld('eDownload', 'Link tải chính (https, host cho phép)', { type: 'url', value: c.download })}
+      ${fld('eDownloadLabel', 'Nhãn nút tải', { value: c.downloadLabel, max: 80 })}
+      ${fld('eCover', 'Ảnh bìa 1600×900 (https)', { type: 'url', value: c.cover, wide: true })}</div>`)}
+    ${panel('media', `<div class="fields two">
+      ${fld('eVideo', 'Video', { value: c.video || c.videoId, hint: 'ID YouTube 11 ký tự hoặc MP4/WebM HTTPS' })}
+      ${fld('ePoster', 'Ảnh poster video (https)', { type: 'url', value: c.poster })}
+      ${fld('eVideoDuration', 'Thời lượng video (giây)', { type: 'number', value: c.videoDuration ?? '', min: 1 })}
+      ${fld('eVideoCaption', 'Chú thích video', { type: 'textarea', rows: 2, value: c.videoCaption, max: 500 })}</div>
+      <h3>Thư viện ảnh</h3><div id="mediaPanel"></div>
+      <div class="fields two"><div class="field"><label for="mUrl">URL ảnh (https, host cho phép)</label><input id="mUrl" type="url"></div>
+        <div class="field"><label for="mDesc">Mô tả ảnh (alt) — bắt buộc</label><input id="mDesc" maxlength="200"></div></div>
+      <div class="row"><button type="button" id="addMedia">${icon('plus')} Thêm ảnh</button></div>`)}
+    ${panel('tech', `<p class="note">Mỗi dòng một mục. Trống = không hiện mục đó trên trang.</p><div class="fields two">
+      ${fld('eStack', 'Công nghệ (≤ 8, mỗi mục ≤ 40 ký tự)', { type: 'textarea', rows: 4, value: lines(c.stack) })}
+      ${fld('eFeatures', 'Tính năng (≤ 6, mỗi dòng ≤ 160)', { type: 'textarea', rows: 4, value: lines(c.features) })}
+      ${fld('eGettingStarted', 'Bắt đầu nhanh (≤ 8 bước)', { type: 'textarea', rows: 4, value: lines(c.gettingStarted) })}
+      ${fld('eRequirements', 'Yêu cầu (≤ 8)', { type: 'textarea', rows: 4, value: lines(c.requirements) })}
+      ${fld('eLimits', 'Giới hạn đã biết (≤ 8)', { type: 'textarea', rows: 4, value: lines(c.limits) })}
+      ${fld('eChangelog', 'Thay đổi (≤ 10)', { type: 'textarea', rows: 4, value: (c.changelog || []).map(x => [x.version || '', x.date || '', x.notes || ''].join(' | ')).join('\n'), hint: 'Mỗi dòng: phiên bản | YYYY-MM-DD | ghi chú (có thể bỏ phiên bản)' })}
+      ${fld('eFaq', 'Hỏi đáp (≤ 10)', { type: 'textarea', rows: 6, value: faqText(c.faq), wide: true, hint: 'Mỗi mục: dòng đầu là câu hỏi, các dòng sau là trả lời; cách mục bằng một dòng trống.' })}
+      ${fld('eDownloads', 'Bản tải', { type: 'textarea', rows: 3, value: (c.downloads || []).map(x => [x.os, x.arch, x.version, x.channel || 'stable', x.url, x.sha256 || ''].join(', ')).join('\n'), wide: true, placeholder: 'windows, x64, 1.0.0, stable, https://github.com/o/r/releases/download/v1.0.0/app.exe', hint: 'Mỗi dòng: os, arch, phiên bản, kênh (stable/beta), URL, SHA-256 (tùy chọn)' })}</div>`)}
+    ${panel('en', `<p class="note">Bản dịch cho trang /en/. Ô trống = dùng chữ tiếng Việt. URL, ảnh, trạng thái dùng chung bản gốc.</p><div class="fields two">
+      ${fld('enName', 'Name', { value: en.name, max: 80 })}${fld('enCat', 'Category', { value: en.category, max: 30 })}
+      ${fld('enSummary', 'Summary', { type: 'textarea', rows: 2, value: en.summary, max: 200, wide: true })}
+      ${fld('enBody', 'About', { type: 'textarea', rows: 6, value: en.body, max: 3000, wide: true })}
+      ${fld('enVideoCaption', 'Video caption', { type: 'textarea', rows: 2, value: en.videoCaption, max: 500 })}
+      ${fld('enStack', 'Stack (mỗi dòng)', { type: 'textarea', rows: 3, value: lines(en.stack) })}
+      ${fld('enFeatures', 'Features (mỗi dòng)', { type: 'textarea', rows: 4, value: lines(en.features) })}
+      ${fld('enGettingStarted', 'Getting started (mỗi dòng)', { type: 'textarea', rows: 4, value: lines(en.gettingStarted) })}
+      ${fld('enRequirements', 'Requirements (mỗi dòng)', { type: 'textarea', rows: 3, value: lines(en.requirements) })}
+      ${fld('enLimits', 'Known limits (mỗi dòng)', { type: 'textarea', rows: 3, value: lines(en.limits) })}
+      ${fld('enMedia', 'Mô tả ảnh (theo thứ tự thư viện)', { type: 'textarea', rows: 3, value: lines(en.media), hint: 'Dòng 1 = ảnh 1… ' + editing.media.map((m, i) => `${i + 1}: ${m.description || ''}`).join(' · ').slice(0, 300) })}
+      ${fld('enChangelog', 'Changelog notes (theo thứ tự mục thay đổi)', { type: 'textarea', rows: 3, value: lines(en.changelog) })}
+      ${fld('enFaq', 'FAQ', { type: 'textarea', rows: 6, value: faqText(en.faq), wide: true, hint: 'Cùng định dạng mục Hỏi đáp.' })}</div>`)}
+    ${panel('publish', `<div id="comparePanel"></div>
+      <h3>Revision</h3><div id="revList"></div>
+      <h3>Liên kết & bản tải</h3><div id="linkPanel"></div>
+      <h3>Đổi slug</h3><p class="note">URL công khai đổi sau lần duyệt kế; slug cũ đã duyệt tự chuyển hướng 301.</p>
+      <div class="row"><div class="field grow"><label for="newSlug">Slug mới</label><input id="newSlug" placeholder="slug-moi" maxlength="72"></div><button type="button" id="renameDraft">Đổi slug</button></div>
+      <h3>Chia sẻ & chiến dịch</h3><p class="note">Chỉ dùng bản đang công khai. DevOrbit không tự đăng bài hay mua quảng cáo.</p>
+      <div class="fields three"><div class="field"><label for="uSource">utm_source</label><input id="uSource" placeholder="facebook" maxlength="40"></div>
+        <div class="field"><label for="uMedium">utm_medium</label><input id="uMedium" placeholder="social, qr" maxlength="40"></div>
+        <div class="field"><label for="uCampaign">utm_campaign</label><input id="uCampaign" placeholder="ra-mat" maxlength="40"></div></div>
+      <div class="row"><button type="button" id="genShare">Tạo caption + QR</button><button type="button" id="saveCampaign">Lưu chiến dịch</button></div>
+      <div id="sharePanel" aria-live="polite"></div><div id="campaignList"></div>`)}
+    <div class="actionbar">
+      <button type="button" id="saveDraft" class="primary">Lưu draft</button>
+      <button type="button" id="previewDraft">Xem trước (không công bố)</button>
+      <button type="button" id="compareDraft">So sánh với bản đang hiển thị</button>
+      <button type="button" id="approveDraft">Duyệt &amp; tạo revision</button>
+      <span class="spacer"></span>
+      <button type="button" id="deleteDraft" class="danger" aria-describedby="deleteWhy">${icon('trash')} Xóa bản nháp</button>
+      <p class="why" id="deleteWhy"></p></div></section>`;
+  const ed = $('#editor');
+  bindCounters(ed);
+  ed.addEventListener('input', backupEditor);
+  ed.addEventListener('change', backupEditor);
+  $('.subtabs', ed).addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) showSec(b.dataset.sec); });
+  $('.subtabs', ed).addEventListener('keydown', e => {
+    const list = $$('[data-sec]', ed), i = list.indexOf(document.activeElement), k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (i < 0 || !k) return;
+    e.preventDefault(); const n = list[(i + k + list.length) % list.length]; n.focus(); showSec(n.dataset.sec);
+  });
+  offerRestore(d);
+  renderMedia(); renderLinks(); renderCampaigns(); renderRevisions(d.revisions || []); deleteState();
+  $('#saveDraft').addEventListener('click', saveDraft);
+  $('#approveDraft').addEventListener('click', approveDraft);
+  $('#deleteDraft').addEventListener('click', deleteDraft);
+  $('#previewDraft').addEventListener('click', () => act(async () => { const r = await req('POST', `/drafts/${editing.id}/preview`, {}); flash('Xem trước: ' + r.previewDir + ' — chưa công bố'); }));
+  $('#compareDraft').addEventListener('click', () => act(async () => {
+    const c2 = await req('GET', `/drafts/${editing.id}/compare`);
+    const show = v => esc(typeof v === 'string' ? v : JSON.stringify(v));
+    $('#comparePanel').innerHTML = '<h3>So sánh</h3>' + (!c2.liveRevision ? '<p class="note">Chưa có bản đang hiển thị — duyệt lần đầu sẽ công khai toàn bộ.</p>'
+      : !c2.draftValid ? `<p class="badge bad">Bản nháp chưa hợp lệ: ${esc(c2.draftError)}</p>`
+      : c2.unchanged ? '<p class="note">Không khác bản đang hiển thị.</p>'
+      : `<div class="table-wrap"><table><thead><tr><th scope="col">Trường</th><th scope="col">Đang hiển thị</th><th scope="col">Bản nháp</th></tr></thead><tbody>${c2.changes.map(x =>
+        `<tr><td>${esc(x.field)}</td><td>${show(x.live)}</td><td>${show(x.draft)}</td></tr>`).join('')}</tbody></table></div>`);
+    showSec('publish'); $('#comparePanel').scrollIntoView({ block: 'nearest' });
+  }));
+  $('#renameDraft').addEventListener('click', () => act(async () => {
+    const cur = await req('GET', '/drafts/' + editing.id);
+    const r = await req('POST', `/drafts/${editing.id}/rename`, { slug: $('#newSlug').value.trim() }, { ifMatch: cur.revision });
+    flash('Đã đổi slug thành ' + r.slug + ' — duyệt lại để áp dụng'); render();
+  }));
+  const utm = () => { const p = { source: $('#uSource').value.trim(), medium: $('#uMedium').value.trim(), campaign: $('#uCampaign').value.trim() }; return p.source || p.medium || p.campaign ? p : null; };
+  $('#genShare').addEventListener('click', async () => {
+    try { const p = utm(); renderShare(await req('GET', `/drafts/${editing.id}/share${p ? '?' + new URLSearchParams(p) : ''}`)); }
+    catch (e2) { $('#sharePanel').innerHTML = ''; flash(e2.message, false); }
+  });
+  $('#saveCampaign').addEventListener('click', () => act(async () => {
+    const r = await req('POST', `/drafts/${editing.id}/campaigns`, { source: $('#uSource').value, medium: $('#uMedium').value, campaign: $('#uCampaign').value });
+    flash(r.duplicate ? 'Chiến dịch đã có sẵn' : 'Đã lưu chiến dịch'); renderCampaigns();
+  }));
+  $('#addMedia').addEventListener('click', () => act(async () => {
+    await req('POST', `/drafts/${editing.id}/media`, { kind: 'image', url: $('#mUrl').value.trim(), description: $('#mDesc').value.trim() });
+    $('#mUrl').value = ''; $('#mDesc').value = '';
+    editing.media = (await req('GET', '/drafts/' + editing.id)).media || []; renderMedia();
+    flash('Đã thêm ảnh — ra public sau lần duyệt kế');
+  }));
+}
+export const act = async fn => { try { await fn(); } catch (e) { flash(e.message, false); } };
+export function showSec(k) {
+  view.sec = k === 'basic' ? '' : k; writeHash(true);
+  $$('#editor [data-sec]').forEach(b => { const on = b.dataset.sec === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+  $$('#editor [role=tabpanel]').forEach(p => { p.hidden = p.id !== 'sp-' + k; });
+}
+// ---- chuyển đổi trường nhiều dòng ----
+export const faqText = list => (list || []).map(f => `${f.q || ''}\n${f.a || ''}`).join('\n\n');
+export const parseFaq = t => t.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => { const [q, ...a] = b.split('\n'); return { q: q.trim(), a: a.join('\n').trim() }; });
+export const linesOf = id => $('#' + id).value.split('\n').map(s => s.trim()).filter(Boolean);
+export const val = id => $('#' + id).value.trim();
+export const intOrNull = id => { const v = val(id); if (v === '') return null; const n = Number(v); if (!Number.isInteger(n)) throw new Error('Ô "' + $(`label[for="${id}"]`).textContent + '" cần số nguyên'); return n; };
+export function collect() {
+  const changelog = linesOf('eChangelog').map(l => { const [version = '', date = '', ...notes] = l.split('|').map(s => s.trim()); return { version, date, notes: notes.join(' | ') }; });
+  const downloads = linesOf('eDownloads').map(l => {
+    const [os, arch, version, channel, url, sha256] = l.split(',').map(s => s.trim());
+    return { os, arch, version, channel: channel || 'stable', url, ...(sha256 ? { sha256 } : {}) };
+  });
+  const en = {};
+  for (const [k, id] of [['name', 'enName'], ['category', 'enCat'], ['summary', 'enSummary'], ['body', 'enBody'], ['videoCaption', 'enVideoCaption']]) if (val(id)) en[k] = val(id);
+  for (const [k, id] of [['stack', 'enStack'], ['features', 'enFeatures'], ['gettingStarted', 'enGettingStarted'], ['requirements', 'enRequirements'], ['limits', 'enLimits'], ['media', 'enMedia'], ['changelog', 'enChangelog']]) {
+    const l = linesOf(id); if (l.length) en[k] = l;
+  }
+  const enFaq = parseFaq($('#enFaq').value); if (enFaq.length) en.faq = enFaq;
+  return {
+    name: val('eName'), category: val('eCat'), summary: val('eSummary'), body: $('#eBody').value.trim(), // trim 2 đầu, giữ "\n\n" giữa các đoạn
+    platform: $('#ePlatform').value, status: $('#eStatus').value, tone: $('#eTone').value, featured: $('#eFeatured').checked,
+    order: intOrNull('eOrder'), source: val('eSource'), demo: val('eDemo'), download: val('eDownload'), downloadLabel: val('eDownloadLabel'), cover: val('eCover'),
+    video: val('eVideo'), videoId: '', poster: val('ePoster'), videoDuration: intOrNull('eVideoDuration'), videoCaption: val('eVideoCaption'),
+    stack: linesOf('eStack'), features: linesOf('eFeatures'), gettingStarted: linesOf('eGettingStarted'), requirements: linesOf('eRequirements'), limits: linesOf('eLimits'),
+    faq: parseFaq($('#eFaq').value), changelog, downloads,
+    en: Object.keys(en).length ? en : null // null = bỏ bản dịch (undefined sẽ bị merge giữ bản cũ)
+  };
+}
+export async function saveDraft() {
+  if (!editing) return;
+  const cur = editing;
+  let content;
+  try { content = collect(); } catch (e) { return flash(e.message, false); }
+  try {
+    const r = await req('PATCH', '/drafts/' + cur.id, { content }, { ifMatch: cur.rev });
+    localStorage.removeItem(BACKUP + cur.id);
+    flash('Đã lưu draft (revision ' + r.revision + ') — cần duyệt lại nếu đã công khai');
+    await render();
+  } catch (e) {
+    backupEditor();
+    flash(e.status === 409 ? 'Bản nháp đã được sửa ở nơi khác — KHÔNG ghi đè. Nội dung của bạn được giữ trên máy này: chọn lại bản nháp để xem bản mới và khôi phục phần của bạn.' : e.message, false);
+  }
+}
+export async function approveDraft() {
+  if (!editing) return;
+  try {
+    // duyệt đúng bản đang xem; nơi khác vừa sửa => 409, không duyệt nhầm nội dung chưa xem
+    const r = await req('POST', `/drafts/${editing.id}/approve`, {}, { ifMatch: editing.rev });
+    const bad = (r.links || []).filter(l => l.state !== 'ok');
+    flash('Revision ' + r.revisionId + ' đã duyệt.' + (bad.length ? ` ${bad.length} link lỗi/thu hồi bị ẩn ở trang public.` : '')
+      + (r.linkChecker && !r.linkChecker.verified ? ' (Kiểm link: giả lập/chưa xác minh)' : ''), !bad.length);
+    render();
+  } catch (e) { flash(e.status === 409 ? 'Bản nháp đã đổi ở nơi khác — chọn lại bản nháp, xem bản mới rồi mới duyệt.' : e.message, false); }
+}
+export function deleteState() {
+  const b = $('#deleteDraft'), why = $('#deleteWhy');
+  if (!b) return;
+  const n = editing.summary.campaigns || 0;
+  const reason = editing.published ? 'Không xóa được: bản nháp đang công khai — bấm "Rút" ở mục Revision (tab Xuất bản) trước.'
+    : n ? `Không xóa được: còn ${n} chiến dịch — xóa chiến dịch ở tab Xuất bản trước.` : '';
+  b.disabled = !!reason;
+  why.textContent = reason || 'Xóa hẳn bản nháp, ảnh và lịch sử revision — không hoàn tác được.';
+}
+export async function deleteDraft() {
+  if (!editing) return;
+  const { id, slug } = editing;
+  const a = await ask({ title: 'Xóa bản nháp «' + slug + '»?', ok: 'Xóa vĩnh viễn', danger: true, text: 'Xóa bản nháp, thư viện ảnh và lịch sử revision. Không hoàn tác được.',
+    fields: [{ name: 'confirm', label: `Gõ "${slug}" để xác nhận`, required: true, validate: v => v === slug ? '' : 'Chưa khớp slug' }] });
+  if (!a) return;
+  try {
+    await req('DELETE', '/drafts/' + id, null, { ifMatch: editing.rev });
+    localStorage.removeItem(BACKUP + id);
+    flash('Đã xóa bản nháp ' + slug); view.d = ''; editing = null; writeHash(true); render();
+  } catch (e) { flash(e.status === 409 && /phiên bản/i.test(e.message) ? 'Bản nháp đã đổi ở nơi khác — chọn lại rồi thử xóa.' : e.message, false); }
+}
+// ---- sao lưu cục bộ khi đang sửa (Q09): mọi trường có data-f ----
+export const editorFields = () => $$('#editor [data-f]');
+export function backupEditor() {
+  if (!editing) return;
+  const v = {}; for (const x of editorFields()) v[x.id] = x.type === 'checkbox' ? x.checked : x.value;
+  localStorage.setItem(BACKUP + editing.id, JSON.stringify({ at: new Date().toISOString(), rev: editing.rev, v }));
+}
+export function offerRestore(d) {
+  $('#restoreBar')?.remove();
+  let b; try { b = JSON.parse(localStorage.getItem(BACKUP + d.id) || 'null'); } catch { b = null; }
+  if (!b?.v) return;
+  const same = editorFields().every(x => !(x.id in b.v) || String(x.type === 'checkbox' ? x.checked : x.value) === String(b.v[x.id]));
+  if (same) { localStorage.removeItem(BACKUP + d.id); return; }
+  const bar = document.createElement('div');
+  bar.id = 'restoreBar'; bar.className = 'card warn'; bar.setAttribute('role', 'alert');
+  bar.innerHTML = `<p>${icon('alert')} Có nội dung chưa lưu trên máy này (${esc(new Date(b.at).toLocaleString('vi-VN'))}, dựa trên revision ${esc(b.rev)}${b.rev !== d.revision ? ' — máy chủ đã có revision ' + esc(d.revision) + ', kiểm tra trước khi lưu' : ''}).</p>
+    <div class="row"><button type="button" id="doRestore" class="primary">Khôi phục vào ô sửa</button><button type="button" id="dropRestore">Bỏ bản sao lưu</button></div>`;
+  $('#editor .subtabs').before(bar);
+  $('#doRestore').addEventListener('click', () => {
+    for (const x of editorFields()) if (x.id in b.v) { if (x.type === 'checkbox') x.checked = b.v[x.id]; else { x.value = b.v[x.id]; updateCounter(x); } }
+    bar.remove(); flash('Đã khôi phục — kiểm tra rồi bấm Lưu');
+  });
+  $('#dropRestore').addEventListener('click', () => { localStorage.removeItem(BACKUP + d.id); bar.remove(); });
+}
+export function renderRevisions(revs) {
+  $('#revList').innerHTML = revs.length ? `<ul class="plain">${revs.map(r => `<li><span class="badge ${r.state === 'published' ? 'ok' : ''}">${esc(r.state)}</span>
+    <span class="sha">${esc(String(r.content_hash || '').slice(0, 12))}</span><span class="note">duyệt ${when(r.approved_at)}</span>
+    ${r.state === 'published' ? `<button type="button" class="sm" data-export="${esc(r.id)}">Xuất tĩnh</button><button type="button" class="sm danger" data-withdraw="${esc(r.id)}">Rút</button>`
+      : `<button type="button" class="sm" data-restore="${esc(r.id)}">Khôi phục bản này</button>`}</li>`).join('')}</ul>`
+    : emptyHtml('Chưa có revision', 'Bấm "Duyệt & tạo revision" để công khai bản này.');
+  $('#revList').onclick = e => act(async () => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.restore) { const r = await req('POST', `/revisions/${b.dataset.restore}/restore`, {}); flash('Đã khôi phục — revision mới ' + r.revisionId + ' đang công khai'); render(); }
+    if (b.dataset.export) { const r = await req('POST', `/revisions/${b.dataset.export}/export`, {}); flash('Đã xuất: ' + r.dir + ' (tĩnh, chỉ dữ liệu công khai)'); }
+    if (b.dataset.withdraw) {
+      if (!await confirmAsk('Rút bản đang công khai?', 'Trang sản phẩm thành 404/410; giữ lịch sử để khôi phục sau (Q20).', 'Rút')) return;
+      await req('POST', `/revisions/${b.dataset.withdraw}/withdraw`, {}); flash('Đã rút revision — giữ lịch sử để khôi phục'); render();
+    }
+  });
+}
+export function svgDataUrl(svg) {
+  const bytes = new TextEncoder().encode(svg);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return 'data:image/svg+xml;base64,' + btoa(bin);
+}
+export function renderShare(s) {
+  const qr = svgDataUrl(s.qrSvg);
+  $('#sharePanel').innerHTML = `
+    ${s.localOnly ? '<p class="badge bad">URL đang là địa chỉ máy cục bộ — đặt PUBLIC_BASE_URL trước khi in QR.</p>' : ''}
+    <p>Đích: <code>${esc(s.target)}</code> <button type="button" class="sm" data-copy="${esc(s.target)}">Sao chép</button></p>
+    <div class="qr"><figure><img src="${qr}" alt="Mã QR tới ${esc(s.target)}" width="200" height="200">
+        <figcaption><a href="${qr}" download="qr.svg">Tải QR (SVG)</a></figcaption></figure>
+      <div class="caps">${s.captions.map((c, i) => `<div class="field"><label for="cap${i}">${esc(c.label)} · ${c.length} ký tự</label>
+        <textarea id="cap${i}" rows="${c.kind === 'short' ? 3 : 7}" readonly>${esc(c.text)}</textarea>
+        <button type="button" class="sm" data-copy="${esc(c.text)}">Sao chép</button></div>`).join('')}</div></div><p class="note">${esc(s.note)}</p>`;
+  $$('#sharePanel [data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); flash('Đã sao chép'); }
+    catch { flash('Trình duyệt chặn sao chép — chọn và copy thủ công', false); }
+  }));
+}
+export async function renderCampaigns() {
+  const id = editing.id, box = $('#campaignList');
+  let list;
+  try { list = await req('GET', `/drafts/${id}/campaigns`); } catch (e) { box.innerHTML = failHtml(e.message); $('[data-retry]', box).onclick = renderCampaigns; return; }
+  if (!editing || editing.id !== id) return;
+  editing.summary.campaigns = list.length; deleteState();
+  box.innerHTML = list.length ? `<h4>Chiến dịch đã lưu</h4><ul class="plain">${list.map(c => `<li><span class="pill">${esc(c.source)} / ${esc(c.medium)} / ${esc(c.campaign)}</span>
+    ${c.url ? `<code>${esc(c.url)}</code>` : ''}${c.live ? '' : ' <span class="note">(chưa công khai)</span>'}
+    <button type="button" class="sm danger" data-delcmp="${esc(c.id)}">Xóa</button></li>`).join('')}</ul>` : '';
+  box.onclick = e => { const b = e.target.closest('[data-delcmp]'); if (b) act(async () => { await req('DELETE', '/campaigns/' + b.dataset.delcmp); renderCampaigns(); }); };
+}
+export function renderMedia() {
+  const box = $('#mediaPanel'), media = editing.media;
+  box.innerHTML = media.length ? `<ul class="thumbs">${media.map(m => `<li>${m.kind === 'image'
+    ? `<img src="${esc(m.url)}" alt="${esc(m.description || '')}" loading="lazy" decoding="async" width="320" height="180">` : `<span class="pill">${esc(m.kind)}</span>`}
+    <div class="cap"><span>${esc(m.description || '(không mô tả)')}</span><button type="button" class="sm danger" data-delmedia="${esc(m.id)}" aria-label="Xóa ảnh ${esc(m.description || m.url)}">${icon('trash')} Xóa</button></div></li>`).join('')}</ul>`
+    : emptyHtml('Chưa có ảnh', 'Ưu tiên ảnh màn hình thật, có mô tả.');
+  $$('img', box).forEach(img => img.addEventListener('error', () => { img.alt = 'Không tải được ảnh: ' + img.alt; img.classList.add('img-fail'); }, { once: true }));
+  box.onclick = e => {
+    const b = e.target.closest('[data-delmedia]');
+    if (b) act(async () => { await req('DELETE', '/media/' + b.dataset.delmedia); editing.media = editing.media.filter(m => m.id !== b.dataset.delmedia); renderMedia(); flash('Đã xóa ảnh khỏi thư viện'); });
+  };
+}
+export async function renderLinks() {
+  const id = editing.id, box = $('#linkPanel');
+  let data;
+  try { data = await req('GET', `/drafts/${id}/links`); } catch (e) { box.innerHTML = failHtml(e.message); $('[data-retry]', box).onclick = renderLinks; return; }
+  const label = { ok: 'ok', broken: 'hỏng', revoked: 'đã thu hồi', unchecked: 'chờ kiểm' };
+  box.innerHTML = `<p class="note">Bộ kiểm: ${esc(data.checker.name)}${data.checker.verified ? '' : ' · chưa xác minh trên mạng thật'}</p>
+    ${data.links.length ? `<ul class="plain">${data.links.map(l => `<li><span class="pill">${esc(l.kind)}</span>
+      <span class="badge ${l.state === 'ok' ? 'ok' : l.state === 'unchecked' ? '' : 'bad'}">${esc(label[l.state] || l.state)}</span> <span class="mono">${esc(l.url)}</span>
+      <span class="note">${esc(l.note || '')} · ${when(l.checked_at)}</span>
+      ${l.state === 'revoked' ? `<button type="button" class="sm" data-unrevoke="${esc(l.url)}">Bật lại</button>` : `<button type="button" class="sm danger" data-revoke="${esc(l.url)}">Gỡ link này</button>`}</li>`).join('')}</ul>`
+      : emptyHtml('Chưa có link', 'Duyệt hoặc bấm Kiểm tra link.')}
+    <button type="button" id="checkLinks">Kiểm tra link ngay</button>`;
+  box.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    act(async () => {
+      if (b.dataset.revoke) await req('POST', `/drafts/${id}/links/revoke`, { url: b.dataset.revoke });
+      else if (b.dataset.unrevoke) await req('POST', `/drafts/${id}/links/restore`, { url: b.dataset.unrevoke });
+      else if (b.id === 'checkLinks') await req('POST', `/drafts/${id}/check-links`, {});
+      renderLinks();
+    });
+  };
+}

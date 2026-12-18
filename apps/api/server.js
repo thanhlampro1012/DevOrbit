@@ -32,6 +32,8 @@ export const withdrawLedgerPath = dbFile => dbFile + '.withdrawn.jsonl';
 
 // UI quản trị (SPA tĩnh) nằm ở apps/admin; trang công khai ở apps/public — chỉ dữ liệu đã duyệt mới ra public.
 const ADMIN_DIR = fileURLToPath(new URL('../admin/', import.meta.url));
+// Module của Admin (apps/admin/js/*.js) phục vụ tại /admin-js/<tên>.js — danh sách cố định lúc khởi động, không nhận đường dẫn tùy ý.
+const ADMIN_MODULES = Object.fromEntries(readdirSync(join(ADMIN_DIR, 'js')).filter(f => /^[a-z-]+\.js$/.test(f)).map(f => ['/admin-js/' + f, [join(ADMIN_DIR, 'js'), f]]));
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const PUBLIC_ASSETS = ['public.css', 'public.js', 'theme.js'];
 
@@ -1426,7 +1428,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
         // Trang công khai: CSS/JS tăng cường. Trang chủ "/" là danh mục công khai (route ở trên).
         const STATIC = {
           '/admin': [ADMIN_DIR, 'index.html'], '/admin/': [ADMIN_DIR, 'index.html'],
-          '/app.js': [ADMIN_DIR, 'app.js'], '/app.css': [ADMIN_DIR, 'app.css'], '/admin-theme.js': [ADMIN_DIR, 'theme.js'],
+          '/app.js': [ADMIN_DIR, 'app.js'], '/app.css': [ADMIN_DIR, 'app.css'], '/admin-theme.js': [ADMIN_DIR, 'theme.js'], ...ADMIN_MODULES,
           '/public.js': [PUBLIC_DIR, 'public.js'], '/theme.js': [PUBLIC_DIR, 'theme.js'], '/public.css': [PUBLIC_DIR, 'public.css']
         };
         if (method === 'GET' && STATIC[path]) {
@@ -1446,11 +1448,11 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
                 ? "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:" + adminImgHosts + "; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
                 : "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" + adminImgHosts + "; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
               : "default-src 'none'";
-            // Admin: luôn hỏi lại (no-cache + ETag) để bản sửa có hiệu lực ngay; public: cache 5 phút.
+            // Admin (kể cả module apps/admin/js): luôn hỏi lại (no-cache + ETag) để bản sửa có hiệu lực ngay; public: cache 5 phút.
             // ?v= khớp hash hiện tại => nội dung bất biến theo URL, cache dài; khác/không có => 5 phút như cũ.
             const pinned = dir === PUBLIC_DIR && url.searchParams.get('v') === createHash('sha256').update(f.body).digest('hex').slice(0, 8);
-            const head = { 'Content-Type': ctype, 'Cache-Control': dir === ADMIN_DIR ? 'no-cache' : pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=300', ETag: f.etag,
-              'Content-Security-Policy': csp, 'Referrer-Policy': dir === ADMIN_DIR && !gis ? 'no-referrer' : 'strict-origin-when-cross-origin', ...SEC,
+            const head = { 'Content-Type': ctype, 'Cache-Control': dir.startsWith(ADMIN_DIR) ? 'no-cache' : pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=300', ETag: f.etag,
+              'Content-Security-Policy': csp, 'Referrer-Policy': dir.startsWith(ADMIN_DIR) && !gis ? 'no-referrer' : 'strict-origin-when-cross-origin', ...SEC,
               ...(gis ? { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' } : {}) };
             if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, head); return res.end(); }
             res.writeHead(200, head);

@@ -26,12 +26,12 @@
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
 - **Test trên máy (Windows, Node v26.14.0):**
-  - `npm test`: 371/371 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`; Pha 4 `pha4`; Pha 5 `pha5`; Pha 6 `pha6`).
-  - `npm run ci` đạt: lint 58 tệp, quét bí mật, media --check, unit 371/371, trình duyệt Edge 836/836, artifact, quét. `npm run drill` đạt 11 kịch bản.
+  - `npm test`: 372/372 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`; Pha 4 `pha4`; Pha 5 `pha5`; Pha 6 `pha6`).
+  - `npm run ci` đạt: lint 69 tệp, quét bí mật, media --check, unit 372/372, trình duyệt Edge 836/836, artifact, quét. `npm run drill` đạt 11 kịch bản.
   - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 833/833. Chạy riêng một bước: `PW_ONLY=run_pha7_matrix`.
   - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
-- **CI trên GitHub Actions XANH** trên `ec4e554` (mới nhất; 4/4 job, kể cả WebKit Linux). R1 đã đóng: `wait_until` trước bị CSP của WebKit chặn nên không chờ.
+- **CI trên GitHub Actions XANH** trên `5264c07` (mới nhất; 4/4 job, kể cả WebKit Linux). R1 đã đóng: `wait_until` trước bị CSP của WebKit chặn nên không chờ.
 - **Issue GitHub:** #1 (Google) và #3 (Pages) đã đóng. Còn mở #2: quét QR bằng điện thoại thật.
 
 ## 3. Cách đăng bản mới lên Pages
@@ -51,13 +51,14 @@ Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local P
 - **Admin (Pha 5):** CSP `style-src 'self'` không cho thuộc tính `style` nội tuyến — dùng class hoặc CSSOM (`el.style.width = …`). Mọi câu hỏi dùng `ask()` (`<dialog>`), không dùng `prompt()/confirm()` (test `pha5.test.js` chặn).
 - **Log (Pha 6):** `logEvent()` ghi JSON ra **stderr** (stdout của CLI là kết quả JSON — đừng đổi). Sự kiện từ `audit()` tự ánh xạ; mã phiên trong `auth.*` chỉ ghi 8 ký tự. `APP_MODE=test` tắt log; test dùng `setLogSink`.
 - **Theme:** khi thêm màu viết cứng cho nền tối trong `public.css`, thêm luật `[data-theme="light"]` tương ứng. Test sẽ kiểm tương phản AA ở cả hai chế độ.
-- **Theme Admin:** `apps/admin/theme.js` (phục vụ ở `/admin-theme.js`, chặn trong `<head>`) đặt `data-theme` trước lần vẽ đầu. Đổi khóa/quy tắc theme trong `app.js` thì sửa cả tệp này.
+- **Theme Admin:** `apps/admin/theme.js` (phục vụ ở `/admin-theme.js`, chặn trong `<head>`) đặt `data-theme` trước lần vẽ đầu. Đổi khóa/quy tắc theme trong `js/core.js` thì sửa cả tệp này.
+- **Admin là ES module:** `apps/admin/app.js` (`<script type="module">`) chỉ còn đăng nhập + khởi động. Tiện ích chung ở `apps/admin/js/core.js`; mỗi tab một tệp `apps/admin/js/<tab>.js`, phục vụ tại `/admin-js/<tab>.js` (server tự đăng ký mọi tệp `[a-z-]+.js` trong thư mục lúc khởi động ⇒ thêm tệp mới thì khởi động lại). Thêm tab: viết `renderX` trong tệp mới, đăng ký vào `RENDER` ở `app.js`, khai báo trong `TABS` ở `core.js`.
 - **Minify:** `packages/domain/minify.js` giữ nguyên dòng trong template literal nhiều dòng; không đổi tên biến. Thêm cú pháp lạ vào `apps/public/*.js` thì chạy `tests/pha4.test.js`.
 - **Chưa kiểm trên thiết bị thật:**
   - quét QR bằng điện thoại;
   - Safari thật;
   - trình đọc màn hình;
-  - cảnh báo SmartScreen khi chạy bản tải trên máy Windows khác.
+  - cảnh báo SmartScreen khi chạy bản tải trên máy Windows khác (trang sản phẩm đã có hướng dẫn "More info → Run anyway").
 
 ## 5. Bước tiếp theo (chờ chủ dự án)
 
@@ -66,7 +67,5 @@ Danh sách việc chỉ chủ dự án làm được: `planning/OWNER-TODO.md`.
 1a. Sau Pha 1: đăng nhập Google một lần ở `http://localhost:4173/admin` để xác nhận JWKS với Google thật (R8). Phiên cũ đã bị vô hiệu khi lên migration v7, nên cần đăng nhập lại.
 1b. Đã sync thật 2026-12-18 (10/10 repo đạt, R10). Còn: thêm quyền **Dependabot alerts** cho token (mọi repo) và Contents, Pull requests, Checks cho 2 repo private (2 repo demo `r-meal`/`r-pet` đã ngắt 2026-12-18, `ops sync` exit 0).
 2. Chia sẻ link (CV, LinkedIn). Sau vài ngày, xem GoatCounter.
-3. Tùy chọn:
-   - thêm hướng dẫn SmartScreen ("More info → Run anyway") vào mục Bắt đầu của 3 bản tải;
-   - làm ảnh xem trước tiếng Anh cho các trang `/en/`.
+3. Đã xong 2026-12-18: mục Bản tải tự hiện hướng dẫn SmartScreen khi có bản Windows; trang `/en/` đã có ảnh xem trước (`og:image` = ảnh bìa sản phẩm nổi bật).
 4. Khi app ra bản chính thức, đổi trạng thái "Thử nghiệm" thành "Đã phát hành" và cập nhật `downloads`.
