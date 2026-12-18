@@ -164,7 +164,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     // Trước / tiếp theo theo đúng thứ tự trang chủ, quay vòng (chỉ khi có từ 2 sản phẩm).
     const order = catalogOrder(items.map(i => i.pub)), i = order.findIndex(p => p.slug === x.pub.slug), n = order.length;
     const nav = n > 1 && i >= 0 ? { prev: order[(i - 1 + n) % n], next: order[(i + 1) % n] } : {};
-    return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite), lang });
+    return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite), lang, profile: config.siteProfile });
   }
   function buildStaticSite() {
     // Pha 4: bản tĩnh dùng CSS/JS đã minify nhẹ; ?v= tính trên ĐÚNG nội dung được đóng gói. Xong (kể cả lỗi) trả lại
