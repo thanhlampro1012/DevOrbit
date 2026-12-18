@@ -10,7 +10,7 @@ Trạng thái chi tiết theo từng mốc nằm ở `planning/STATUS.md`. Cách
 
 ## Hai phần của DevOrbit
 
-| Phần | Chạy ở đâu | Trạng thái (2026-12-17) |
+| Phần | Chạy ở đâu | Trạng thái (2026-12-18) |
 |---|---|---|
 | **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live). Xem chi tiết bên dưới. |
 | **(b) Admin + API** — "Developer Workbench" (tổng quan, Kanban, lộ trình, agent & report, repo, chất lượng, tài liệu, Studio, thống kê, cài đặt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Chưa đưa lên mạng. Điều kiện nếu muốn đưa lên: xem "Giới hạn production". |
@@ -64,28 +64,28 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 | `node scripts/link-check.mjs --base <URL>` | Kiểm HTTP trang live, `sitemap.xml` và link ngoài công khai (CI chạy hằng tuần) |
 | `node scripts/scan-secrets.mjs` | Quét bí mật trong mọi tệp git theo dõi |
 
-## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, Pha 7)
+## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, sau Pha 7 + dọn dẹp)
 
 Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](planning/QA-PHA7.md). **Chưa production-ready** (Admin/API chưa lên hạ tầng thật — R2; thiết bị thật chưa kiểm).
 
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 369/369 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6) |
+| `npm test` | 371/371 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6) |
 | `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 57 tệp, quét bí mật repo, media --check, unit 369/369, trình duyệt Edge 835/835, artifact, quét |
-| `PW_BROWSER=firefox npm run test:browser` | 832/832 |
-| `PW_BROWSER=webkit npm run test:browser` | 832/832 trên Windows |
+| `npm run ci` | ĐẠT. Gồm lint 58 tệp, quét bí mật repo, media --check, unit 371/371, trình duyệt Edge 836/836, artifact, quét |
+| `PW_BROWSER=firefox npm run test:browser` | 833/833 |
+| `PW_BROWSER=webkit npm run test:browser` | 833/833 trên Windows |
 | `npm run drill` | ĐẠT: 11 kịch bản (thêm release chạy thử, status, backup-copy, retention, khôi phục sau mất ổ) (`dist/drill/<thời điểm>/drill.log`) |
-| GitHub Actions (Linux) | **XANH** trên `ba0f2c9` (2026-12-18): ci node 24 + 26, Firefox, WebKit; workflow `link-check` success |
+| GitHub Actions (Linux) | **XANH** trên `ec4e554` (2026-12-18): ci node 24 + 26, Firefox, WebKit; workflow `link-check` success |
 
 ## Tích hợp thật
 
 | Dịch vụ | Trạng thái |
 |---|---|
-| GitHub (token, chỉ đọc) | PASS (2026-12-16): đọc 22 repo, đồng bộ issue và check-run thật |
+| GitHub (token, chỉ đọc) | PASS (2026-12-18): `npm run ops -- sync` 10/10 repo thật (issue, check-run, commit, PR, release, asset). Token còn thiếu quyền Dependabot alerts (R10) |
 | GitHub App | NOT RUN: chỉ test luồng JWT bằng khóa tự sinh |
-| Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Chưa thử trên domain công khai |
+| Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Từ Pha 1 kiểm chữ ký bằng JWKS: chưa thử lại với Google thật (R8). Chưa thử trên domain công khai |
 | GitHub Pages | PASS: live với 11 sản phẩm VI/EN; bản mới nhất gh-pages `9642853` (2026-12-18): `/p/<slug>/`, `?v=`, kiểm live 18/18 |
 | GoatCounter | Mã đã gắn trên trang live (site `thanhlam`). NOT RUN: chưa đối chiếu số liệu trên bảng GoatCounter (cần chủ dự án đăng nhập) |
 | Bản tải thử (GitHub Releases) | PASS: 3 prerelease, tải lại khớp SHA-256. File chưa ký số |

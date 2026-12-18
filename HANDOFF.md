@@ -11,9 +11,9 @@
 - **(a) Website công khai tĩnh** trên GitHub Pages. Trang này chỉ hiện bản đã được duyệt.
 - **(b) Admin + API** cho chủ sở hữu. Phần này **chỉ chạy trên máy** (`127.0.0.1:4173`), lưu dữ liệu bằng SQLite ở `.local/`, chưa đưa lên mạng.
 
-Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Chưa push Pha 2. Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`. Pha 3: artifact Pages tự chứa ảnh đã duyệt (`assets/`, SHA-256 trong manifest), video ghim commit jsDelivr, URL chuẩn `/p/<slug>/`, `?v=<hash>` cho CSS/JS, meta CSP/referrer, `npm run ops -- check-links` và `smoke --check-external` (đã chạy với mạng thật). Pha 4: `public.js` không còn chặn vẽ (FCP đo được −20…31%), tìm theo công nghệ + chip lọc, nút × và "Hiện tất cả", breadcrumb + JSON-LD, nút chép SHA-256, Lightbox không rác lịch sử + bấm nền để đóng, chế độ `lite` cho máy yếu, minify nhẹ khi build. Pha 5: Admin viết lại thành App Shell "Developer Workbench" (sidebar/thanh tab, Dark Dimmed + Bình minh, khóa theme riêng `devorbit-admin-theme`, icon SVG), đủ 10 khu vực (Tổng quan, Kanban, Lộ trình, Agent & report, Repo, Chất lượng, Tài liệu, Studio, Thống kê, Cài đặt); không còn `prompt()` — chuyển cột/đóng lỗi/xóa dùng `<dialog>` (Esc = hủy, không gửi); Studio sửa đủ trường + bản dịch EN, `body` là textarea giữ đoạn, xóa nháp có If-Match. API mới: tài liệu CRUD (`safeMarkdown`), sửa agent + prompt có phiên bản, trạng thái nháp, cài đặt (Google/phiên/sao lưu). Pha 6: `npm run ops -- backup-copy --dest <ngoài repo>` (verify SHA-256 tại đích), retention `prune --keep N` (giữ bản pre-restore/pre-migrate mới nhất), `release --by` (backup → artifact → duyệt → deploy → smoke → pages chạy thử, không bao giờ push), `ops status`; `GET /api/admin/health` + `/healthz` tối giản; khối cảnh báo ở Tổng quan/Cài đặt (`packages/domain/health.js`); log JSON ra stderr đã che bí mật (`packages/domain/logger.js`); CI quét bí mật repo (`scripts/scan-secrets.mjs`) + `media_variants --check` + upload bằng chứng cross-browser; workflow hằng tuần `link-check.yml` (`scripts/link-check.mjs`); runbook §3.1–3.2 và §10 (5 kịch bản sự cố). Pha 7: nghiệm thu Q01–Q20 (`planning/QA-PHA7.md`, `templates/qa.csv`), ma trận trình duyệt đủ 7 bề rộng × sáng/tối × giảm chuyển động × tắt JS + `/en/` + Admin + forced-colors, sửa lỗi log làm treo server khi stderr là pipe không ai đọc. **Đã push `ba0f2c9` (CI GitHub xanh 4/4) và đăng Pages gh-pages `9642853` ngày 2026-12-18 (live 18/18).** Đã ngắt 2 repo mẫu `r-meal`/`r-pet` (sync exit 0).
+Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`. Pha 3: artifact Pages tự chứa ảnh đã duyệt (`assets/`, SHA-256 trong manifest), video ghim commit jsDelivr, URL chuẩn `/p/<slug>/`, `?v=<hash>` cho CSS/JS, meta CSP/referrer, `npm run ops -- check-links` và `smoke --check-external` (đã chạy với mạng thật). Pha 4: `public.js` không còn chặn vẽ (FCP đo được −20…31%), tìm theo công nghệ + chip lọc, nút × và "Hiện tất cả", breadcrumb + JSON-LD, nút chép SHA-256, Lightbox không rác lịch sử + bấm nền để đóng, chế độ `lite` cho máy yếu, minify nhẹ khi build. Pha 5: Admin viết lại thành App Shell "Developer Workbench" (sidebar/thanh tab, Dark Dimmed + Bình minh, khóa theme riêng `devorbit-admin-theme`, icon SVG), đủ 10 khu vực (Tổng quan, Kanban, Lộ trình, Agent & report, Repo, Chất lượng, Tài liệu, Studio, Thống kê, Cài đặt); không còn `prompt()` — chuyển cột/đóng lỗi/xóa dùng `<dialog>` (Esc = hủy, không gửi); Studio sửa đủ trường + bản dịch EN, `body` là textarea giữ đoạn, xóa nháp có If-Match. API mới: tài liệu CRUD (`safeMarkdown`), sửa agent + prompt có phiên bản, trạng thái nháp, cài đặt (Google/phiên/sao lưu). Pha 6: `npm run ops -- backup-copy --dest <ngoài repo>` (verify SHA-256 tại đích), retention `prune --keep N` (giữ bản pre-restore/pre-migrate mới nhất), `release --by` (backup → artifact → duyệt → deploy → smoke → pages chạy thử, không bao giờ push), `ops status`; `GET /api/admin/health` + `/healthz` tối giản; khối cảnh báo ở Tổng quan/Cài đặt (`packages/domain/health.js`); log JSON ra stderr đã che bí mật (`packages/domain/logger.js`); CI quét bí mật repo (`scripts/scan-secrets.mjs`) + `media_variants --check` + upload bằng chứng cross-browser; workflow hằng tuần `link-check.yml` (`scripts/link-check.mjs`); runbook §3.1–3.2 và §10 (5 kịch bản sự cố). Pha 7: nghiệm thu Q01–Q20 (`planning/QA-PHA7.md`, `templates/qa.csv`), ma trận trình duyệt đủ 7 bề rộng × sáng/tối × giảm chuyển động × tắt JS + `/en/` + Admin + forced-colors, sửa lỗi log làm treo server khi stderr là pipe không ai đọc. **Đã push `ba0f2c9` (CI GitHub xanh 4/4) và đăng Pages gh-pages `9642853` ngày 2026-12-18 (live 18/18).** Đã ngắt 2 repo mẫu `r-meal`/`r-pet` (sync exit 0).
 
-## 2. Trạng thái hiện tại (đã kiểm 2026-12-17)
+## 2. Trạng thái hiện tại (đã kiểm 2026-12-18)
 
 - **Trang live:** <https://thanhlampro1012.github.io/DevOrbit/>
   - Tiếng Việt ở gốc, tiếng Anh dưới `/en/`.
@@ -26,12 +26,12 @@
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
 - **Test trên máy (Windows, Node v26.14.0):**
-  - `npm test`: 369/369 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`; Pha 4 `pha4`; Pha 5 `pha5`; Pha 6 `pha6`).
-  - `npm run ci` đạt: lint 57 tệp, quét bí mật, media --check, unit 369/369, trình duyệt Edge 835/835, artifact, quét. `npm run drill` đạt 11 kịch bản.
-  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 832/832. Chạy riêng một bước: `PW_ONLY=run_pha7_matrix`.
+  - `npm test`: 371/371 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`; Pha 4 `pha4`; Pha 5 `pha5`; Pha 6 `pha6`).
+  - `npm run ci` đạt: lint 58 tệp, quét bí mật, media --check, unit 371/371, trình duyệt Edge 836/836, artifact, quét. `npm run drill` đạt 11 kịch bản.
+  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 833/833. Chạy riêng một bước: `PW_ONLY=run_pha7_matrix`.
   - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
-- **CI trên GitHub Actions XANH** từ `3e466f3` (4/4 job, kể cả WebKit Linux). R1 đã đóng: `wait_until` trước bị CSP của WebKit chặn nên không chờ.
+- **CI trên GitHub Actions XANH** trên `ec4e554` (mới nhất; 4/4 job, kể cả WebKit Linux). R1 đã đóng: `wait_until` trước bị CSP của WebKit chặn nên không chờ.
 - **Issue GitHub:** #1 (Google) và #3 (Pages) đã đóng. Còn mở #2: quét QR bằng điện thoại thật.
 
 ## 3. Cách đăng bản mới lên Pages
@@ -51,6 +51,8 @@ Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local P
 - **Admin (Pha 5):** CSP `style-src 'self'` không cho thuộc tính `style` nội tuyến — dùng class hoặc CSSOM (`el.style.width = …`). Mọi câu hỏi dùng `ask()` (`<dialog>`), không dùng `prompt()/confirm()` (test `pha5.test.js` chặn).
 - **Log (Pha 6):** `logEvent()` ghi JSON ra **stderr** (stdout của CLI là kết quả JSON — đừng đổi). Sự kiện từ `audit()` tự ánh xạ; mã phiên trong `auth.*` chỉ ghi 8 ký tự. `APP_MODE=test` tắt log; test dùng `setLogSink`.
 - **Theme:** khi thêm màu viết cứng cho nền tối trong `public.css`, thêm luật `[data-theme="light"]` tương ứng. Test sẽ kiểm tương phản AA ở cả hai chế độ.
+- **Theme Admin:** `apps/admin/theme.js` (phục vụ ở `/admin-theme.js`, chặn trong `<head>`) đặt `data-theme` trước lần vẽ đầu. Đổi khóa/quy tắc theme trong `app.js` thì sửa cả tệp này.
+- **Minify:** `packages/domain/minify.js` giữ nguyên dòng trong template literal nhiều dòng; không đổi tên biến. Thêm cú pháp lạ vào `apps/public/*.js` thì chạy `tests/pha4.test.js`.
 - **Chưa kiểm trên thiết bị thật:**
   - quét QR bằng điện thoại;
   - Safari thật;
@@ -62,7 +64,7 @@ Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local P
 Danh sách việc chỉ chủ dự án làm được: `planning/OWNER-TODO.md`.
 
 1a. Sau Pha 1: đăng nhập Google một lần ở `http://localhost:4173/admin` để xác nhận JWKS với Google thật (R8). Phiên cũ đã bị vô hiệu khi lên migration v7, nên cần đăng nhập lại.
-1b. Đã sync thật 2026-12-18 (10/10 repo đạt, R10). Còn: thêm quyền **Dependabot alerts** cho token (mọi repo) và Contents, Pull requests, Checks cho 2 repo private; ngắt 2 repo demo `r-meal`/`r-pet` nếu không dùng (đang làm `ops sync` exit 1).
+1b. Đã sync thật 2026-12-18 (10/10 repo đạt, R10). Còn: thêm quyền **Dependabot alerts** cho token (mọi repo) và Contents, Pull requests, Checks cho 2 repo private (2 repo demo `r-meal`/`r-pet` đã ngắt 2026-12-18, `ops sync` exit 0).
 2. Chia sẻ link (CV, LinkedIn). Sau vài ngày, xem GoatCounter.
 3. Tùy chọn:
    - thêm hướng dẫn SmartScreen ("More info → Run anyway") vào mục Bắt đầu của 3 bản tải;

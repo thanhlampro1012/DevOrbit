@@ -234,7 +234,7 @@ Lỗi hay gặp:
 
 ```powershell
 npm run ops -- sync                 # mọi repo đang kết nối
-npm run ops -- sync --repo r-meal   # một repo (id nội bộ, xem tab Repo)
+npm run ops -- sync --repo <id>     # một repo (id nội bộ dạng r-…, xem tab Repo)
 ```
 
 Lệnh in JSON kết quả từng repo và thoát mã 1 nếu có repo không thành công. Chưa có `GITHUB_TOKEN` thì local dùng mock (ghi rõ "giả lập"); prod thì từ chối.

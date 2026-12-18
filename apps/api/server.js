@@ -1426,7 +1426,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
         // Trang công khai: CSS/JS tăng cường. Trang chủ "/" là danh mục công khai (route ở trên).
         const STATIC = {
           '/admin': [ADMIN_DIR, 'index.html'], '/admin/': [ADMIN_DIR, 'index.html'],
-          '/app.js': [ADMIN_DIR, 'app.js'], '/app.css': [ADMIN_DIR, 'app.css'],
+          '/app.js': [ADMIN_DIR, 'app.js'], '/app.css': [ADMIN_DIR, 'app.css'], '/admin-theme.js': [ADMIN_DIR, 'theme.js'],
           '/public.js': [PUBLIC_DIR, 'public.js'], '/theme.js': [PUBLIC_DIR, 'theme.js'], '/public.css': [PUBLIC_DIR, 'public.css']
         };
         if (method === 'GET' && STATIC[path]) {

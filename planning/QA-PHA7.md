@@ -51,8 +51,8 @@ Nhật ký thô nằm ở `dist/pha7/` (không commit — `dist/` bị bỏ qua;
 | GitHub webhook thật | **BLOCKED** | Chưa đặt `GITHUB_WEBHOOK_SECRET` và Admin/API chưa có URL công khai HTTPS để GitHub gọi tới (R2). Đã có contract test HMAC/replay (`tests/webhook.test.js`, 11) |
 | GitHub App | **NOT RUN** | Chưa tạo App (R5); dùng token cá nhân chỉ đọc |
 | GitHub Pages `/` và `/en/` | **PASS** | live 200, `lang=vi` / `lang=en` |
-| Pages: `/p/<slug>/` có `/` cuối | **PASS trên live** (301 `/p/x` → `/p/x/`, `/p/x/` 200, 404 đúng). Sitemap live vẫn dùng URL không `/` — **FAIL trên live, PASS trên artifact mới** (chờ đăng) | `live-check.json`, `release-flow.log` |
-| Pages: cache-busting `?v=` | **FAIL trên live** (bản `aeafbf6` chưa có) · **PASS trên artifact mới** | Hết khi chủ dự án cho đăng Pages |
+| Pages: `/p/<slug>/` có `/` cuối | **PASS trên live** (301 `/p/x` → `/p/x/`, `/p/x/` 200, 404 đúng). Sitemap live dùng `/p/<slug>/` từ khi đăng `9642853` — **PASS trên live** (bản cũ `aeafbf6` FAIL) | `live-check.json`, `release-flow.log` |
+| Pages: cache-busting `?v=` | **PASS trên live** từ khi đăng `9642853` (bản cũ `aeafbf6` FAIL) | Kiểm live 18/18 (§0) |
 | Link tải + SHA-256 | **PASS** 6/6 tệp tải về đủ, SHA-256 khớp trang (EclipseAscension 41.3 MB, HORIZON 36.2 MB, PieWheel Windows + macOS, DesktopPet standalone + lite) | `live-check.json` |
 | Video MP4 | **PASS** 2/2 `200 video/mp4` (eclipse-ascension 6.9 MB, horizon 6.6 MB) | `live-check.json` |
 | GoatCounter | Thẻ đếm có trong HTML live: **PASS** · số liệu trên bảng GoatCounter: **NOT RUN** (cần chủ đăng nhập, R6) | |
@@ -97,11 +97,11 @@ Tổng: 20/20 PASS ở mức tự động/mô phỏng; các phần thiết bị 
 
 - **P1 còn mở — R2:** Admin/API chưa chạy trên hạ tầng HTTPS thật (cookie Secure, proxy, `ADMIN_ORIGIN` chỉ kiểm bằng test). Bàn giao ở dạng **bản cục bộ** + trang công khai tĩnh.
 - Dịch vụ thật chưa xác minh đủ: webhook BLOCKED, GitHub App NOT RUN, Google thật chưa thử lại sau Pha 1, GoatCounter chưa đối chiếu.
-- Trang live là bản `aeafbf6` (trước Pha 3): bản mới đã qua smoke trên staging nhưng **chưa đăng** — chờ chủ dự án.
+- (Đã giải quyết 2026-12-18) Trang live đã lên bản Pha 3–7: gh-pages `9642853`, kiểm live 18/18.
 - Thiết bị thật NOT RUN toàn bộ.
 - Đã kiểm: không có P0; phân quyền (khách / tài khoản khác / chủ / phiên hết hạn) PASS; quy trình khôi phục đã chạy (drill + mất ổ); nội dung công khai chỉ lấy từ **snapshot revision đã duyệt** (migration v4, `tests/api.test.js` Q10: sửa sau duyệt không tự lộ) — không có đường thay đổi nội dung ngoài revision.
 
-Phần **trang công khai tĩnh** đủ điều kiện đăng lại sau khi chủ dự án tự kiểm 5 phút (mục 8).
+Phần **trang công khai tĩnh** đã đăng; chủ dự án nên tự kiểm 5 phút trên điện thoại (mục 9) trước lần đăng kế tiếp.
 
 ## 6. Biến môi trường
 

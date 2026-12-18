@@ -132,4 +132,13 @@ describe('Pha 4 · trang public', () => {
     assert.equal(m, 'a , b{color : red}.x::after{content:"/* giữ */ ;  {";background:url("data:image/svg+xml,%3Csvg  a=\'1\'%3E")}@media (min-width:640px){.y{margin : 0}}');
     assert.equal(minifyJs("  // bỏ\n  var u = 'https://x'; // giữ\n\n  f();\n"), "var u = 'https://x'; // giữ\nf();\n");
   });
+
+  test('minify JS giữ nguyên template literal nhiều dòng (thụt lề, dòng trống, "//" là nội dung)', () => {
+    const src = "  // chú thích có ` lẻ\n  const h = `<ul>\n    <li>a</li>\n\n    // không phải chú thích\n  </ul>`;\n    g(`một dòng`);\n";
+    const m = minifyJs(src);
+    assert.equal(m, "const h = `<ul>\n    <li>a</li>\n\n    // không phải chú thích\n  </ul>`;\ng(`một dòng`);\n");
+    // Kết quả chạy được và chuỗi y hệt bản gốc.
+    const evalH = code => { const o = {}; new Script(code.replace('const h', 'o.h').replace(/g\(.*\);/, '')).runInNewContext({ o }); return o.h; };
+    assert.equal(evalH(m), evalH(src));
+  });
 });

@@ -2,6 +2,7 @@
 // Chỉ làm các phép an toàn tuyệt đối — không đổi tên biến, không viết lại cú pháp:
 //  - CSS: bỏ chú thích /* … */ và khoảng trắng thừa, KHÔNG đụng vào chuỗi trong nháy ("…" / '…', vd. data: URI SVG).
 //  - JS: bỏ dòng chỉ chứa chú thích //, dòng trống và thụt lề đầu dòng (không bỏ // cuối dòng: có thể nằm trong chuỗi URL).
+//    Dòng nằm TRONG template literal nhiều dòng (`…`) giữ nguyên từng ký tự — thụt lề/dòng trống/"//" ở đó là nội dung.
 // Bản dev (máy chủ cục bộ) vẫn phục vụ tệp gốc có chú thích để dễ gỡ lỗi.
 
 // Tách mã CSS thành các đoạn [mã, chuỗi, mã, …]; chú thích bị bỏ ngay khi tách.
@@ -27,8 +28,21 @@ export function minifyCss(src) {
     .replace(/\s*([{};])\s*/g, '$1') // quanh { } ; không bao giờ cần khoảng trắng
     .replace(/;}/g, '}')).join('').trim();
 }
+// Số dấu ` không bị escape trong dòng. Lẻ => dòng mở/đóng một template literal nhiều dòng.
+// Ước lượng thiên về an toàn: nếu đoán nhầm là "đang trong template" thì chỉ giữ nguyên thêm vài dòng, không làm hỏng mã.
+const backticks = l => (l.replace(/\\./g, '').match(/`/g) || []).length;
 export function minifyJs(src) {
-  return String(src).split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n') + '\n';
+  const out = []; let inTpl = false;
+  for (const raw of String(src).split(/\r?\n/)) {
+    const odd = backticks(raw) % 2 === 1;
+    if (inTpl) { out.push(odd ? raw.replace(/\s+$/, '') : raw); if (odd) inTpl = false; continue; }
+    const l = raw.trim();
+    if (!l || l.startsWith('//')) continue; // dòng chú thích: bỏ, không đếm ` trong chú thích
+    // Mở template: phần sau ` (kể cả khoảng trắng cuối dòng) là nội dung => chỉ bỏ thụt lề đầu dòng.
+    if (odd) { out.push(raw.trimStart()); inTpl = true; continue; }
+    out.push(l);
+  }
+  return out.join('\n') + '\n';
 }
 export function minifyAsset(name, src) {
   return name.endsWith('.css') ? minifyCss(src) : name.endsWith('.js') ? minifyJs(src) : String(src);

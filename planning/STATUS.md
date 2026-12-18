@@ -1,6 +1,6 @@
 # Trạng thái
 
-Cập nhật: 2026-12-18 (sau Pha 7: đã push `ba0f2c9`, đã đăng Pages gh-pages `9642853`). **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (CSV: `templates/qa.csv`). Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), Python 3.13, Playwright 1.66, 0 dependency.
+Cập nhật: 2026-12-18 (sau Pha 7 + dọn dẹp: main `ec4e554` CI GitHub xanh; Pages gh-pages `9642853`). **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (CSV: `templates/qa.csv`). Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), Python 3.13, Playwright 1.66, 0 dependency.
 Test tự động chạy trên **dữ liệu giả lập + GitHub mock + SQLite cục bộ**. Tích hợp thật được ghi riêng ở mục "Tích hợp thật" bên dưới.
 Chủ dự án đã xác nhận đăng các mốc M10–M10.6 ("Đăng luôn"). Các mốc M0–M9 chưa được duyệt chính thức.
 
@@ -8,16 +8,16 @@ DevOrbit gồm hai phần: **(a)** website công khai tĩnh trên GitHub Pages (
 
 ## Lệnh chạy lại
 
-| Việc | Lệnh | Kết quả 2026-12-18 (Pha 7) |
+| Việc | Lệnh | Kết quả 2026-12-18 (sau dọn dẹp) |
 |---|---|---|
-| Unit + integration | `npm test` | 369/369 đạt (Pha 1: 29 test bảo mật; Pha 2: contract 18, webhook 11, job bền vững 18; Pha 3: 21; Pha 4: 9; Pha 5: 10; Pha 6: 20; Pha 7: 1 hồi quy log) |
+| Unit + integration | `npm test` | 371/371 đạt (dọn dẹp: +2 — minify giữ template literal, theme Admin trước lần vẽ đầu; Pha 1: 29 test bảo mật; Pha 2: contract 18, webhook 11, job bền vững 18; Pha 3: 21; Pha 4: 9; Pha 5: 10; Pha 6: 20; Pha 7: 1 hồi quy log) |
 | Ảnh WebP | `python scripts/media_variants.py --check` | `variants OK` (exit 0) |
-| Pipeline | `npm run ci` | lint 57 tệp → types (n/a, JS thuần) → quét bí mật repo (sạch, 337 tệp git theo dõi) → media variants OK → unit 369/369 → browser Edge 835/835 → build artifact → quét: **CI ĐẠT** (`dist/ci/2026-12-17T20-07-28-339Z/ci.log`) |
-| Trình duyệt Firefox | `PW_BROWSER=firefox npm run test:browser` | 832/832 (Pha 7; Edge 835 — thêm 3 kiểm tra chỉ Chromium: clipboard, forced-colors) |
-| Trình duyệt WebKit (Windows) | `PW_BROWSER=webkit npm run test:browser` | 832/832 (Pha 7) |
+| Pipeline | `npm run ci` | lint 58 tệp → types (n/a, JS thuần) → quét bí mật repo (sạch, 344 tệp git theo dõi) → media variants OK → unit 371/371 → browser Edge 836/836 → build artifact → quét: **CI ĐẠT** (`dist/ci/2026-12-18T07-19-34-425Z/ci.log`) |
+| Trình duyệt Firefox | `PW_BROWSER=firefox npm run test:browser` | 833/833 (sau dọn dẹp; Edge 836 — thêm 3 kiểm tra chỉ Chromium: clipboard, forced-colors) |
+| Trình duyệt WebKit (Windows) | `PW_BROWSER=webkit npm run test:browser` | 833/833 (sau dọn dẹp) |
 | Diễn tập vận hành | `npm run drill` | **ĐẠT** (Pha 6): 11 kịch bản. Thêm: `release` chạy thử đủ 6 bước + `pushed:false`, `release --push` bị từ chối, `status` không cảnh báo backup/smoke, `backup-copy` SHA khớp + chạy lại không chép trùng + đích trong repo bị chặn, `prune --keep 2` (dry-run không xóa; giữ bản pre-restore/pre-migrate), mất ổ: xóa DB + `backups/` rồi khôi phục từ bản ngoài máy vào thư mục chưa tồn tại — a còn công khai, b vẫn gỡ, sổ gỡ có lại. Trước Pha 6: 6 kịch bản, 22 lệnh CLI thật (backup, migrate ↓↑, artifact, duyệt, deploy, smoke, gỡ, rollback bị chặn, rollback hợp lệ, restore không hồi sinh bản đã gỡ). Tạo 4 tệp backup. Pha 2: đạt với migration v8 ↓↑ |
-| CI GitHub Actions (Linux) | workflow `ci` | **XANH** trên `ba0f2c9` (run 50149917980: ci 24, ci 26, Firefox, WebKit; bằng chứng tải lên cho cả 4 job). Workflow `link-check` run 50150443665 success. Trước đó: XANH từ `3e466f3` (run 50111455913: ci 24, ci 26, Firefox, WebKit đều success). Trước đó đỏ từ `ab12049` vì job WebKit — R1 đã đóng |
-| Kiểm link trang live | `node scripts/link-check.mjs --base https://thanhlampro1012.github.io/DevOrbit/` | **LINK ĐẠT** (chạy thật 2026-12-18): 30 trang trong sitemap, 16 link ngoài, hỏng 0, bị chặn 0. Workflow hằng tuần `link-check` chưa chạy trên GitHub (chưa push): **NOT RUN** |
+| CI GitHub Actions (Linux) | workflow `ci` | **XANH** trên `ec4e554` (mới nhất, 2026-12-18). Trước đó XANH trên `ba0f2c9` (run 50149917980: ci 24, ci 26, Firefox, WebKit; bằng chứng tải lên cho cả 4 job). Workflow `link-check` run 50150443665 success. Trước đó: XANH từ `3e466f3` (run 50111455913: ci 24, ci 26, Firefox, WebKit đều success). Trước đó đỏ từ `ab12049` vì job WebKit — R1 đã đóng |
+| Kiểm link trang live | `node scripts/link-check.mjs --base https://thanhlampro1012.github.io/DevOrbit/` | **LINK ĐẠT** (chạy thật 2026-12-18): 30 trang trong sitemap, 16 link ngoài, hỏng 0, bị chặn 0. Workflow `link-check` trên GitHub: run 50150443665 **success** (2026-12-18) |
 | Trang live | <https://thanhlampro1012.github.io/DevOrbit/> | gh-pages `9642853` (2026-12-18, bản Pha 3–7): 11 sản phẩm VI/EN, `/p/<slug>/`, `?v=`; kiểm live 18/18, link-check 0 hỏng |
 
 ## Bảng mốc
@@ -76,6 +76,7 @@ DevOrbit gồm hai phần: **(a)** website công khai tĩnh trên GitHub Pages (
 | Pha 7 | Kiểm chứng đa thiết bị, nghiệm thu Q01–Q20, bàn giao cuối (chủ dự án giao 2026-12-18) | `planning/QA-PHA7.md` (mới: báo cáo bàn giao — phiên bản, môi trường, lệnh + kết quả, tích hợp thật, Q01–Q20, production-ready, biến môi trường, rủi ro, rollback, checklist 5 phút trên điện thoại), `templates/qa.csv` (Q01–Q20 đủ cột), `tests/browser/site_check.py` (`run_pha7_matrix`: giảm chuyển động + tắt JS ở 7 bề rộng × sáng/tối, `/en/`, Admin 7 bề rộng, forced-colors; xả output server bằng luồng nền; `PW_ONLY` chạy riêng bước), `packages/domain/logger.js` (`setLogSilent`, stderr nghẽn ⇒ bỏ dòng, `droppedLogs`), `apps/api/server.js` (APP_MODE=test qua config ⇒ tắt log), `tests/pha6.test.js` (+1 hồi quy), `docs/05-runbook.md` (§10.6 ghi chú, §11 nghiệm thu) | `npm test` 369/369; `media_variants --check` OK; `npm run ci` ĐẠT (Edge 835/835); Firefox 832/832; WebKit 832/832; `npm run drill` ĐẠT (11 kịch bản); luồng phát hành trên **bản sao DB thật** + staging tạm ĐẠT (smoke 564/0 lỗi trước + sau rollback, `pages` pushed=false, **không push**); GitHub thật `ops sync` 10/10 repo thật success (2 demo permission-lost, R10); trang live 14/16 (2 FAIL = bản live trước Pha 3 chưa có `?v=` và sitemap `/` cuối — chờ đăng); 6/6 tệp tải SHA-256 khớp; 2/2 video MP4 200. Webhook thật **BLOCKED**; Google thật, GoatCounter số liệu, thiết bị thật, trình đọc màn hình **NOT RUN**. Lỗi tìm ra và đã sửa: (1) server test treo vì logger Pha 6 vẫn ghi stderr vào pipe không ai đọc (APP_MODE=test qua config) — sửa logger + test; (2) ma trận mới vượt giới hạn 20 đăng nhập/phút — dùng lại một phiên | Chủ dự án: checklist 5 phút (`QA-PHA7.md` §9), rồi cho phép push + đăng Pages |
 | Sau Pha 7 | Giải quyết phần còn lại tự làm được, push, đăng web (chủ dự án giao 2026-12-18) | `planning/STATUS.md`, `planning/QA-PHA7.md`, `planning/OWNER-TODO.md`, `HANDOFF.md`, `README.md`; DB cục bộ: ngắt `r-meal`/`r-pet` | **Sau bàn giao (2026-12-18, theo chỉ thị chủ dự án "giải quyết rồi commit, push và đẩy lên web"):** push `main` `ca899f6..ba0f2c9`; CI GitHub Actions run 50149917980 trên `ba0f2c9` **XANH** 4/4 job (ci 24, ci 26, Firefox, WebKit) + 4 gói bằng chứng (`ci-evidence-node24/26/firefox/webkit`); workflow `link-check` (workflow_dispatch, run 50150443665) **success**; ngắt 2 repo mẫu `r-meal`/`r-pet` (backup `pre-disconnect-demo` trước) ⇒ `ops sync` exit 0, 10/10; `release --by "Phạm Thành Lâm"` ĐẠT 6 bước (lần đầu bị chặn đúng vì `.env` có `PUBLIC_BASE_URL` localhost ⇒ chạy lại với URL Pages); quét riêng tư bản đăng (không `couple-art`, không `/api/admin`, 0 bí mật); `smoke --check-external` 586/586; `pages --push` ⇒ gh-pages `9642853` (284 tệp); Pages deploy success; kiểm live **18/18 PASS** (giờ có `?v=`, sitemap `/p/<slug>/`), link-check 30 trang + 16 link ngoài 0 hỏng. | Chủ dự án: checklist 5 phút trên điện thoại (`QA-PHA7.md` §9), đăng nhập Google một lần (R8), quyền Dependabot cho token (R10), GoatCounter (R6) |
 | Sửa CI sau đăng | Race Studio làm CI đỏ ở `26dd382` | `apps/admin/app.js`, `tests/browser/site_check.py` | **Sửa lỗi sau đăng (2026-12-18):** CI GitHub trên `26dd382` đỏ 1/835 ("Pha 5 không lỗi JS": `querySelectorAll` của null) — race ở Studio: chọn bản nháp A rồi đổi sang B khi A còn đang tải ⇒ kết quả A ghi vào khung đã tách khỏi trang (lỗi JS), và có lúc **editor hiện bản A đè lên lựa chọn B** (dễ sửa nhầm bản nháp). Sửa `openDraft()` trong `apps/admin/app.js`: bỏ kết quả cũ nếu khung đã tách hoặc lựa chọn đã đổi. Test hồi quy `run_studio_race` (làm chậm fetch trong trang): FAIL trước khi sửa, PASS sau. Kiểm lại: `npm run ci` ĐẠT (unit 369/369, Edge 836/836), Firefox 833/833, WebKit 833/833. Chỉ ảnh hưởng Admin cục bộ ⇒ không cần đăng lại Pages. | — |
+| Dọn dẹp sau đăng | Xóa chỗ lộn xộn còn sót (chủ dự án giao 2026-12-18) | `apps/admin/theme.js` (mới, phục vụ ở `/admin-theme.js`), `apps/admin/index.html`, `apps/api/server.js` (1 dòng STATIC), `packages/domain/minify.js`, `tests/pha4.test.js` (+1), `tests/pha5.test.js` (+1), `README.md`, `HANDOFF.md`, `planning/{STATUS,QA-PHA7,OWNER-TODO}.md`, `docs/05-runbook.md` | (1) Admin nháy sai màu 1 khung khi mở: `app.js` (defer) mới đặt `data-theme` sau lần vẽ đầu ⇒ thêm script chặn < 1 KB trong `<head>` đọc `devorbit-admin-theme`. (2) `minifyJs` cắt thụt lề / xóa dòng `//` bên trong template literal nhiều dòng (chưa xảy ra vì `apps/public/*.js` không có backtick) ⇒ giữ nguyên dòng trong template; đã kiểm bản minify `public.js`/`theme.js` **giống hệt** trước ⇒ `?v=` không đổi, không cần đăng lại Pages. (3) Tài liệu: bỏ các dòng cũ "chưa push / chưa đăng / gh-pages `aeafbf6` / ngắt r-meal", ghi DB đã v8, lệnh `schtasks` ghi log vào `.local\` (trước ghi `dist\` sẽ lỗi khi thư mục chưa có), QA-PHA7 §5 trỏ đúng mục 9. Kết quả: `npm run ci` ĐẠT (lint 58, quét bí mật 344 tệp sạch, unit 371/371, Edge 836/836); Firefox 833/833; WebKit 833/833; `npm run drill` ĐẠT; `ops status` không cảnh báo. **Chưa commit** | Chủ dự án duyệt rồi commit/push |
 
 ## Đo hiệu năng Pha 4 (2026-12-18)
 
@@ -92,7 +93,7 @@ Cách đo: `serve.mjs` (dữ liệu mẫu), Edge 159 headless, khung 390×800, m
 
 Lệnh đo (script tạm, không commit): `python <scratch>/measure.py <repo> 4501`. Chưa đo trên điện thoại thật / mạng thật (NOT RUN).
 
-## Tích hợp thật (2026-12-17)
+## Tích hợp thật (cập nhật 2026-12-18)
 
 | Dịch vụ | Trạng thái | Bằng chứng / ghi chú |
 |---|---|---|
@@ -100,14 +101,14 @@ Lệnh đo (script tạm, không commit): `python <scratch>/measure.py <repo> 45
 | Webhook GitHub | NOT RUN | Chữ ký, replay, repo chưa chọn test bằng HMAC tự ký; cần Admin có HTTPS để GitHub gọi vào |
 | GitHub App | NOT RUN | Chỉ test luồng JWT bằng khóa tự sinh |
 | Đăng nhập Google | PASS (localhost, trước Pha 1) / NOT RUN (JWKS) | 2026-12-16: Chrome, `localhost:4173`, ID token thật qua tokeninfo. Pha 1 đổi sang kiểm chữ ký JWKS: mới test bằng khóa tự sinh, **chưa thử với Google thật**. Domain công khai: NOT RUN |
-| GitHub Pages | PASS | Live, 11 sản phẩm VI/EN; gh-pages `aeafbf6`; issue #3 đã đóng |
+| GitHub Pages | PASS | Live, 11 sản phẩm VI/EN; gh-pages `9642853` (bản Pha 3–7, 2026-12-18); issue #3 đã đóng |
 | GoatCounter | PASS (gắn mã) / NOT RUN (số liệu) | `data-gc` có trên trang live; chưa đối chiếu bảng số liệu, cần chủ dự án đăng nhập |
 | GitHub Releases (bản tải thử) | PASS | 3 prerelease, tải lại khớp SHA-256; file chưa ký số |
 | Kiểm link HTTP thật (Pha 3) | PASS | 2026-12-18 trên bản chép DB thật: `npm run ops -- check-links` 11 sản phẩm / 22 link / 0 hỏng; `smoke --check-external` 586/586 (video jsDelivr: MIME `video/mp4` + byte đầu; link tải GitHub Releases qua `release-assets.githubusercontent.com`) |
-| Pages với artifact Pha 3 | NOT RUN | Chưa đăng (cần chủ dự án cho phép push). Bản live vẫn là `aeafbf6`, ảnh còn đọc từ `raw.githubusercontent.com` |
-| GitHub Actions CI | PASS | `3e466f3`: 4/4 job xanh (Linux) |
+| Pages với artifact Pha 3 | PASS | Đăng 2026-12-18: gh-pages `9642853`, ảnh tự chứa trong `assets/` (không còn đọc từ `raw.githubusercontent.com`), `/p/<slug>/`, `?v=`; kiểm live 18/18 |
+| GitHub Actions CI | PASS | `ec4e554` xanh (2026-12-18). `26dd382` đỏ 1/835 do race Studio — đã sửa ở `ec4e554` |
 
-## Bảng rủi ro (Pha 2, 2026-12-17)
+## Bảng rủi ro (cập nhật 2026-12-18; bản hành: `planning/QA-PHA7.md` §7)
 
 | ID | Mức | Rủi ro | Tác động | Hướng xử lý |
 |---|---|---|---|---|
@@ -115,7 +116,7 @@ Lệnh đo (script tạm, không commit): `python <scratch>/measure.py <repo> 45
 | R1 | Đã đóng | CI đỏ ở `cross-browser (webkit)` từ `ab12049`. Nguyên nhân: `wait_until` dùng `wait_for_function` dạng chuỗi, bị CSP của WebKit chặn, lỗi bị nuốt nên không chờ; cộng chờ cố định ngắn | — | Đã sửa 2026-12-18 (`3e466f3`), CI xanh |
 | R2 | P1 | Admin/API chưa chạy trên hạ tầng thật. Pha 1 đã khóa phần mã (cookie Secure, CSRF, hash phiên, rate limit, owner isolation, prod không giả lập) và viết runbook §7e, nhưng HTTPS proxy, ổ bền cho SQLite, backup định kỳ, origin Google cho domain đều NOT RUN | Chưa thể quản trị từ xa; chưa production-ready | Chủ dự án chọn hạ tầng rồi làm theo §7e. Tới lúc đó Admin chỉ chạy local |
 | R8 | P2 | Đăng nhập Google giờ kiểm chữ ký bằng JWKS nhưng chưa chạy với Google thật | Có thể lệch định dạng khóa/headers thật (ít khả năng: dùng chuẩn RS256 + `createPublicKey` JWK) | Đăng nhập Google một lần ở `localhost:4173` sau Pha 1 và ghi kết quả |
-| R10 | P2 | Đã ngắt 2 repo mẫu (sync exit 0, 2026-12-18). Còn: Đã chạy thật 2026-12-18: commit, PR, release, asset digest, check-run đạt. Còn **BLOCKED**: token chưa có quyền Dependabot alerts (mọi repo) và Contents/Pull requests/Checks ở 2 repo private. Lần chạy thật lộ lỗi watermark không bao giờ tiến khi thiếu quyền Dependabot (mỗi lần tải lại toàn bộ) — **đã sửa** | Quality không có cảnh báo gói; repo private thiếu commit/PR/CI | Chủ dự án thêm quyền Dependabot alerts (+ Contents, Pull requests, Checks cho repo private) vào fine-grained token rồi chạy lại `npm run ops -- sync`. Ngắt kết nối 2 repo demo `r-meal`/`r-pet` trong Admin nếu không dùng (lệnh sync đang exit 1 vì chúng) |
+| R10 | P2 | Đã ngắt 2 repo mẫu (sync exit 0, 2026-12-18). Còn: Đã chạy thật 2026-12-18: commit, PR, release, asset digest, check-run đạt. Còn **BLOCKED**: token chưa có quyền Dependabot alerts (mọi repo) và Contents/Pull requests/Checks ở 2 repo private. Lần chạy thật lộ lỗi watermark không bao giờ tiến khi thiếu quyền Dependabot (mỗi lần tải lại toàn bộ) — **đã sửa** | Quality không có cảnh báo gói; repo private thiếu commit/PR/CI | Chủ dự án thêm quyền Dependabot alerts (+ Contents, Pull requests, Checks cho repo private) vào fine-grained token rồi chạy lại `npm run ops -- sync`. 2 repo demo `r-meal`/`r-pet` đã ngắt 2026-12-18 (sync exit 0) |
 | R14 | P2 | Bản `backup-copy` lên OneDrive/Google Drive **không mã hóa**: DB chứa dữ liệu riêng (repo riêng tư, bản nháp, nhật ký). DevOrbit không tự mã hóa (0 dependency, không quản lý khóa) | Lộ tài khoản đám mây = lộ dữ liệu | Dùng thư mục chỉ mình bạn truy cập, bật 2FA; muốn chắc hơn dùng ổ rời mã hóa BitLocker. Ghi ở runbook §3.1 / OWNER-TODO §8 |
 | R15 | Đã đóng | Workflow `ci.yml` mới + `link-check.yml` đã chạy trên GitHub 2026-12-18: xanh | — | — |
 | R16 | P3 | Log JSON ra stderr, không tự xoay vòng file. Chạy nền lâu ngày mà chuyển hướng `2> file` thì file lớn dần | Tốn đĩa | Runbook §10.6; xoay vòng thủ công hoặc qua Task Scheduler |
@@ -154,7 +155,7 @@ Lệnh đo (script tạm, không commit): `python <scratch>/measure.py <repo> 45
 | Q19 | Đạt | browser run_kanban_nav (link sâu, refresh, Back, KPI = tổng cột), showcase (tìm không dấu, số khớp), smoke (không link chết) | — |
 | Q20 | Đạt | browser run_two_sessions + run_admin_conflict_offline | — |
 
-**Không phải production-ready** (đánh giá lại Pha 7, `planning/QA-PHA7.md` §5: còn P1 R2, webhook BLOCKED, thiết bị thật NOT RUN, Pages chưa đăng bản Pha 3–7). Lịch sử: Còn P1: R2 (Admin/API chưa lên hạ tầng thật). R1 (CI đỏ) đã đóng 2026-12-18. Đã xác minh thật: Google, GitHub (token), Pages. Chưa xác minh: GitHub App, Admin/API trên mạng, thiết bị thật. Xem bảng rủi ro.
+**Không phải production-ready** (đánh giá lại Pha 7, `planning/QA-PHA7.md` §5: còn P1 R2, webhook BLOCKED, thiết bị thật NOT RUN; Pages đã đăng bản Pha 3–7 ngày 2026-12-18). Lịch sử: Còn P1: R2 (Admin/API chưa lên hạ tầng thật). R1 (CI đỏ) đã đóng 2026-12-18. Đã xác minh thật: Google, GitHub (token), Pages. Chưa xác minh: GitHub App, Admin/API trên mạng, thiết bị thật. Xem bảng rủi ro.
 
 ## Lỗi tìm thấy và đã sửa trong phiên 2026-12-16 (nhờ `tests/api.test.js`)
 

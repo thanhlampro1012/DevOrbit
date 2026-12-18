@@ -3,7 +3,7 @@
 Chỉ ghi những việc Claude **không tự làm được**: cần tài khoản, quyền, thiết bị thật hoặc quyết định của bạn. Mọi việc khác Claude tự làm.
 Làm sau khi xong hết các pha. Làm xong mục nào thì đánh dấu `[x]` và ghi ngày.
 
-Cập nhật: 2026-12-18 (sau Pha 7 — bàn giao cuối: `planning/QA-PHA7.md`)
+Cập nhật: 2026-12-18 (sau Pha 7 — bàn giao cuối: `planning/QA-PHA7.md`; dọn tài liệu sau đăng)
 
 ## 0. Đăng các pha lên GitHub — **đã làm 2026-12-18** (bạn bảo Claude "commit, push và đẩy lên web")
 
@@ -41,7 +41,7 @@ Trước đây hai repo này làm `npm run ops -- sync` luôn báo lỗi (exit 1
 
 Vì sao cần: Pha 1 đổi cách kiểm đăng nhập sang JWKS. Cách mới mới chỉ được test bằng khóa tự sinh, chưa thử với Google thật. Phiên cũ đã hết hiệu lực khi DB lên migration v7.
 
-Lưu ý: lần chạy `npm start` đầu tiên sẽ nâng DB thật từ v6 lên v8. Nếu muốn an toàn, chạy `npm run backup` trước.
+Lưu ý: DB thật đã ở schema v8 (kiểm bằng `npm run ops -- status` ngày 2026-12-18), nên `npm start` không phải migrate. Vẫn nên chạy `npm run backup` trước cho chắc.
 
 ## 4. Quyết định hạ tầng cho Admin/API (R2), không gấp
 
@@ -52,7 +52,7 @@ Lưu ý: lần chạy `npm start` đầu tiên sẽ nâng DB thật từ v6 lên
 
 - [ ] Quét mã QR trên trang sản phẩm bằng điện thoại thật (issue #2).
 - [ ] Tùy chọn: mở site bằng Safari trên iPhone và thử trình đọc màn hình (VoiceOver hoặc NVDA).
-- [ ] Sau khi đăng Pha 4 (R12), thử trên điện thoại thật:
+- [ ] Pha 4 đã đăng (R12) — thử trên điện thoại thật:
   - bấm nút "Chép SHA-256" ở trang có bản tải, rồi dán ra chỗ khác xem có đúng mã không;
   - bấm một chip công nghệ ở cuối trang chủ, xem danh mục có lọc đúng không;
   - mở ảnh, vuốt qua vài ảnh, rồi bấm Back: trang phải quay về trang trước, không lùi qua từng ảnh.
@@ -69,8 +69,10 @@ Lưu ý: lần chạy `npm start` đầu tiên sẽ nâng DB thật từ v6 lên
 
 - [ ] Nếu muốn máy tự kiểm link hằng ngày, tạo lịch trong Task Scheduler (Claude không tự sửa lịch hệ thống của bạn):
   ```powershell
-  schtasks /Create /SC DAILY /ST 09:00 /TN "DevOrbit check-links" /TR "cmd /c cd /d D:\GITHUB\DevOrbit && npm run ops -- check-links >> dist\check-links.log 2>&1"
+  schtasks /Create /SC DAILY /ST 09:00 /TN "DevOrbit check-links" /TR "cmd /c cd /d D:\GITHUB\DevOrbit && npm run ops -- check-links >> .local\check-links.log 2>&1"
   ```
+
+Ghi chú lịch: log ghi vào `.local\` (thư mục chứa DB, luôn có sẵn và bị git bỏ qua). Trước đây ghi vào `dist\` sẽ lỗi khi `dist\` chưa tồn tại.
 
 ## 8. Sao lưu ngoài máy (Pha 6)
 
@@ -85,6 +87,6 @@ Claude không biết bạn dùng OneDrive, Google Drive hay ổ rời, và khôn
   Bản sao không mã hóa (R14): dùng thư mục của riêng bạn và bật 2FA cho tài khoản OneDrive/Google; hoặc dùng ổ rời mã hóa BitLocker.
 - [ ] Tùy chọn: tạo lịch hằng tuần trong Task Scheduler (sửa đường dẫn đích cho đúng máy bạn):
   ```powershell
-  schtasks /Create /SC WEEKLY /D SUN /ST 21:00 /TN "DevOrbit backup" /TR "cmd /c cd /d D:\GITHUB\DevOrbit && npm run backup -- --keep 20 && npm run ops -- backup-copy --dest \"%OneDrive%\DevOrbit-backup\" >> dist\backup.log 2>&1"
+  schtasks /Create /SC WEEKLY /D SUN /ST 21:00 /TN "DevOrbit backup" /TR "cmd /c cd /d D:\GITHUB\DevOrbit && npm run backup -- --keep 20 && npm run ops -- backup-copy --dest \"%OneDrive%\DevOrbit-backup\" >> .local\backup.log 2>&1"
   ```
 - [ ] Tùy chọn: nếu đưa Admin/API lên mạng (R2), trỏ uptime monitor (vd. UptimeRobot miễn phí) vào `https://<admin>/healthz`. Endpoint này không lộ dữ liệu.

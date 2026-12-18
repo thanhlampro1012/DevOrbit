@@ -143,4 +143,15 @@ describe('Trang admin', () => {
     assert.match(js, /fld\('eBody', [^)]*type: 'textarea'/);
     assert.doesNotMatch(js + html, /[◉◐🚫✅]/u);
   });
+  test('theme admin đặt trước lần vẽ đầu: script chặn nhỏ trong <head>, cùng khóa riêng, CSP self', async () => {
+    const html = (await s.api('GET', '/admin')).text;
+    const head = html.slice(0, html.indexOf('</head>'));
+    assert.match(head, /<script src="\/admin-theme\.js"><\/script>\s*<link rel="stylesheet" href="\/app\.css">/, 'chặn, trước CSS, không defer');
+    const r = await s.api('GET', '/admin-theme.js');
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /javascript/);
+    assert.match(r.text, /devorbit-admin-theme/);
+    assert.doesNotMatch(r.text, /'devorbit-theme'/);
+    assert.ok(Buffer.byteLength(r.text) < 1024, 'script chặn vẽ phải rất nhỏ');
+  });
 });
