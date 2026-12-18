@@ -20,18 +20,18 @@
   - Có 11 sản phẩm thật; Pin 2 sản phẩm nổi bật: PieWheel và our little universe.
   - Hai giao diện: tối "Deep Space", và sáng "Bản đồ sao" (giấy kem, mực xanh). Trang tự theo cài đặt hệ thống; nút ☀/☾ đổi và nhớ lựa chọn.
   - Đếm lượt xem bằng GoatCounter, mã `thanhlam`. Chỉ chủ dự án xem số liệu.
-  - Bản mới nhất: gh-pages `14dba3b` (2026-12-18, thêm hướng dẫn SmartScreen; trước đó `9642853` bản Pha 3–7: `/p/<slug>/`, `?v=`, ảnh tự chứa).
+  - Bản mới nhất: gh-pages `d7377e6` (2026-12-18, đợt 2: Mission Log 2 cột, thẻ mobile gọn, Poster Credits, `/uses/`, RSS `/feed.xml`, Admin `Ctrl+K`, biểu đồ SVG & Studio Split-view; trước đó `5c38cd6`, `14dba3b`, `9642853`).
 - **Bản tải thử ("Thử nghiệm", file chưa ký số):**
   - `EclipseAscension@v0.1.1-preview`, nằm ở Releases của repo game.
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - SHA-256 đã khớp khi tải lại. Cách build: `docs/05-runbook.md` §7c.
 - **Test trên máy (Windows, Node v26.14.0):**
-  - `npm test`: 372/372 (Pha 1 `tests/security.test.js`; Pha 2 `contract`, `webhook`, `jobs`; Pha 3 `pha3`; Pha 4 `pha4`; Pha 5 `pha5`; Pha 6 `pha6`).
-  - `npm run ci` đạt: lint 69 tệp, quét bí mật, media --check, unit 372/372, trình duyệt Edge 836/836, artifact, quét. `npm run drill` đạt 11 kịch bản.
-  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 833/833. Chạy riêng một bước: `PW_ONLY=run_pha7_matrix`.
+  - `npm test`: 373/373 (Pha 1–7 + tách module Admin + đợt 2 RSS/`/uses/`).
+  - `npm run ci` đạt: lint 70 tệp, quét bí mật, media --check, unit 373/373, trình duyệt Edge 872/872, artifact 17 tệp, quét. `npm run drill` đạt 11 kịch bản.
+  - `PW_BROWSER=firefox|webkit npm run -s test:browser`: 869/869. Chạy riêng một bước: `PW_ONLY=run_pha7_matrix`.
   - `python scripts/media_variants.py --check`: OK.
-  - Các bộ test trình duyệt dùng chung cổng 4391, nên phải chạy lần lượt.
-- **CI trên GitHub Actions XANH** trên `5264c07` (mới nhất; 4/4 job, kể cả WebKit Linux). R1 đã đóng: `wait_until` trước bị CSP của WebKit chặn nên không chờ.
+  - Các bộ test trình duyệt dùng chung cổng 4391 (có thể đổi bằng `PW_PORT`), nên phải chạy lần lượt.
+- **CI trên GitHub Actions XANH** trên `87eab9d` & `8142f84` (4/4 job, kể cả WebKit Linux); đang chạy cho `56fa75b`. R1 đã đóng: `wait_until` trước bị CSP của WebKit chặn nên không chờ.
 - **Issue GitHub:** #1 (Google) và #3 (Pages) đã đóng. Còn mở #2: quét QR bằng điện thoại thật.
 
 ## 3. Cách đăng bản mới lên Pages

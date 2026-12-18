@@ -71,13 +71,13 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 372/372 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6) |
+| `npm test` | 373/373 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6; RSS, `/uses/`, Mission Log, `Ctrl+K`, biểu đồ SVG) |
 | `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 69 tệp, quét bí mật repo, media --check, unit 372/372, trình duyệt Edge 836/836, artifact, quét |
-| `PW_BROWSER=firefox npm run test:browser` | 833/833 |
-| `PW_BROWSER=webkit npm run test:browser` | 833/833 trên Windows |
+| `npm run ci` | ĐẠT. Gồm lint 70 tệp, quét bí mật repo, media --check, unit 373/373, trình duyệt Edge 872/872, artifact, quét |
+| `PW_BROWSER=firefox npm run test:browser` | 869/869 |
+| `PW_BROWSER=webkit npm run test:browser` | 869/869 trên Windows |
 | `npm run drill` | ĐẠT: 11 kịch bản (thêm release chạy thử, status, backup-copy, retention, khôi phục sau mất ổ) (`dist/drill/<thời điểm>/drill.log`) |
-| GitHub Actions (Linux) | **XANH** trên `5264c07` (2026-12-18): ci node 24 + 26, Firefox, WebKit; workflow `link-check` success |
+| GitHub Actions (Linux) | **XANH** trên `87eab9d` & `8142f84` (2026-12-18): ci node 24 + 26, Firefox, WebKit; workflow `link-check` success |
 
 ## Tích hợp thật
 
@@ -86,7 +86,7 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 | GitHub (token, chỉ đọc) | PASS (2026-12-18): `npm run ops -- sync` 10/10 repo thật (issue, check-run, commit, PR, release, asset). Token còn thiếu quyền Dependabot alerts (R10) |
 | GitHub App | NOT RUN: chỉ test luồng JWT bằng khóa tự sinh |
 | Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Từ Pha 1 kiểm chữ ký bằng JWKS: chưa thử lại với Google thật (R8). Chưa thử trên domain công khai |
-| GitHub Pages | PASS: live với 11 sản phẩm VI/EN; bản mới nhất gh-pages `14dba3b` (2026-12-18, thêm hướng dẫn SmartScreen; bản Pha 3–7 `9642853`): `/p/<slug>/`, `?v=`, kiểm live 18/18 |
+| GitHub Pages | PASS: live với 11 sản phẩm VI/EN + `/uses/` + RSS `/feed.xml`; bản mới nhất gh-pages `d7377e6` (2026-12-18, đợt 2 `56fa75b`, 288 tệp, `smoke --check-external` 594/594) |
 | GoatCounter | Mã đã gắn trên trang live (site `thanhlam`). NOT RUN: chưa đối chiếu số liệu trên bảng GoatCounter (cần chủ dự án đăng nhập) |
 | Bản tải thử (GitHub Releases) | PASS: 3 prerelease, tải lại khớp SHA-256. File chưa ký số |
 
