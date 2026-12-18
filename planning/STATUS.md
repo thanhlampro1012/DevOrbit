@@ -1,6 +1,6 @@
 # Trạng thái
 
-Cập nhật: 2026-12-19 (đợt 3 Public + Admin 13 tab & tối ưu hiệu năng Public `2d7cede`, thêm **Voice Studio** & **Motion Control Studio** + cập nhật **Remote & Intern Finder v1.1** `4ae3a8e`, sửa nút Về đầu trang `#top` chuyển lên `<body id="top">`; trước đó đợt 2 `56fa75b` → `d7377e6`, đợt 1 `8142f84` → `5c38cd6`, Pha 7 `5264c07`). **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (CSV: `templates/qa.csv`). Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), Python 3.13, Playwright 1.66, 0 dependency.
+Cập nhật: 2026-12-19 (thêm 4 game Roblox mới: **Night Shift Anomaly**, **Night Bus Express**, **Draw & Weld Cart Survival**, **Ragdoll Delivery Chaos**; chụp lại bộ ảnh live **Remote & Intern Finder v1.1**, khung lại 16:9 gallery **Voice Studio**, cập nhật commit **PieWheel** `2026-12-14`; trước đó sửa nút `#top` `a427236`, thêm Voice Studio & Motion Control Studio `4ae3a8e`, đợt 3 + tối ưu hiệu năng Public `2d7cede`). **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (CSV: `templates/qa.csv`). Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), Python 3.13, Playwright 1.66, 0 dependency.
 Test tự động chạy trên **dữ liệu giả lập + GitHub mock + SQLite cục bộ**. Tích hợp thật được ghi riêng ở mục "Tích hợp thật" bên dưới.
 Chủ dự án đã xác nhận đăng các mốc M10–M10.6 ("Đăng luôn"). Các mốc M0–M9 chưa được duyệt chính thức.
 
@@ -11,15 +11,15 @@ DevOrbit gồm hai phần: **(a)** website công khai tĩnh trên GitHub Pages (
 | Việc | Lệnh | Kết quả mới nhất (2026-12-19) |
 |---|---|---|
 | Unit + integration | `npm test` | **375/375 đạt** (Pha 1–7, Đợt 2 RSS/`/uses/`, Đợt 3 `/changelog/`, `/search-index.json`, Case Study, QR nội tuyến, 3 tab Admin mới, sửa `<body id="top">`) |
-| Ảnh WebP | `python scripts/media_variants.py --check` | `variants OK` (71 ảnh JPG, 208 bản WebP) |
+| Ảnh WebP | `python scripts/media_variants.py --check` | `variants OK` (85 ảnh JPG, 250 bản WebP) |
 | Pipeline | `npm run ci` | lint 73 tệp → types (n/a, JS thuần) → quét bí mật repo sạch (393 tệp) → media variants OK → unit **375/375** → browser Edge **953/953** → build artifact → quét: **CI ĐẠT** |
 | Trình duyệt Firefox | `PW_BROWSER=firefox npm run test:browser` | **948/948** (Đợt 3 + tối ưu hiệu năng Public) + **23/23** kiểm tra hồi quy nút Về đầu trang (có JS & tắt JS) |
 | Trình duyệt WebKit (Windows) | `PW_BROWSER=webkit npm run test:browser` | **948/948** (Đợt 3 + tối ưu hiệu năng Public) + **23/23** kiểm tra hồi quy nút Về đầu trang (có JS & tắt JS) |
 | Hiệu năng Public (CDP, DPR=2) | `perf_bench.py` (scratch) | Giảm **87.2%–97.8%** CPU nhàn rỗi (`taskMs` Mobile 866ms → 19.4ms, Desktop 790–1032ms → 84–101ms), `layouts` nhàn rỗi **0**, giảm **73–80% VRAM canvas**, tự ngủ sau 15s idle |
 | Diễn tập vận hành | `npm run drill` | **ĐẠT** (Pha 6): 11 kịch bản. Thêm: `release` chạy thử đủ 6 bước + `pushed:false`, `release --push` bị từ chối, `status` không cảnh báo backup/smoke, `backup-copy` SHA khớp + chạy lại không chép trùng + đích trong repo bị chặn, `prune --keep 2` (dry-run không xóa; giữ bản pre-restore/pre-migrate), mất ổ: xóa DB + `backups/` rồi khôi phục từ bản ngoài máy vào thư mục chưa tồn tại — a còn công khai, b vẫn gỡ, sổ gỡ có lại. Trước Pha 6: 6 kịch bản, 22 lệnh CLI thật (backup, migrate ↓↑, artifact, duyệt, deploy, smoke, gỡ, rollback bị chặn, rollback hợp lệ, restore không hồi sinh bản đã gỡ). Tạo 4 tệp backup. Pha 2: đạt với migration v8 ↓↑ |
-| Đồng bộ GitHub thật | `npm run ops -- sync` | **13/13 repo** thành công (`Voice_Studio`, `Motion_Control_Studio`, `remote-intern-finder` đã kết nối). Còn thiếu quyền `dependabot_alerts` và quyền đọc 2 repo private (R10) |
-| Kiểm link trang live | `node scripts/link-check.mjs --base https://thanhlampro1012.github.io/DevOrbit/` | `smoke --check-external` đạt **682/682** (0 link hỏng, 2026-12-19) |
-| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> | **13 sản phẩm** VI/EN (thêm Voice Studio `v0.9.8-rc.3`, Motion Control Studio `v1.1.0-rc.1`; cập nhật Remote & Intern Finder `v1.1`/`v1.0`), `/changelog/` (31 mục), `/uses/` 3 cột, `Ctrl+K`, Case Study, QR SVG nội tuyến, Lightbox strip + zoom 1:1, tối ưu hiệu năng Public |
+| Đồng bộ GitHub thật | `npm run ops -- sync` | **17/17 repo** thành công (đã kết nối thêm 4 game Roblox: `Night-Shift-Anomaly`, `Night-Bus-Express`, `Draw-Weld-Cart-Survival`, `Ragdoll-Delivery-Chaos`). Còn thiếu quyền `dependabot_alerts` và quyền đọc 2 repo private (R10) |
+| Kiểm link trang live | `node scripts/link-check.mjs --base https://thanhlampro1012.github.io/DevOrbit/` | Xác minh đầy đủ 17 sản phẩm VI/EN + link ngoài (0 hỏng) |
+| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> | **17 sản phẩm** VI/EN (Web 7 · Windows 4 · Game 6: thêm 4 game Roblox mới, chụp lại bộ ảnh live Remote & Intern Finder v1.1, khung 16:9 Voice Studio, cập nhật PieWheel), `/changelog/`, `/uses/` 3 cột, `Ctrl+K`, Case Study, QR SVG nội tuyến, tối ưu hiệu năng Public |
 
 ## Bảng mốc
 

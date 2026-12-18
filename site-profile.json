@@ -1,5 +1,5 @@
 {
-  "tagline": "Làm web app, công cụ Windows và game indie bằng TypeScript, Rust, .NET và Godot.",
+  "tagline": "Làm web app, công cụ Windows và game indie/Roblox bằng TypeScript, Rust, .NET, Godot và Luau.",
   "about": "Học vấn: Khoa Công nghệ Thông tin, Trường ĐH Khoa học Tự nhiên – ĐHQG TP.HCM\n\nKinh nghiệm: 2 năm lập trình và quản trị hệ thống",
   "contacts": [
     { "label": "Email", "url": "mailto:thanhlampro1012@gmail.com" },
@@ -21,7 +21,7 @@
       "items": [
         { "name": "Rust · Win32 · Direct2D", "note": "Công cụ Windows gọn nhẹ, khởi động tức thì và tiêu thụ ít bộ nhớ" },
         { "name": "C# / .NET · WPF", "note": "Tiện ích hệ thống Windows tích hợp sâu với OS" },
-        { "name": "Godot · GDScript · GDShader", "note": "Phát triển game indie 2D/3D nhẹ và tùy biến shader" }
+        { "name": "Godot (GDScript) & Roblox (Luau · Rojo)", "note": "Phát triển game 3D indie và game co-op Roblox với strict typing và CI kiểm định" }
       ]
     },
     {
@@ -34,7 +34,7 @@
     }
   ],
   "en": {
-    "tagline": "I build web apps, Windows tools and indie games with TypeScript, Rust, .NET and Godot.",
+    "tagline": "I build web apps, Windows tools, and indie/Roblox games with TypeScript, Rust, .NET, Godot, and Luau.",
     "about": "Education: Faculty of Information Technology, VNU-HCM University of Science\n\nExperience: 2 years of programming and system administration",
     "uses": [
       {
@@ -50,7 +50,7 @@
         "items": [
           { "name": "Rust · Win32 · Direct2D", "note": "Lightweight Windows utilities with instant startup and low memory footprint" },
           { "name": "C# / .NET · WPF", "note": "Native Windows tools with deep OS integration" },
-          { "name": "Godot · GDScript · GDShader", "note": "Indie game development with custom shaders" }
+          { "name": "Godot (GDScript) & Roblox (Luau · Rojo)", "note": "Indie 3D games and co-op Roblox games built with strict typing and CI validation" }
         ]
       },
       {

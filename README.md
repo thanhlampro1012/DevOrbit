@@ -12,12 +12,12 @@ Trạng thái chi tiết theo từng mốc nằm ở `planning/STATUS.md`. Cách
 
 | Phần | Chạy ở đâu | Trạng thái (2026-12-19) |
 |---|---|---|
-| **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live) với **13 sản phẩm**, đã tối ưu giảm 87–97.8% CPU nhàn rỗi. |
+| **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live) với **17 sản phẩm** (Web 7 · Windows 4 · Game 6), đã tối ưu giảm 87–97.8% CPU nhàn rỗi. |
 | **(b) Admin + API** — "Developer Workbench" (13 tab: tổng quan, Kanban, lộ trình, agent, repo, chất lượng, tài liệu, Studio, phát hành, hồ sơ, thống kê, nhật ký, cài đặt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Chưa đưa lên mạng. Điều kiện nếu muốn đưa lên: xem "Giới hạn production". |
 
 Chi tiết phần (a):
 
-- Có **13 sản phẩm thật** (bao gồm **Voice Studio** và **Motion Control Studio** mới nhất), tiếng Việt ở gốc và tiếng Anh dưới `/en/`.
+- Có **17 sản phẩm thật** (bao gồm 4 game Roblox Luau mới, **Voice Studio**, **Motion Control Studio** và **Remote & Intern Finder v1.1**), tiếng Việt ở gốc và tiếng Anh dưới `/en/`.
 - Có `/changelog/`, `/uses/`, tìm nhanh `Ctrl+K`, lọc đa chiều + Bento, Case Study 3 thẻ, mã QR SVG nội tuyến và RSS `/feed.xml`.
 - Hai giao diện: tối "Deep Space" và sáng "Bản đồ sao", tự ngủ hiệu ứng khi cuộn hoặc nhàn rỗi >15 giây.
 - Đếm lượt xem bằng GoatCounter.
@@ -73,7 +73,7 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 | Lệnh | Kết quả |
 |---|---|
 | `npm test` | **375/375 đạt** (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6; Đợt 2–3 RSS, `/uses/`, `/changelog/`, `/search-index.json`, Case Study, QR, 3 tab Admin mới) |
-| `python scripts/media_variants.py --check` | `variants OK` (71 ảnh JPG, 208 bản WebP) |
+| `python scripts/media_variants.py --check` | `variants OK` (85 ảnh JPG, 250 bản WebP) |
 | `npm run ci` | ĐẠT. Gồm lint 73 tệp, quét bí mật repo (393 tệp sạch), media --check, unit **375/375**, trình duyệt Edge **953/953**, artifact, quét |
 | `PW_BROWSER=firefox npm run test:browser` | **948/948** + **23/23** hồi quy nút Về đầu trang (có JS & tắt JS) |
 | `PW_BROWSER=webkit npm run test:browser` | **948/948** + **23/23** hồi quy nút Về đầu trang trên Windows |
@@ -83,10 +83,10 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 
 | Dịch vụ | Trạng thái |
 |---|---|
-| GitHub (token, chỉ đọc) | PASS (2026-12-19): `npm run ops -- sync` **13/13 repo thật** (issue, check-run, commit, PR, release, asset). Token còn thiếu quyền Dependabot alerts và quyền đọc 2 repo private (R10) |
+| GitHub (token, chỉ đọc) | PASS (2026-12-19): `npm run ops -- sync` **17/17 repo thật** (issue, check-run, commit, PR, release, asset). Token còn thiếu quyền Dependabot alerts và quyền đọc 2 repo private (R10) |
 | GitHub App | NOT RUN: chỉ test luồng JWT bằng khóa tự sinh |
 | Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Từ Pha 1 kiểm chữ ký bằng JWKS: chưa thử lại với Google thật (R8). Chưa thử trên domain công khai |
-| GitHub Pages | PASS: live với **13 sản phẩm** VI/EN + `/changelog/` + `/uses/` + RSS `/feed.xml` + `Ctrl+K` + tối ưu hiệu năng (`smoke --check-external` **682/682**) |
+| GitHub Pages | PASS: live với **17 sản phẩm** VI/EN + `/changelog/` + `/uses/` + RSS `/feed.xml` + `Ctrl+K` + tối ưu hiệu năng |
 | GoatCounter | Mã đã gắn trên trang live (site `thanhlam`). NOT RUN: chưa đối chiếu số liệu trên bảng GoatCounter (cần chủ dự án đăng nhập) |
 | Bản tải thử (GitHub Releases) | PASS: 5 prerelease (`Voice Studio`, `Motion Control Studio`, `Eclipse Ascension`, `HORIZON`, `Desktop Pet`), kiểm khớp SHA-256. File chưa ký số |
 

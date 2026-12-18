@@ -7,6 +7,11 @@
    960,
    1600
   ],
+  "covers/draw-weld-cart-survival.jpg": [
+   480,
+   960,
+   1600
+  ],
   "covers/eclipse-ascension.jpg": [
    480,
    960,
@@ -42,12 +47,27 @@
    960,
    1600
   ],
+  "covers/night-bus-express.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/night-shift-anomaly.jpg": [
+   480,
+   960,
+   1600
+  ],
   "covers/our-little-universe.jpg": [
    480,
    960,
    1600
   ],
   "covers/piewheel.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/ragdoll-delivery-chaos.jpg": [
    480,
    960,
    1600
@@ -88,6 +108,16 @@
    1100
   ],
   "screens/desktop-pet/05.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/draw-weld-cart-survival/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/draw-weld-cart-survival/02.jpg": [
    480,
    960,
    1600
@@ -229,6 +259,36 @@
    960,
    1280
   ],
+  "screens/night-bus-express/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/night-bus-express/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/night-bus-express/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/night-shift-anomaly/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/night-shift-anomaly/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/night-shift-anomaly/03.jpg": [
+   480,
+   960,
+   1600
+  ],
   "screens/our-little-universe/01.jpg": [
    480,
    960,
@@ -276,6 +336,16 @@
   "screens/piewheel/05.jpg": [
    480,
    900
+  ],
+  "screens/ragdoll-delivery-chaos/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/ragdoll-delivery-chaos/02.jpg": [
+   480,
+   960,
+   1600
   ],
   "screens/remote-intern-finder/01.jpg": [
    480,

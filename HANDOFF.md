@@ -1,4 +1,4 @@
-# DevOrbit · HANDOFF (cập nhật 2026-12-19 — Đợt 3, tối ưu hiệu năng Public & 13 sản phẩm)
+# DevOrbit · HANDOFF (cập nhật 2026-12-19 — Đợt 3, tối ưu hiệu năng Public & 17 sản phẩm)
 
 > **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (Q01–Q20 20/20 PASS ở mức tự động/mô phỏng; chưa production-ready — xem §5; checklist 5 phút trên điện thoại ở §9 trước khi đăng Pages).
 
@@ -17,7 +17,7 @@
 
 - **Trang live:** <https://thanhlampro1012.github.io/DevOrbit/>
   - Tiếng Việt ở gốc, tiếng Anh dưới `/en/`.
-  - Có **13 sản phẩm thật** (mới thêm **Voice Studio** `v0.9.8-rc.3` & **Motion Control Studio** `v1.1.0-rc.1`; cập nhật **Remote & Intern Finder** `v1.1`/`v1.0`); ghim 2 sản phẩm nổi bật: PieWheel và our little universe.
+  - Có **17 sản phẩm thật** (Web 7 · Windows 4 · Game 6 — gồm 4 game Roblox Luau mới: **Night Shift Anomaly**, **Night Bus Express**, **Draw & Weld Cart Survival**, **Ragdoll Delivery Chaos**, cùng **Voice Studio**, **Motion Control Studio**, **Remote & Intern Finder v1.1** chụp ảnh live mới và **PieWheel**); ghim 2 sản phẩm nổi bật: PieWheel và our little universe.
   - Tính năng Đợt 3 & tối ưu hiệu năng: `/changelog/` (31 mục), `/uses/` 3 cột, tìm nhanh `Ctrl+K` (0ms), lọc trạng thái + sắp xếp + Bento C3, Case Study 3 thẻ, QR SVG nội tuyến, Lightbox strip + zoom 1:1, tự nhận OS ở Launch Console, nút "Về đầu trang ↑" đặt `id="top"` trên `<body>`; giảm **87–97.8% CPU nhàn rỗi** và **73–80% VRAM canvas**, tự ngủ sau 15s idle.
   - Hai giao diện: tối "Deep Space", và sáng "Bản đồ sao" (giấy kem, mực xanh). Trang tự theo cài đặt hệ thống; nút ☀/☾ đổi bằng chuyển cảnh Eclipse tròn và nhớ lựa chọn.
   - Đếm lượt xem bằng GoatCounter, mã `thanhlam`. Chỉ chủ dự án xem số liệu.
@@ -29,11 +29,11 @@
   - Toàn bộ SHA-256 đã khớp và qua `smoke --check-external` (`682/682`, 0 link hỏng).
 - **Test trên máy (Windows, Node v26.14.0):**
   - `npm test`: **375/375** đạt.
-  - `npm run ci` đạt: lint 73 tệp, quét bí mật sạch (393 tệp), media --check (71 ảnh / 208 WebP), unit **375/375**, trình duyệt Edge **953/953**, artifact & quét đạt. `npm run drill` đạt 11 kịch bản.
+  - `npm run ci` đạt: lint 73 tệp, quét bí mật sạch, media --check (85 ảnh / 250 WebP), unit **375/375**, trình duyệt Edge **953/953**, artifact & quét đạt. `npm run drill` đạt 11 kịch bản.
   - `PW_BROWSER=firefox|webkit npm run -s test:browser`: **948/948** (Đợt 3 + tối ưu hiệu năng) + **23/23** kiểm tra hồi quy nút Về đầu trang (có JS & tắt JS). Chạy riêng một bước: `PW_ONLY=run_pha7_matrix`.
   - `python scripts/media_variants.py --check`: OK.
   - Các bộ test trình duyệt dùng chung cổng 4391 (có thể đổi bằng `PW_PORT`), nên chạy lần lượt từng trình duyệt để tránh cạn bộ nhớ ảo trên Windows.
-- **Đồng bộ GitHub thật:** `npm run ops -- sync` đạt **13/13 repo** (còn thiếu quyền `dependabot_alerts` và quyền đọc 2 repo private theo `OWNER-TODO.md` §1).
+- **Đồng bộ GitHub thật:** `npm run ops -- sync` đạt **17/17 repo** (còn thiếu quyền `dependabot_alerts` và quyền đọc 2 repo private theo `OWNER-TODO.md` §1).
 - **Issue GitHub:** #1 (Google) và #3 (Pages) đã đóng. Còn mở #2: quét QR bằng điện thoại thật.
 
 ## 3. Cách đăng bản mới lên Pages
