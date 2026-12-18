@@ -37,6 +37,11 @@
    960,
    1600
   ],
+  "covers/motion-control-studio.jpg": [
+   480,
+   960,
+   1600
+  ],
   "covers/our-little-universe.jpg": [
    480,
    960,
@@ -53,6 +58,11 @@
    1600
   ],
   "covers/studyos.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "covers/voice-studio.jpg": [
    480,
    960,
    1600
@@ -202,6 +212,23 @@
    960,
    1600
   ],
+  "screens/motion-control-studio/01.jpg": [
+   480,
+   960
+  ],
+  "screens/motion-control-studio/02.jpg": [
+   480,
+   920
+  ],
+  "screens/motion-control-studio/03.jpg": [
+   480,
+   960
+  ],
+  "screens/motion-control-studio/04.jpg": [
+   480,
+   960,
+   1280
+  ],
   "screens/our-little-universe/01.jpg": [
    480,
    960,
@@ -296,6 +323,21 @@
    1600
   ],
   "screens/studyos/05.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/voice-studio/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/voice-studio/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/voice-studio/03.jpg": [
    480,
    960,
    1600
