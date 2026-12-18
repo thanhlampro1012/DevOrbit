@@ -86,7 +86,7 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 | GitHub (token, chỉ đọc) | PASS (2026-12-18): `npm run ops -- sync` 10/10 repo thật (issue, check-run, commit, PR, release, asset). Token còn thiếu quyền Dependabot alerts (R10) |
 | GitHub App | NOT RUN: chỉ test luồng JWT bằng khóa tự sinh |
 | Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Từ Pha 1 kiểm chữ ký bằng JWKS: chưa thử lại với Google thật (R8). Chưa thử trên domain công khai |
-| GitHub Pages | PASS: live với 11 sản phẩm VI/EN; bản mới nhất gh-pages `9642853` (2026-12-18): `/p/<slug>/`, `?v=`, kiểm live 18/18 |
+| GitHub Pages | PASS: live với 11 sản phẩm VI/EN; bản mới nhất gh-pages `14dba3b` (2026-12-18, thêm hướng dẫn SmartScreen; bản Pha 3–7 `9642853`): `/p/<slug>/`, `?v=`, kiểm live 18/18 |
 | GoatCounter | Mã đã gắn trên trang live (site `thanhlam`). NOT RUN: chưa đối chiếu số liệu trên bảng GoatCounter (cần chủ dự án đăng nhập) |
 | Bản tải thử (GitHub Releases) | PASS: 3 prerelease, tải lại khớp SHA-256. File chưa ký số |
 

@@ -20,7 +20,7 @@ Hệ quả cho bảng dưới: mục "Pages: cache-busting" và "sitemap có / c
 | Commit được kiểm | `4264c3a` (Pha 6) + thay đổi Pha 7 (sửa log treo server, ma trận trình duyệt mới) — commit Pha 7 là commit ngay sau `4264c3a` (`git log --oneline -2`) |
 | Runtime | Node v26.14.0 (`engines: >=24`, dùng `node:sqlite`), Windows 11 Home 10.0.26300 |
 | Kiểm trình duyệt | Python 3.13.17, Playwright 1.66.0; Edge (msedge 159.0.4402.55), Firefox 162.0, WebKit 27.2 — tất cả trên Windows, **mô phỏng** (không phải thiết bị thật) |
-| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> — nhánh `gh-pages` `9642853` (đăng 2026-12-18, bản Pha 3–7; trước đó `aeafbf6`) |
+| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> — nhánh `gh-pages` `14dba3b` (đăng 2026-12-18, thêm hướng dẫn SmartScreen; bản Pha 3–7 `9642853`; trước đó `aeafbf6`) |
 | Admin/API | Chỉ chạy trên máy: `npm start` → `http://127.0.0.1:4173/admin`. Chưa có hạ tầng HTTPS thật (R2) |
 
 ## 2. Lệnh đã chạy và kết quả thực tế

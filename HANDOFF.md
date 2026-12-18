@@ -20,7 +20,7 @@
   - Có 11 sản phẩm thật; Pin 2 sản phẩm nổi bật: PieWheel và our little universe.
   - Hai giao diện: tối "Deep Space", và sáng "Bản đồ sao" (giấy kem, mực xanh). Trang tự theo cài đặt hệ thống; nút ☀/☾ đổi và nhớ lựa chọn.
   - Đếm lượt xem bằng GoatCounter, mã `thanhlam`. Chỉ chủ dự án xem số liệu.
-  - Bản mới nhất: gh-pages `9642853` (2026-12-18, bản Pha 3–7: `/p/<slug>/`, `?v=`, ảnh tự chứa).
+  - Bản mới nhất: gh-pages `14dba3b` (2026-12-18, thêm hướng dẫn SmartScreen; trước đó `9642853` bản Pha 3–7: `/p/<slug>/`, `?v=`, ảnh tự chứa).
 - **Bản tải thử ("Thử nghiệm", file chưa ký số):**
   - `EclipseAscension@v0.1.1-preview`, nằm ở Releases của repo game.
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
