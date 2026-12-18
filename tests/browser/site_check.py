@@ -122,7 +122,7 @@ def run_public(browser):
             page.on('pageerror', lambda e: errs.append(str(e)))
             page.on('console', lambda m: m.type == 'error' and 'status of 404' not in m.text and errs.append(m.text))
             page.on('response', lambda r: r.status >= 400 and r.request.resource_type != 'document' and errs.append(f'{r.status} {r.url}'))
-            for path in ['/', '/c/web/', '/p/happy-meal/', '/p/desktop-pet/', '/khong-co']:
+            for path in ['/', '/uses/', '/c/web/', '/p/happy-meal/', '/p/desktop-pet/', '/khong-co']:
                 page.goto(BASE + path); page.wait_for_load_state('load')
                 page_checks(page, f'{path} @{w}', scheme)
                 if w == 360 and scheme == 'light':
@@ -736,6 +736,18 @@ def run_pha5(browser):
     page.fill('#docTitle', 'Ghi chú phát hành'); page.fill('#docRef', 'v1.0.0'); page.fill('#docMd', '# Tiêu đề\n\n<script>alert(1)</script> **đậm**')
     page.click('#docSave'); page.wait_for_selector('.doc-view')
     check('Pha 5 tài liệu render an toàn (không <script>, có <strong>)', page.locator('.doc-view script').count() == 0 and page.locator('.doc-view strong').count() == 1)
+    # Bảng lệnh nhanh Ctrl+K, biểu đồ SVG Chất lượng, Studio Split-view trực tiếp
+    page.keyboard.press('Control+k'); page.wait_for_selector('#cmdDlg[open]')
+    page.fill('#cmdInput', 'chat luong'); page.wait_for_timeout(150)
+    page_checks(page, 'admin/cmdDlg @1440', 'light')
+    page.keyboard.press('Enter'); page.wait_for_selector('.qual-charts svg')
+    check('Admin Ctrl+K nhảy tới Chất lượng + có biểu đồ SVG', page.get_attribute('[data-tab=quality]', 'aria-selected') == 'true' and page.locator('.qual-charts svg').count() >= 2)
+    page.goto(BASE + '/admin#/studio'); page.wait_for_selector('#draftPick'); pick(page, did)
+    page.click('#toggleSplit'); page.wait_for_selector('#livePreview:not([hidden])')
+    page.fill('#eName', 'Happy Meal Preview Live')
+    check('Admin Studio Split-view cập nhật tức thì khi gõ', 'Happy Meal Preview Live' in page.inner_text('#livePreview') and 'CHƯA CÔNG BỐ' in page.inner_text('#livePreview'))
+    page_checks(page, 'admin/studio-split @1440', 'light')
+    page.click('#toggleSplit')
     check('Pha 5 không lỗi JS', not errs, '; '.join(errs[:3]))
     ctx.close()
     # App Shell mobile 360: thanh điều hướng ngang, không tràn trang; dialog không tràn

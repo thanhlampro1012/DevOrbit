@@ -15,6 +15,7 @@ import { renderRepos } from './admin-js/repos.js';
 import { renderRoadmap } from './admin-js/roadmap.js';
 import { renderSettings } from './admin-js/settings.js';
 import { renderStudio } from './admin-js/studio.js';
+import { setupCmd } from './admin-js/cmd.js';
 
 $('#logoutBtn').addEventListener('click', doLogout);
 $('#loginForm').addEventListener('submit', e => { e.preventDefault(); loginWith($('#token').value.trim()); });
@@ -52,11 +53,14 @@ async function enter() {
     $('#demoLabel').title = $('#demoLabel').textContent; $('#demoLabel').hidden = false;
   }
   if (s.publicBaseUrl) { const a = $('#publicLink'); a.href = s.publicBaseUrl; a.innerHTML = icon('external'); a.hidden = false; }
+  const cb = $('#cmdBtn');
+  if (cb) { cb.innerHTML = `${icon('search')}<span class="cmd-txt">Đi nhanh…</span><kbd class="cmd-kbd" aria-hidden="true">Ctrl K</kbd>`; cb.hidden = false; }
   readHash();
   await switchTab(view.tab, { push: false });
 }
 
 Object.assign(RENDER, { overview: renderOverview, kanban: renderKanban, roadmap: renderRoadmap, agents: renderAgents, repos: renderRepos, quality: renderQuality, docs: renderDocs, studio: renderStudio, insights: renderInsights, settings: renderSettings });
+setupCmd();
 
 // ---------- khởi động ----------
 setupGoogle();

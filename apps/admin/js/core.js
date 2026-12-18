@@ -29,7 +29,9 @@ export const ICONS = {
   refresh: '<path d="M13 3v3.5H9.5"/><path d="M12.6 6.3A5 5 0 1 0 13 9"/>',
   alert: '<path d="M8 2 1.5 13.5h13z"/><path d="M8 6.5v3M8 11.5h.01"/>',
   trash: '<path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/>',
-  clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>'
+  clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
+  search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/>',
+  eye: '<path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'
 };
 export const icon = n => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${ICONS[n] || ''}</svg>`;
 
@@ -280,6 +282,8 @@ export function logout() {
   Object.keys(localStorage).filter(k => k.startsWith(BACKUP)).forEach(k => localStorage.removeItem(k));
   $('#mainView').hidden = true; $('#loginView').hidden = false;
   $('#logoutBtn').hidden = true; $('#publicLink').hidden = true;
+  const cb = $('#cmdBtn'); if (cb) cb.hidden = true;
+  const cd = $('#cmdDlg'); if (cd?.open) cd.close();
   $$('.tab').forEach(s => { s.dataset.ready = ''; s.innerHTML = ''; });
 }
 export async function doLogout() {

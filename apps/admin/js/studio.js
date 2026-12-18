@@ -5,6 +5,10 @@ import { $, $$, api, BACKUP, icon, esc, when, LOADING, emptyHtml, failHtml, req,
 export const DRAFT_STATUS = { published: 'Đang công khai', changed: 'Có sửa chưa duyệt', draft: 'Nháp' };
 export const SECTIONS = [['basic', 'Cơ bản & SEO'], ['media', 'Video & Media'], ['tech', 'Kỹ thuật'], ['en', 'Tiếng Anh'], ['publish', 'Xuất bản & chia sẻ']];
 export let editing = null; // { id, rev, content, slug, summary }
+const SPLIT_KEY = 'devorbit-studio-split';
+let previewLang = 'vi';
+const PV_PF = { vi: { web: 'Web', windows: 'Windows', game: 'Game', other: 'Khác' }, en: { web: 'Web', windows: 'Windows', game: 'Game', other: 'Other' } };
+const PV_ST = { vi: { released: 'Đã phát hành', beta: 'Thử nghiệm', 'in-development': 'Đang phát triển' }, en: { released: 'Released', beta: 'Beta', 'in-development': 'In development' } };
 export async function renderStudio(el) {
   const drafts = api.drafts = await req('GET', '/drafts');
   if (view.d && !drafts.some(d => d.id === view.d)) view.d = '';
@@ -48,9 +52,10 @@ export async function openDraft() {
   const lines = a => (a || []).join('\n');
   const sec = SECTIONS.some(([k]) => k === view.sec) ? view.sec : 'basic';
   const panel = (k, html) => `<div role="tabpanel" id="sp-${k}" aria-labelledby="st-${k}"${k === sec ? '' : ' hidden'}>${html}</div>`;
-  wrap.innerHTML = `<section class="card" id="editor" aria-labelledby="edH">
+  wrap.innerHTML = `<div class="studio-layout" id="studioLayout"><section class="card" id="editor" aria-labelledby="edH">
     <header><h2 id="edH">${esc(c.name || d.slug)} <span class="pill mono">${esc(d.slug)}</span></h2>
-      <span class="badge ${sum.status === 'published' ? 'ok' : sum.status === 'changed' ? 'warn' : ''}">${DRAFT_STATUS[sum.status] || 'Nháp'}</span></header>
+      <div class="row"><button type="button" id="toggleSplit" class="sm" aria-pressed="false">${icon('eye')} Xem trước trực tiếp</button>
+      <span class="badge ${sum.status === 'published' ? 'ok' : sum.status === 'changed' ? 'warn' : ''}">${DRAFT_STATUS[sum.status] || 'Nháp'}</span></div></header>
     <div class="subtabs" role="tablist" aria-label="Nhóm trường">${SECTIONS.map(([k, l]) =>
       `<button type="button" role="tab" id="st-${k}" aria-controls="sp-${k}" aria-selected="${k === sec}" tabindex="${k === sec ? 0 : -1}" data-sec="${k}">${l}</button>`).join('')}</div>
     ${panel('basic', `<div class="fields two">
@@ -116,11 +121,21 @@ export async function openDraft() {
       <button type="button" id="approveDraft">Duyệt &amp; tạo revision</button>
       <span class="spacer"></span>
       <button type="button" id="deleteDraft" class="danger" aria-describedby="deleteWhy">${icon('trash')} Xóa bản nháp</button>
-      <p class="why" id="deleteWhy"></p></div></section>`;
+      <p class="why" id="deleteWhy"></p></div></section>
+    <aside class="card studio-preview" id="livePreview" aria-label="Xem trước trang sản phẩm trực tiếp" hidden></aside></div>`;
   const ed = $('#editor');
   bindCounters(ed);
-  ed.addEventListener('input', backupEditor);
-  ed.addEventListener('change', backupEditor);
+  const onEdit = () => { backupEditor(); updateLivePreview(); };
+  ed.addEventListener('input', onEdit);
+  ed.addEventListener('change', onEdit);
+  $('#toggleSplit').addEventListener('click', () => {
+    const on = $('#toggleSplit').getAttribute('aria-pressed') !== 'true';
+    try { localStorage.setItem(SPLIT_KEY, on ? '1' : '0'); } catch { /* chế độ riêng tư */ }
+    setSplit(on);
+  });
+  let wantSplit = false;
+  try { wantSplit = localStorage.getItem(SPLIT_KEY) === '1'; } catch { /* bỏ qua */ }
+  if (wantSplit) setSplit(true);
   $('.subtabs', ed).addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) showSec(b.dataset.sec); });
   $('.subtabs', ed).addEventListener('keydown', e => {
     const list = $$('[data-sec]', ed), i = list.indexOf(document.activeElement), k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
@@ -169,6 +184,67 @@ export function showSec(k) {
   view.sec = k === 'basic' ? '' : k; writeHash(true);
   $$('#editor [data-sec]').forEach(b => { const on = b.dataset.sec === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
   $$('#editor [role=tabpanel]').forEach(p => { p.hidden = p.id !== 'sp-' + k; });
+  if (k === 'en') { previewLang = 'en'; updateLivePreview(); }
+  else if (k === 'basic') { previewLang = 'vi'; updateLivePreview(); }
+}
+// ---- Split-view xem trước trực tiếp (chỉ hiển thị bản nháp cục bộ, không xuất bản) ----
+function setSplit(on) {
+  const lay = $('#studioLayout'), pv = $('#livePreview'), btn = $('#toggleSplit');
+  if (!lay || !pv || !btn) return;
+  lay.classList.toggle('is-split', on);
+  pv.hidden = !on;
+  btn.setAttribute('aria-pressed', String(on));
+  if (on) updateLivePreview();
+}
+function updateLivePreview() {
+  const pv = $('#livePreview');
+  if (!pv || pv.hidden || !editing) return;
+  const en = previewLang === 'en';
+  const pick = (viId, enId) => (en ? val(enId) : '') || val(viId);
+  const pickLines = (viId, enId) => { const l = en ? linesOf(enId) : []; return l.length ? l : linesOf(viId); };
+  const name = pick('eName', 'enName') || editing.slug;
+  const cat = pick('eCat', 'enCat');
+  const summary = pick('eSummary', 'enSummary');
+  const bodyRaw = (en && $('#enBody').value.trim()) ? $('#enBody').value.trim() : $('#eBody').value.trim();
+  const paras = bodyRaw.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+  const platform = $('#ePlatform').value || 'other';
+  const status = $('#eStatus').value || 'released';
+  const tone = ['blue', 'green', 'gold', 'purple', 'rose', 'teal'].includes($('#eTone').value) ? $('#eTone').value : 'blue';
+  const cover = val('eCover');
+  const safeCover = /^https:\/\/[^\s"'<>]+$/.test(cover) ? cover : '';
+  const feats = pickLines('eFeatures', 'enFeatures');
+  const stack = pickLines('eStack', 'enStack');
+  const demo = val('eDemo'), dl = val('eDownload'), src = val('eSource');
+  const pfLabel = PV_PF[previewLang][platform] || platform, stLabel = PV_ST[previewLang][status] || status;
+  pv.innerHTML = `<div class="pv-bar">
+      <span class="badge warn">XEM TRƯỚC NHÁP · CHƯA CÔNG BỐ</span>
+      <div class="row" role="group" aria-label="Ngôn ngữ xem trước">
+        <button type="button" class="sm" data-pvlang="vi" aria-pressed="${previewLang === 'vi'}">VI</button>
+        <button type="button" class="sm" data-pvlang="en" aria-pressed="${previewLang === 'en'}">EN</button>
+      </div>
+    </div>
+    <div class="pv-stage pv-tone-${tone}">
+      <div class="pv-hero">
+        ${safeCover ? `<img class="pv-cover" src="${esc(safeCover)}" alt="Ảnh bìa ${esc(name)}" loading="lazy" decoding="async">` : `<div class="pv-cover-txt" aria-hidden="true">${esc(name.slice(0, 1).toUpperCase())}</div>`}
+        <div class="pv-badges"><span class="pill">${esc(pfLabel)}</span><span class="badge ${status === 'released' ? 'ok' : status === 'beta' ? 'info' : 'warn'}">${esc(stLabel)}</span>${cat ? `<span class="pill">${esc(cat)}</span>` : ''}</div>
+        <h3 class="pv-title">${esc(name)}</h3>
+        ${summary ? `<p class="pv-lead">${esc(summary)}</p>` : '<p class="note">(Chưa nhập tóm tắt)</p>'}
+        ${demo || dl || src ? `<div class="pv-actions">
+          ${demo ? `<span class="pv-btn primary">${en ? 'Try it' : 'Dùng thử'}</span>` : ''}
+          ${dl ? `<span class="pv-btn">${esc(val('eDownloadLabel') || (en ? 'Download' : 'Tải xuống'))}</span>` : ''}
+          ${src ? `<span class="pv-btn">${en ? 'Source code' : 'Mã nguồn'}</span>` : ''}
+        </div>` : ''}
+      </div>
+      ${feats.length ? `<div class="pv-sec"><h4>${en ? 'Highlights' : 'Lợi ích'}</h4><ul class="pv-feats">${feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
+      ${paras.length ? `<div class="pv-sec"><h4>${en ? 'Overview' : 'Giới thiệu'}</h4>${paras.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+      ${stack.length ? `<div class="pv-sec"><h4>${en ? 'Tech stack' : 'Công nghệ'}</h4><div class="pv-chips">${stack.map(x => `<span class="pill mono">${esc(x)}</span>`).join('')}</div></div>` : ''}
+    </div>`;
+  const img = $('.pv-cover', pv);
+  if (img) img.addEventListener('error', () => { img.classList.add('img-fail'); }, { once: true });
+  pv.onclick = e => {
+    const b = e.target.closest('[data-pvlang]');
+    if (b) { previewLang = b.dataset.pvlang; updateLivePreview(); }
+  };
 }
 // ---- chuyển đổi trường nhiều dòng ----
 export const faqText = list => (list || []).map(f => `${f.q || ''}\n${f.a || ''}`).join('\n\n');
@@ -265,7 +341,7 @@ export function offerRestore(d) {
   $('#editor .subtabs').before(bar);
   $('#doRestore').addEventListener('click', () => {
     for (const x of editorFields()) if (x.id in b.v) { if (x.type === 'checkbox') x.checked = b.v[x.id]; else { x.value = b.v[x.id]; updateCounter(x); } }
-    bar.remove(); flash('Đã khôi phục — kiểm tra rồi bấm Lưu');
+    bar.remove(); updateLivePreview(); flash('Đã khôi phục — kiểm tra rồi bấm Lưu');
   });
   $('#dropRestore').addEventListener('click', () => { localStorage.removeItem(BACKUP + d.id); bar.remove(); });
 }

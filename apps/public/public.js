@@ -618,15 +618,19 @@
     b.addEventListener('click', function () { copy(b, b.getAttribute('data-sha'), code); });
   });
 
-  // ---- B4 · Thẻ bento: tách số phiên bản (v1.x) thành pill riêng khỏi danh sách công nghệ (SSR vẫn giữ chuỗi gọn) ----
+  // ---- B4 · Thẻ bento: tách số phiên bản (v1.x) thành pill riêng và từng công nghệ thành .stack-item (SSR vẫn giữ chuỗi gọn) ----
   Array.prototype.forEach.call(document.querySelectorAll('.card .spec'), function (el) {
     var parts = (el.textContent || '').split(' · ').map(function (s) { return s.trim(); }).filter(Boolean);
-    if (!parts.length || !/^v\d/i.test(parts[0])) return;
+    if (!parts.length) return;
+    var hasVer = /^v\d/i.test(parts[0]);
     el.textContent = '';
-    var ver = document.createElement('span'); ver.className = 'ver-pill'; ver.textContent = parts[0];
-    el.appendChild(ver);
-    for (var i = 1; i < parts.length; i++) {
-      if (i > 1) { var sep = document.createElement('span'); sep.className = 'stack-sep'; sep.setAttribute('aria-hidden', 'true'); sep.textContent = '·'; el.appendChild(sep); }
+    if (hasVer) {
+      var ver = document.createElement('span'); ver.className = 'ver-pill'; ver.textContent = parts[0];
+      el.appendChild(ver);
+    }
+    var start = hasVer ? 1 : 0;
+    for (var i = start; i < parts.length; i++) {
+      if (i > start) { var sep = document.createElement('span'); sep.className = 'stack-sep'; sep.setAttribute('aria-hidden', 'true'); sep.textContent = '·'; el.appendChild(sep); }
       var st = document.createElement('span'); st.className = 'stack-item'; st.textContent = parts[i]; el.appendChild(st);
     }
   });
@@ -742,6 +746,50 @@
       var anchor = heroBox.querySelector('.stats') || heroBox.querySelector('.hero-actions');
       if (anchor && strip.children.length) anchor.insertAdjacentElement('afterend', strip);
     }
+  }
+
+  // ---- C4 · Nhật ký "Mission Log": cập nhật khung xem trước dính bên phải khi rê chuột hoặc focus dòng nhật ký ----
+  var logGrid = document.querySelector('.log-grid');
+  var logStage = logGrid && logGrid.querySelector('.log-stage');
+  if (logGrid && logStage) {
+    var logItems = Array.prototype.slice.call(logGrid.querySelectorAll('.log > li[data-href]'));
+    var sMedia = logStage.querySelector('.log-stage-media'), sMeta = logStage.querySelector('.log-stage-meta');
+    var sTitle = logStage.querySelector('.log-stage-title'), sSum = logStage.querySelector('.log-stage-sum');
+    var sNote = logStage.querySelector('.log-stage-note'), sGo = logStage.querySelector('.log-stage-go');
+    var showLog = function (li) {
+      if (!li) return;
+      logItems.forEach(function (x) { x.classList.toggle('is-active', x === li); });
+      var tone = li.getAttribute('data-tone') || 'blue';
+      logStage.className = 'log-stage tone-' + tone;
+      var name = li.getAttribute('data-name') || '', cover = li.getAttribute('data-cover') || '';
+      if (sMedia) {
+        sMedia.textContent = '';
+        if (cover) {
+          var im = document.createElement('img'); im.src = cover; im.alt = ''; im.decoding = 'async'; im.width = 400; im.height = 225;
+          sMedia.appendChild(im);
+        } else {
+          var tx = document.createElement('div'); tx.className = 'cover-text'; tx.setAttribute('aria-hidden', 'true'); tx.textContent = name.slice(0, 1);
+          sMedia.appendChild(tx);
+        }
+      }
+      if (sMeta) {
+        sMeta.textContent = '';
+        var pf = document.createElement('span'); pf.className = 'badge'; pf.textContent = li.getAttribute('data-pf') || '';
+        sMeta.appendChild(pf);
+        var ver = li.getAttribute('data-ver');
+        if (ver) { var vp = document.createElement('span'); vp.className = 'ver-pill'; vp.textContent = ver; sMeta.appendChild(vp); }
+        var tm = document.createElement('time'); tm.setAttribute('datetime', li.getAttribute('data-iso') || ''); tm.textContent = li.getAttribute('data-date') || '';
+        sMeta.appendChild(tm);
+      }
+      if (sTitle) sTitle.textContent = name;
+      if (sSum) sSum.textContent = li.getAttribute('data-sum') || '';
+      if (sNote) sNote.textContent = li.getAttribute('data-note') || '';
+      if (sGo) sGo.href = li.getAttribute('data-href') || '#';
+    };
+    logItems.forEach(function (li) {
+      li.addEventListener('pointerenter', function () { showLog(li); });
+      li.addEventListener('focusin', function () { showLog(li); });
+    });
   }
 
   // ---- Ảnh/video lỗi mạng: thay khoảng trống vỡ bằng ô dự phòng gọn (CSS .img-fail), chữ thay thế vẫn ở alt ----

@@ -2,6 +2,52 @@
 import { $, $$, api, esc, emptyHtml, req, view, writeHash, render } from './core.js';
 
 // ==================== THỐNG KÊ (Q15) ====================
+// Biểu đồ xu hướng SVG thuần (0 thư viện): đường + vùng toàn chiều ngang cho lượt xem và lượt nhấp demo/tải theo ngày.
+function niceMax(raw) {
+  if (raw <= 4) return 4;
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  const unit = raw / pow;
+  const ceil = unit <= 1.2 ? 1.2 : unit <= 2 ? 2 : unit <= 2.5 ? 2.5 : unit <= 4 ? 4 : unit <= 5 ? 5 : unit <= 8 ? 8 : 10;
+  return Math.ceil((ceil * pow) / 4) * 4;
+}
+function svgTrend(days) {
+  if (!days.length) return '';
+  const W = 920, H = 210, PL = 42, PR = 20, PT = 14, PB = 30;
+  const cw = W - PL - PR, ch = H - PT - PB;
+  const vals = days.map(d => ({ date: d.date, v: d.page_view || 0, c: (d.demo_click || 0) + (d.download_click || 0) }));
+  const rawMax = Math.max(1, ...vals.map(x => Math.max(x.v, x.c)));
+  const max = niceMax(rawMax);
+  const yOf = n => (PT + ch - (n / max) * ch).toFixed(1);
+  const grid = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const y = (PT + ch * (1 - f)).toFixed(1);
+    return `<line class="svg-grid" x1="${PL}" y1="${y}" x2="${W - PR}" y2="${y}"/><text class="svg-axis" x="${PL - 8}" y="${(+y + 3.5).toFixed(1)}" text-anchor="end">${Math.round(max * f)}</text>`;
+  }).join('');
+  if (vals.length === 1) {
+    const d = vals[0], bw = 56, cx = PL + cw / 2;
+    const hv = ((d.v / max) * ch).toFixed(1), hc = ((d.c / max) * ch).toFixed(1);
+    return `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ xu hướng ${esc(d.date)}: ${d.v} lượt xem, ${d.c} nhấp">
+      ${grid}
+      <rect class="svg-bar-v" x="${cx - bw - 10}" y="${yOf(d.v)}" width="${bw}" height="${hv}" rx="4"><title>${esc(d.date)} · Lượt xem: ${d.v}</title></rect>
+      <rect class="svg-bar-c" x="${cx + 10}" y="${yOf(d.c)}" width="${bw}" height="${hc}" rx="4"><title>${esc(d.date)} · Nhấp demo + tải: ${d.c}</title></rect>
+      <text class="svg-axis" x="${cx}" y="${H - 8}" text-anchor="middle">${esc(d.date)}</text>
+    </svg>`;
+  }
+  const xOf = i => (PL + (i / (vals.length - 1)) * cw).toFixed(1);
+  const pV = vals.map((d, i) => `${xOf(i)},${yOf(d.v)}`).join(' ');
+  const pC = vals.map((d, i) => `${xOf(i)},${yOf(d.c)}`).join(' ');
+  const base = (PT + ch).toFixed(1);
+  const aV = `${PL},${base} ${pV} ${xOf(vals.length - 1)},${base}`;
+  const aC = `${PL},${base} ${pC} ${xOf(vals.length - 1)},${base}`;
+  const ticks = vals.length <= 7 ? vals.map((_, i) => i) : [...new Set([0, 1, 2, 3, 4, 5].map(k => Math.round((k * (vals.length - 1)) / 5)))];
+  const xLabels = ticks.map(i => `<text class="svg-axis" x="${xOf(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === vals.length - 1 ? 'end' : 'middle'}">${esc(vals[i].date.slice(5))}</text>`).join('');
+  const dots = vals.map((d, i) =>
+    `<circle class="svg-dot-v" cx="${xOf(i)}" cy="${yOf(d.v)}" r="3.6"><title>${esc(d.date)} · Lượt xem: ${d.v}</title></circle>`
+    + `<circle class="svg-dot-c" cx="${xOf(i)}" cy="${yOf(d.c)}" r="3.6"><title>${esc(d.date)} · Nhấp demo + tải: ${d.c}</title></circle>`).join('');
+  return `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ đường xu hướng lượt xem và nhấp theo ngày">
+    ${grid}<polygon class="svg-area-v" points="${aV}"/><polygon class="svg-area-c" points="${aC}"/>
+    <polyline class="svg-line-v" points="${pV}"/><polyline class="svg-line-c" points="${pC}"/>${dots}${xLabels}
+  </svg>`;
+}
 export async function renderInsights(el) {
   const p = new URLSearchParams();
   for (const [k, v] of [['from', view.from], ['to', view.to], ['slug', view.slug], ['campaign', view.camp]]) if (v) p.set(k, v);
@@ -22,9 +68,10 @@ export async function renderInsights(el) {
       <button type="submit" id="iLoad" class="primary">Xem</button></form>
     <p class="note">${esc(q.range.from)} → ${esc(q.range.to)} (${esc(q.range.timeZone)}) · ${esc(q.definitions?.ctr || '')}</p>
     <div class="kpis"><div class="kpi"><b>${t.page_view || 0}</b><span>Lượt xem</span></div><div class="kpi"><b>${t.clicks}</b><span>Nhấp demo + tải</span></div><div class="kpi"><b>${esc(t.ctr)}</b><span>CTR</span></div></div>
-    ${t.page_view || t.clicks ? `<section class="card"><h2>Theo ngày</h2>
+    ${t.page_view || t.clicks ? `<section class="card"><h2>Xu hướng theo ngày</h2>
       <p class="legend"><span><i></i>Lượt xem</span><span><i class="alt"></i>Nhấp demo + tải</span></p>
-      <div class="bars" role="img" aria-label="Biểu đồ lượt xem và lượt nhấp theo ngày; số liệu chi tiết ở bảng bên dưới">${days.map(d => { const c = (d.demo_click || 0) + (d.download_click || 0); return `
+      <div class="chart-wrap">${svgTrend(days)}</div>
+      <div class="bars" role="img" aria-label="Biểu đồ thanh lượt xem và lượt nhấp theo ngày; số liệu chi tiết ở bảng bên dưới">${days.map(d => { const c = (d.demo_click || 0) + (d.download_click || 0); return `
         <div class="bar-row"><span>${esc(d.date)}</span><div><div class="bar-track"><span class="bar-fill" data-w="${Math.round((d.page_view || 0) / max * 100)}"></span></div>
           <div class="bar-track"><span class="bar-fill alt" data-w="${Math.round(c / max * 100)}"></span></div></div><span class="v">${d.page_view || 0} / ${c}</span></div>`; }).join('')}</div></section>
       ${table('Theo sản phẩm', 'Slug', Object.entries(q.bySlug))}${table('Theo chiến dịch', 'Chiến dịch', Object.entries(q.byCampaign))}${table('Bảng theo ngày', 'Ngày', days.map(d => [d.date, d]))}`

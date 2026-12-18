@@ -3,6 +3,78 @@ import { $, icon, esc, when, emptyHtml, req, conflictMsg, flash, ask, confirmAsk
 
 // ==================== CHẤT LƯỢNG (Q08) ====================
 export const BUG_STATE = { open: ['bad', 'Mở'], fixing: ['warn', 'Đang sửa'], resolved: ['info', 'Đã sửa'], closed: ['ok', 'Đã đóng'], rejected: ['', 'Từ chối'] };
+
+// Biểu đồ SVG thuần cho tab Chất lượng: phân bố lỗi theo P0–P3 + nhịp hoạt động 14 ngày & vòng tỷ lệ CI đạt.
+function qualityChartsHtml(q, bugs, tl, cov) {
+  const sevs = ['P0', 'P1', 'P2', 'P3'];
+  const bugStats = sevs.map(sv => {
+    const list = bugs.filter(b => b.severity === sv);
+    const open = list.filter(b => ['open', 'fixing'].includes(b.state)).length;
+    const closed = list.filter(b => ['closed', 'resolved'].includes(b.state)).length;
+    return { sv, open, closed, total: open + closed };
+  });
+  const maxBug = Math.max(1, ...bugStats.map(x => x.total));
+  const bugSvg = bugs.length ? `<svg class="svg-chart sm" viewBox="0 0 280 116" role="img" aria-label="Biểu đồ lỗi mở và đã đóng theo mức P0 đến P3">
+    ${bugStats.map((x, i) => {
+      const cx = 36 + i * 68, bw = 28, hMax = 72, base = 92;
+      const hOpen = (x.open / maxBug) * hMax, hClosed = (x.closed / maxBug) * hMax;
+      const yClosed = (base - hClosed).toFixed(1), yOpen = (base - hClosed - hOpen).toFixed(1);
+      const clsOpen = ['P0', 'P1'].includes(x.sv) ? 'svg-bar-bad' : 'svg-bar-warn';
+      return `<rect class="svg-bar-ok" x="${cx - bw / 2}" y="${yClosed}" width="${bw}" height="${hClosed.toFixed(1)}" rx="${x.open ? 0 : 3}"><title>${x.sv} · Đã sửa/đóng: ${x.closed}</title></rect>
+        <rect class="${clsOpen}" x="${cx - bw / 2}" y="${yOpen}" width="${bw}" height="${hOpen.toFixed(1)}" rx="3"><title>${x.sv} · Đang mở: ${x.open}</title></rect>
+        <text class="svg-axis strong" x="${cx}" y="${Math.max(12, +yOpen - 5).toFixed(1)}" text-anchor="middle">${x.total}</text>
+        <text class="svg-axis" x="${cx}" y="108" text-anchor="middle">${x.sv}</text>`;
+    }).join('')}
+  </svg>` : '<p class="note">Chưa ghi nhận lỗi nào cho dự án này.</p>';
+
+  // Nhịp hoạt động 14 ngày gần nhất từ commit / PR / release
+  const days = [];
+  const now = new Date();
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 86400000).toISOString().slice(0, 10);
+    days.push({ d, n: 0 });
+  }
+  const byDay = Object.fromEntries(days.map(x => [x.d, x]));
+  for (const item of tl) {
+    const k = String(item.at || '').slice(0, 10);
+    if (byDay[k]) byDay[k].n++;
+  }
+  const maxAct = Math.max(1, ...days.map(x => x.n));
+  const actTotal = days.reduce((s, x) => s + x.n, 0);
+  const actSvg = tl.length ? `<svg class="svg-chart sm" viewBox="0 0 280 96" role="img" aria-label="Nhịp commit, PR và release 14 ngày gần nhất">
+    ${days.map((x, i) => {
+      const h = x.n ? Math.max(4, (x.n / maxAct) * 66) : 2;
+      const xPos = 6 + i * 19.2;
+      return `<rect class="${x.n ? 'svg-bar-v' : 'svg-bar-mute'}" x="${xPos.toFixed(1)}" y="${(76 - h).toFixed(1)}" width="13" height="${h.toFixed(1)}" rx="2.5"><title>${x.d}: ${x.n} hoạt động</title></rect>`;
+    }).join('')}
+    <text class="svg-axis" x="6" y="92" text-anchor="start">${days[0].d.slice(5)}</text>
+    <text class="svg-axis" x="274" y="92" text-anchor="end">${days[13].d.slice(5)}</text>
+  </svg>` : '<p class="note">Chưa có dữ liệu dòng thời gian để vẽ nhịp 14 ngày.</p>';
+
+  // Vòng Donut tỷ lệ CI đạt
+  const ciTotal = cov('checks') ? 0 : q.checks.length;
+  const ciPass = cov('checks') ? 0 : q.checks.filter(c => c.status === 'success').length;
+  const pct = ciTotal ? Math.round((ciPass / ciTotal) * 100) : null;
+  const R = 32, C = 2 * Math.PI * R;
+  const dash = pct != null ? `${((pct / 100) * C).toFixed(1)} ${C.toFixed(1)}` : `0 ${C.toFixed(1)}`;
+  const donutSvg = `<div class="donut-wrap">
+    <svg class="svg-donut" viewBox="0 0 84 84" role="img" aria-label="${pct != null ? `Tỷ lệ CI đạt ${pct}% (${ciPass}/${ciTotal})` : 'Chưa có dữ liệu CI'}">
+      <circle class="donut-bg" cx="42" cy="42" r="${R}"/>
+      <circle class="donut-fg ${pct == null ? '' : pct >= 80 ? 'ok' : pct >= 50 ? 'warn' : 'bad'}" cx="42" cy="42" r="${R}" stroke-dasharray="${dash}" transform="rotate(-90 42 42)"/>
+      <text class="donut-txt" x="42" y="46" text-anchor="middle">${pct != null ? pct + '%' : '—'}</text>
+    </svg>
+    <div class="donut-meta"><b>${pct != null ? `${ciPass}/${ciTotal} CI đạt` : 'Chưa có dữ liệu CI'}</b>
+      <span class="note">${cov('checks') ? 'Thiếu quyền đọc Checks' : ciTotal ? 'Tính trên các check-run đã đồng bộ' : 'Đồng bộ repo để xem check-run'}</span></div>
+  </div>`;
+
+  return `<div class="qual-charts">
+    <section class="card"><h2>Phân bố lỗi (P0–P3)</h2>
+      <p class="legend"><span><i class="bad"></i>P0/P1 mở</span><span><i class="warn"></i>P2/P3 mở</span><span><i class="alt"></i>Đã sửa/đóng</span></p>
+      ${bugSvg}</section>
+    <section class="card"><h2>Nhịp 14 ngày (${actTotal}) &amp; tỷ lệ CI</h2>
+      ${donutSvg}${actSvg}</section>
+  </div>`;
+}
 export async function renderQuality(el) {
   const list = await ensureProject();
   if (!view.p) { el.innerHTML = emptyHtml('Chưa có dự án'); return; }
@@ -34,6 +106,7 @@ export async function renderQuality(el) {
       <div class="kpi"><b>${cov('checks') ? '—' : q.checks.length}</b><span>Lần chạy CI</span></div>
       <div class="kpi"><b>${cov('alerts') ? '—' : q.alerts.length}</b><span>Cảnh báo thư viện</span></div>
       <div class="kpi"><b>${q.tests.length}</b><span>Bộ test</span></div></div>
+    ${qualityChartsHtml(q, bugs, tl, cov)}
     <section class="card" aria-labelledby="bugH"><header><h2 id="bugH">Lỗi</h2>
       <div class="field"><label for="bugFilter">Hiện</label><select id="bugFilter"><option value="">Đang mở / đang sửa</option><option value="all"${showAll ? ' selected' : ''}>Tất cả</option></select></div></header>
       ${bl.items.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Lỗi</th><th scope="col">Mức</th><th scope="col">Trạng thái</th><th scope="col">Sửa ở</th><th scope="col">Thao tác</th></tr></thead><tbody>

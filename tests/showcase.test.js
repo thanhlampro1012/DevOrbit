@@ -636,6 +636,42 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
       assert.deepEqual(loadSiteProfile(f).en, { tagline: 'Root', about: ['Education: X'] });
       writeFileSync(f, JSON.stringify({ tagline: 'Gốc' })); assert.equal('en' in loadSiteProfile(f), false);
       writeFileSync(f, JSON.stringify({ en: { about: 'a\n\nb\n\nc\n\nd' } })); assert.throws(() => loadSiteProfile(f), /en\.about/);
+      writeFileSync(f, JSON.stringify({ uses: [{ group: 'Môi trường', items: [{ name: 'Node 24', note: 'Không dependency' }] }] }));
+      assert.deepEqual(loadSiteProfile(f).uses, [{ group: 'Môi trường', items: [{ name: 'Node 24', note: 'Không dependency' }] }]);
+      writeFileSync(f, JSON.stringify({ uses: [{ group: 'X', items: [] }] })); assert.throws(() => loadSiteProfile(f), /uses/);
     } finally { rmSync(d, { recursive: true, force: true }); }
+  });
+  test('RSS /feed.xml + /en/feed.xml, trang /uses/ + /en/uses/, Mission Log 2 cột và Poster Credits', async () => {
+    const app = await boot();
+    try {
+      const a = (await app.create('du-an-a', { name: 'Dự án A', featured: true, platform: 'web', status: 'released', category: 'Công cụ', stack: ['TypeScript', 'React'],
+        changelog: [{ version: '1.2.0', date: '2026-12-18', notes: 'Bản cập nhật lớn.' }],
+        en: { name: 'Project A', summary: 'English summary', changelog: ['Major update.'] } })).json.id;
+      await app.create('nhap-rieng', { name: 'Bản nháp bí mật', platform: 'web' });
+      assert.equal((await app.approve(a)).status, 201);
+      const home = (await app.api('GET', '/')).text;
+      assert.match(home, /<link rel="alternate" type="application\/rss\+xml"/);
+      assert.match(home, /class="poster-credits"/);
+      assert.match(home, /class="log-grid"[\s\S]*class="log-stage/);
+      const feedVi = await app.api('GET', '/feed.xml');
+      assert.equal(feedVi.status, 200);
+      assert.match(feedVi.headers.get('content-type'), /application\/rss\+xml/);
+      assert.match(feedVi.text, /<rss version="2\.0"/);
+      assert.match(feedVi.text, /Dự án A v1\.2\.0/);
+      assert.doesNotMatch(feedVi.text, /Bản nháp bí mật/);
+      const feedEn = await app.api('GET', '/en/feed.xml');
+      assert.equal(feedEn.status, 200);
+      assert.match(feedEn.text, /Project A v1\.2\.0/);
+      assert.match(feedEn.text, /\/en\/p\/du-an-a\/#thay-doi/);
+      const usesVi = await app.api('GET', '/uses/');
+      assert.equal(usesVi.status, 200);
+      assert.match(usesVi.text, /Công cụ &amp; đang làm|Công cụ & đang làm/);
+      assert.match(usesVi.text, /TypeScript/);
+      assert.match(usesVi.text, /Dự án A/);
+      const usesEn = await app.api('GET', '/en/uses/');
+      assert.equal(usesEn.status, 200);
+      assert.match(usesEn.text, /<html lang="en">[\s\S]*Uses &amp; now|Uses & now/);
+      assert.match((await app.api('GET', '/sitemap.xml')).text, /\/uses\/<\/loc>[\s\S]*\/en\/uses\/<\/loc>/);
+    } finally { await app.close(); }
   });
 });

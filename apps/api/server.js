@@ -19,7 +19,7 @@ import { packStaticMedia, gitMediaResolver } from '../../packages/domain/media-p
 import { minifyAsset } from '../../packages/domain/minify.js';
 import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDetail, render404, renderRedirect, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
+import { renderCatalog, renderDetail, render404, renderRedirect, renderUses, renderFeed, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -149,7 +149,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   const platformsWithItems = (pubs) => PLATFORM_KEYS.filter(k => pubs.some(p => p.platform === k));
   function sitemapXml(items) {
     const pubs = items.map(x => x.pub), base = config.publicBaseUrl;
-    const paths = ['/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => pPath(p.slug))];
+    const paths = ['/', '/uses/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => pPath(p.slug))];
     const urls = LANGS.flatMap(l => paths.map(x => abs(base, langPath(l, x))));
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + urls.map(u => `<url><loc>${h(u)}</loc></url>`).join('\n') + '\n</urlset>\n';
@@ -180,6 +180,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     for (const lang of LANGS) {
       const dir = langPath(lang, '/').slice(1);
       files.set(dir + 'index.html', renderCatalog({ items: pubs, author: author(), base, normalize, staticSite: true, profile: config.siteProfile, lang }));
+      files.set(dir + 'uses/index.html', renderUses({ items: pubs, author: author(), base, profile: config.siteProfile, lang }));
+      files.set(dir + 'feed.xml', renderFeed({ items: pubs, author: author(), base, lang }));
       for (const k of platformsWithItems(pubs)) files.set(`${dir}c/${k}/index.html`, renderCatalog({ items: pubs, author: author(), base, cat: k, normalize, staticSite: true, profile: config.siteProfile, lang }));
       for (const x of items) files.set(`${dir}p/${x.pub.slug}/index.html`, detailPage(x, items, { staticSite: true, lang }));
       // Slug cũ đã duyệt: trang chuyển hướng (meta refresh + canonical), chỉ khi sản phẩm còn công khai.
@@ -1306,10 +1308,22 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     }
     publicHtml(res, 200, detailPage(live, items, { lang }));
   };
+  const usesPage = lang => (req, res) => {
+    const items = publishedItems().map(x => x.pub);
+    publicHtml(res, 200, renderUses({ items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
+  };
+  const feedPage = lang => (req, res) => {
+    const items = publishedItems().map(x => x.pub);
+    res.writeHead(200, { 'Content-Type': 'application/rss+xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' });
+    res.end(renderFeed({ items, author: author(), base: config.publicBaseUrl, lang }));
+  };
   for (const lang of LANGS) {
     const pre = langPath(lang, '');
     route('GET', pre || '/', homePage(lang));
     if (pre) route('GET', pre + '/', homePage(lang));
+    route('GET', pre + '/uses/', usesPage(lang));
+    route('GET', pre + '/uses', (req, res) => { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/uses/')), 'Cache-Control': 'public, max-age=300' }); res.end(); });
+    route('GET', pre + '/feed.xml', feedPage(lang));
     route('GET', pre + '/c/:cat', categoryPage(lang));
     route('GET', pre + '/c/:cat/', categoryPage(lang));
     route('GET', pre + '/p/:slug/', productPage(lang));

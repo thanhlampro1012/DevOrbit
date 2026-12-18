@@ -19,6 +19,7 @@
     </a>
     <span id="demoLabel" class="demo" hidden>Bản mẫu cục bộ · Dữ liệu giả lập · Chưa kết nối GitHub</span>
     <span class="spacer"></span>
+    <button id="cmdBtn" class="cmd-btn" type="button" hidden aria-label="Mở bảng lệnh nhanh (Ctrl+K)" title="Mở bảng lệnh nhanh (Ctrl+K)"></button>
     <a id="publicLink" class="icon-btn" href="/" target="_blank" rel="noopener" hidden aria-label="Mở trang công khai (tab mới)" title="Mở trang công khai"></a>
     <button id="themeBtn" class="icon-btn" type="button" aria-label="Đổi giao diện sáng/tối" title="Đổi giao diện sáng/tối"></button>
     <button id="logoutBtn" class="ghost" type="button" hidden>Đăng xuất</button>
@@ -79,6 +80,8 @@
   <p id="flash" class="toast" role="status" aria-live="polite" hidden></p>
   <!-- Hộp thoại dùng chung (chuyển cột Kanban, đóng lỗi, xóa…): <dialog> gốc, Esc = hủy hẳn -->
   <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+  <!-- Bảng lệnh nhanh Ctrl+K: nhảy tới tab, dự án, bản nháp Studio và thao tác nhanh -->
+  <dialog id="cmdDlg" class="cmd-dlg" aria-labelledby="cmdTitle"></dialog>
 
   <noscript><p class="login">Cần bật JavaScript để dùng DevOrbit.</p></noscript>
 </body>

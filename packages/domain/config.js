@@ -47,12 +47,31 @@ export function loadSiteProfile(file) {
     return out;
   };
   const about = paras(raw.about, 'about');
+  // uses: danh sách công cụ/môi trường (tùy chọn), tối đa 6 nhóm, mỗi nhóm ≤ 10 mục.
+  const parseUses = (arr, what) => {
+    if (!Array.isArray(arr) || !arr.length) return null;
+    if (arr.length > 6) throw new Error(`site-profile: ${what} tối đa 6 nhóm`);
+    return arr.map((g, gi) => {
+      if (!g || typeof g !== 'object') throw new Error(`site-profile: ${what}[${gi}] không hợp lệ`);
+      const items = Array.isArray(g.items) ? g.items : [];
+      if (!items.length || items.length > 10) throw new Error(`site-profile: ${what}[${gi}].items cần 1–10 mục`);
+      return {
+        group: text(g.group, 40, `${what}[${gi}].group`),
+        items: items.map((it, ii) => ({
+          name: text(it?.name, 60, `${what}[${gi}].items[${ii}].name`),
+          ...(it?.note ? { note: text(it.note, 160, `${what}[${gi}].items[${ii}].note`) } : {})
+        }))
+      };
+    });
+  };
+  const uses = parseUses(raw.uses, 'uses');
   // en: bản tiếng Anh cho trang /en/ (chủ dự án duyệt trong tệp này); thiếu => trang /en/ dùng chữ gốc.
-  const en = raw.en && typeof raw.en === 'object' ? { tagline: raw.en.tagline ? text(raw.en.tagline, 160, 'en.tagline') : '', about: paras(raw.en.about, 'en.about') } : null;
+  const enUses = raw.en && typeof raw.en === 'object' ? parseUses(raw.en.uses, 'en.uses') : null;
+  const en = raw.en && typeof raw.en === 'object' ? { tagline: raw.en.tagline ? text(raw.en.tagline, 160, 'en.tagline') : '', about: paras(raw.en.about, 'en.about'), ...(enUses ? { uses: enUses } : {}) } : null;
   // goatcounter: mã site GoatCounter (đếm lượt xem ẩn danh, không cookie); trống => không đếm. Thành tên miền <mã>.goatcounter.com nên chỉ nhận ký tự an toàn.
   const goatcounter = raw.goatcounter ? String(raw.goatcounter).trim().toLowerCase() : '';
   if (goatcounter && !/^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/.test(goatcounter)) throw new Error('site-profile: goatcounter chỉ gồm chữ thường, số, gạch ngang');
-  return { tagline, contacts, about, goatcounter, ...(en ? { en } : {}) };
+  return { tagline, contacts, about, goatcounter, ...(uses ? { uses } : {}), ...(en ? { en } : {}) };
 }
 
 export function loadConfig(env = process.env) {
