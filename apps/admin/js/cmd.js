@@ -22,11 +22,31 @@ export function setupCmd() {
 
 async function buildItems() {
   const items = [];
-  // 1. 10 khu vực chính
+  // 1. 13 khu vực chính
   for (const [k, meta] of Object.entries(TABS)) {
     items.push({ id: 'tab:' + k, group: 'Khu vực', icon: k, title: meta.label, sub: '#/' + k, keys: meta.label + ' ' + k, run: () => switchTab(k) });
   }
   // 2. Thao tác nhanh
+  items.push({
+    id: 'act:new-proj', group: 'Thao tác nhanh', icon: 'plus',
+    title: 'Tạo dự án mới', sub: 'Mở hộp thoại thêm dự án ở Tổng quan', keys: 'tao du an moi new project create',
+    run: async () => { await switchTab('overview'); $('#newProjBtn')?.click(); }
+  });
+  items.push({
+    id: 'act:backup', group: 'Thao tác nhanh', icon: 'releases',
+    title: 'Phát hành, sao lưu & Staging', sub: 'Backup DB, kiểm link, tạo bản staging', keys: 'phat hanh backup sao luu staging release smoke deploy',
+    run: () => switchTab('releases')
+  });
+  items.push({
+    id: 'act:profile', group: 'Thao tác nhanh', icon: 'profile',
+    title: 'Chỉnh sửa Hồ sơ & /uses/', sub: 'Cập nhật site-profile.json (VI + EN)', keys: 'ho so profile uses gioi thieu lien he',
+    run: () => switchTab('profile')
+  });
+  items.push({
+    id: 'act:activity', group: 'Thao tác nhanh', icon: 'activity',
+    title: 'Xem Nhật ký & Kiểm toán', sub: 'Tra cứu audit log và xuất JSON/CSV', keys: 'nhat ky audit log kiem toan lich su',
+    run: () => switchTab('activity')
+  });
   items.push({
     id: 'act:theme', group: 'Thao tác nhanh', icon: document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon',
     title: 'Đổi giao diện Sáng / Tối', sub: 'Cài đặt giao diện quản trị', keys: 'theme sang toi dark light giao dien',

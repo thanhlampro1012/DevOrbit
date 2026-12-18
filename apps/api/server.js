@@ -5,13 +5,13 @@
 // - prod: loadConfig từ chối khởi động khi thiếu cấu hình (Q01)
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync, statSync, appendFileSync, readdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { openStore, HttpError, audit, nowIso, checkIfMatch, listItems } from './store.js';
 import { createAuthService, tokenFrom, SESSION_COOKIE } from './auth.js';
 import { createSyncEngine } from './sync.js';
-import { loadConfig } from '../../packages/domain/config.js';
+import { loadConfig, validateSiteProfile, serializeSiteProfile } from '../../packages/domain/config.js';
 import {
   projectPublic, releaseGate, scopeProgress, findCycle, normalize, esc as h, scanSecrets, cleanUrl, videoSourceOk, safeMarkdown
 } from '../../packages/domain/rules.js';
@@ -19,7 +19,7 @@ import { packStaticMedia, gitMediaResolver } from '../../packages/domain/media-p
 import { minifyAsset } from '../../packages/domain/minify.js';
 import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDetail, render404, renderRedirect, renderUses, renderFeed, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
+import { renderCatalog, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -149,7 +149,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   const platformsWithItems = (pubs) => PLATFORM_KEYS.filter(k => pubs.some(p => p.platform === k));
   function sitemapXml(items) {
     const pubs = items.map(x => x.pub), base = config.publicBaseUrl;
-    const paths = ['/', '/uses/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => pPath(p.slug))];
+    const paths = ['/', '/changelog/', '/uses/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => pPath(p.slug))];
     const urls = LANGS.flatMap(l => paths.map(x => abs(base, langPath(l, x))));
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + urls.map(u => `<url><loc>${h(u)}</loc></url>`).join('\n') + '\n</urlset>\n';
@@ -164,7 +164,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     // Trước / tiếp theo theo đúng thứ tự trang chủ, quay vòng (chỉ khi có từ 2 sản phẩm).
     const order = catalogOrder(items.map(i => i.pub)), i = order.findIndex(p => p.slug === x.pub.slug), n = order.length;
     const nav = n > 1 && i >= 0 ? { prev: order[(i - 1 + n) % n], next: order[(i + 1) % n] } : {};
-    return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite), lang, profile: config.siteProfile });
+    return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite), lang, profile: config.siteProfile, allItems: items.map(i => i.pub) });
   }
   function buildStaticSite() {
     // Pha 4: bản tĩnh dùng CSS/JS đã minify nhẹ; ?v= tính trên ĐÚNG nội dung được đóng gói. Xong (kể cả lỗi) trả lại
@@ -180,7 +180,9 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     for (const lang of LANGS) {
       const dir = langPath(lang, '/').slice(1);
       files.set(dir + 'index.html', renderCatalog({ items: pubs, author: author(), base, normalize, staticSite: true, profile: config.siteProfile, lang }));
+      files.set(dir + 'changelog/index.html', renderChangelog({ items: pubs, author: author(), base, profile: config.siteProfile, lang }));
       files.set(dir + 'uses/index.html', renderUses({ items: pubs, author: author(), base, profile: config.siteProfile, lang }));
+      files.set(dir + 'search-index.json', renderSearchIndex({ items: pubs, base, lang, normalize }));
       files.set(dir + 'feed.xml', renderFeed({ items: pubs, author: author(), base, lang }));
       for (const k of platformsWithItems(pubs)) files.set(`${dir}c/${k}/index.html`, renderCatalog({ items: pubs, author: author(), base, cat: k, normalize, staticSite: true, profile: config.siteProfile, lang }));
       for (const x of items) files.set(`${dir}p/${x.pub.slug}/index.html`, detailPage(x, items, { staticSite: true, lang }));
@@ -301,10 +303,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   const allowLogin = createRateLimiter({ max: 20 });
   // Pha 1: giới hạn tần suất các route nhạy cảm (theo IP khách + nhóm route). Đủ rộng cho dùng tay, chặn vòng lặp/bơm.
   const SENSITIVE = [
+    ['POST', /^\/api\/admin\/repos\/sync-all$/, 'sync-all', createRateLimiter({ max: 20 })],
     ['POST', /^\/api\/admin\/repos\/[^/]+\/sync$/, 'sync', createRateLimiter({ max: 60 })],
     ['POST', /^\/api\/admin\/repos\/webhook$/, 'webhook', createRateLimiter({ max: 300 })],
     ['POST', /^\/api\/admin\/drafts\/[^/]+\/approve$/, 'approve', createRateLimiter({ max: 60 })],
     ['POST', /^\/api\/admin\/site\/export$/, 'export', createRateLimiter({ max: 20 })],
+    ['POST', /^\/api\/admin\/releases\/(backup|check-links|stage)$/, 'ops', createRateLimiter({ max: 15 })],
     ['POST', /^\/api\/admin\/auth\/logout-all$/, 'logout-all', createRateLimiter({ max: 10 })]
   ];
   // IP khách: mặc định socket (không tin header do khách gửi). TRUST_PROXY=true (sau reverse proxy HTTPS của mình):
@@ -436,6 +440,16 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     audit(db, o, ctx.principal.id, 'repo.assign', body.projectId);
     json(res, 201, { ok: true });
   });
+  route('POST', '/api/admin/repos/sync-all', (req, res, ctx) => {
+    const o = ctx.principal.id;
+    const repos = db.prepare('SELECT id, name FROM repository WHERE owner_id = ? AND (disconnected IS NULL OR disconnected = 0) ORDER BY id').all(o);
+    const jobs = repos.map(r => {
+      const out = engine.startSync(o, r.id, { actor: ctx.principal.id, manual: true });
+      return { repoId: r.id, name: r.name, ...out };
+    });
+    audit(db, o, ctx.principal.id, 'repo.sync-all', String(repos.length) + ' repo');
+    json(res, 202, { total: repos.length, jobs });
+  });
   route('POST', '/api/admin/repos/:repoId/sync', (req, res, ctx) => {
     const o = ctx.principal.id;
     const out = engine.startSync(o, ctx.params.repoId, { actor: ctx.principal.id, manual: true });
@@ -512,15 +526,44 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       hasRepos: !!db.prepare('SELECT 1 x FROM project_repo WHERE project_id = ? AND owner_id = ?').get(p.id, o)
     });
   });
+  route('POST', '/api/admin/projects', (req, res, ctx, body) => {
+    const o = ctx.principal.id;
+    const name = String(body?.name ?? '').trim();
+    if (!name || name.length > 80) throw new HttpError(422, 'Tên dự án cần 1–80 ký tự');
+    const group = String(body?.groupType ?? body?.group_type ?? 'product').trim();
+    if (!['product', 'tool', 'game', 'service', 'other'].includes(group)) throw new HttpError(422, 'Nhóm dự án không hợp lệ');
+    const description = body?.description != null ? String(body.description).trim().slice(0, 400) || null : null;
+    const star = body?.star ? 1 : 0;
+    const id = 'p-' + Math.random().toString(36).slice(2, 10);
+    db.prepare('INSERT INTO project(owner_id,id,name,description,group_type,star,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
+      .run(o, id, name, description, group, star, nowIso(), nowIso());
+    audit(db, o, ctx.principal.id, 'project.create', id, name);
+    json(res, 201, { id, revision: 1 });
+  });
   route('PATCH', '/api/admin/projects/:id', (req, res, ctx, body) => {
     const o = ctx.principal.id;
     checkIfMatch(db, 'project', ctx.params.id, o, ctx.headers?.['if-match']);
     assertOwner(db, 'project', ctx.params.id, o);
-    const sets = ['name', 'description', 'group_type', 'star', 'next_step'].filter(f => body?.[f] !== undefined);
-    if (sets.length) {
-      db.prepare(`UPDATE project SET ${sets.map(f => f + ' = ?').join(', ')}, revision = revision + 1, updated_at = ? WHERE id = ? AND owner_id = ?`)
-        .run(...sets.map(f => body[f]), nowIso(), ctx.params.id, o);
-      audit(db, o, ctx.principal.id, 'project.update', ctx.params.id, sets.join(','));
+    const sets = {};
+    if (body?.name !== undefined) {
+      const name = String(body.name ?? '').trim();
+      if (!name || name.length > 80) throw new HttpError(422, 'Tên dự án cần 1–80 ký tự');
+      sets.name = name;
+    }
+    if (body?.description !== undefined) sets.description = body.description === null ? null : String(body.description).trim().slice(0, 400) || null;
+    const gt = body?.groupType !== undefined ? body.groupType : body?.group_type;
+    if (gt !== undefined) {
+      const group = String(gt).trim();
+      if (!['product', 'tool', 'game', 'service', 'other'].includes(group)) throw new HttpError(422, 'Nhóm dự án không hợp lệ');
+      sets.group_type = group;
+    }
+    if (body?.star !== undefined) sets.star = body.star ? 1 : 0;
+    if (body?.next_step !== undefined) sets.next_step = body.next_step === null ? null : String(body.next_step).trim().slice(0, 200) || null;
+    const cols = Object.keys(sets);
+    if (cols.length) {
+      db.prepare(`UPDATE project SET ${cols.map(f => f + ' = ?').join(', ')}, revision = revision + 1, updated_at = ? WHERE id = ? AND owner_id = ?`)
+        .run(...cols.map(f => sets[f]), nowIso(), ctx.params.id, o);
+      audit(db, o, ctx.principal.id, 'project.update', ctx.params.id, cols.join(','));
     }
     json(res, 200, { ok: true, revision: db.prepare('SELECT revision FROM project WHERE id = ?').get(ctx.params.id).revision });
   });
@@ -563,21 +606,50 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     }
     if (body.blockedReason != null) sets.blocked_reason = body.blockedReason;
     if (body.handler != null) sets.handler = body.handler;
-    if (body.title != null) sets.title = body.title;
+    if (body.title != null) {
+      const t = String(body.title).trim();
+      if (!t || t.length > 160) throw new HttpError(422, 'Tiêu đề cần 1–160 ký tự');
+      sets.title = t;
+    }
     if (body.weight != null) { if (!validWeight(body.weight)) throw new HttpError(422, 'Trọng số phải là nguyên 1-13'); sets.weight = body.weight; }
-    if (body.labels != null) sets.labels = JSON.stringify(body.labels);
-    if (body.milestoneId != null) sets.milestone_id = body.milestoneId;
+    if (body.labels != null) {
+      if (!Array.isArray(body.labels)) throw new HttpError(422, 'labels phải là mảng');
+      sets.labels = JSON.stringify(body.labels.map(s => String(s ?? '').trim().slice(0, 30)).filter(Boolean).slice(0, 10));
+    }
+    if (body.milestoneId !== undefined) {
+      const mid = body.milestoneId ? String(body.milestoneId).trim() : null;
+      if (mid && !db.prepare('SELECT 1 x FROM milestone WHERE id = ? AND owner_id = ? AND project_id = ?').get(mid, o, row.project_id))
+        throw new HttpError(422, 'Mốc không thuộc dự án này');
+      sets.milestone_id = mid;
+    }
     if (body.evidence != null) sets.evidence = body.evidence;
     if (body.reviewer != null) sets.reviewer = body.reviewer;
     if (body.cancelReason != null) sets.cancel_reason = body.cancelReason;
     if (body.state != null) sets.state = body.state;
     const cols = Object.keys(sets);
+    if (Array.isArray(body.replaceDependencies)) {
+      const nextDeps = [...new Set(body.replaceDependencies.map(s => String(s ?? '').trim()).filter(Boolean))];
+      for (const toId of nextDeps) {
+        if (toId === ctx.params.id) throw new HttpError(422, 'Việc không thể phụ thuộc chính nó');
+        if (!db.prepare('SELECT 1 x FROM work_item WHERE id = ? AND owner_id = ? AND project_id = ?').get(toId, o, row.project_id))
+          throw new HttpError(422, 'Việc phụ thuộc không tồn tại trong dự án: ' + toId);
+      }
+      const otherEdges = db.prepare('SELECT from_id a, to_id b FROM dependency WHERE owner_id = ? AND project_id = ? AND from_id != ?').all(o, row.project_id, ctx.params.id).map(r => [r.a, r.b]);
+      const testEdges = [...otherEdges, ...nextDeps.map(toId => [ctx.params.id, toId])];
+      const cycle = findCycle(testEdges);
+      if (cycle) throw new HttpError(409, 'Phụ thuộc tạo vòng: ' + cycle);
+      tx(() => {
+        db.prepare('DELETE FROM dependency WHERE owner_id = ? AND project_id = ? AND from_id = ?').run(o, row.project_id, ctx.params.id);
+        for (const toId of nextDeps) db.prepare('INSERT OR IGNORE INTO dependency(owner_id,project_id,from_id,to_id) VALUES (?,?,?,?)').run(o, row.project_id, ctx.params.id, toId);
+      });
+      if (!cols.length) db.prepare('UPDATE work_item SET revision = revision + 1, updated_at = ? WHERE id = ? AND owner_id = ?').run(nowIso(), ctx.params.id, o);
+    }
     if (cols.length) {
       db.prepare(`UPDATE work_item SET ${cols.map(c => c + ' = ?').join(', ')}, revision = revision + 1, updated_at = ? WHERE id = ? AND owner_id = ?`)
         .run(...cols.map(c => sets[c]), nowIso(), ctx.params.id, o);
     }
     for (const dep of body.dependencies ?? []) addDependency(db, o, row.project_id, ctx.params.id, dep, ctx.principal.id);
-    audit(db, o, ctx.principal.id, 'item.update', ctx.params.id, cols.join(',') || 'không thay đổi');
+    audit(db, o, ctx.principal.id, 'item.update', ctx.params.id, cols.join(',') || (Array.isArray(body.replaceDependencies) ? 'dependencies' : 'không thay đổi'));
     json(res, 200, { ok: true, revision: db.prepare('SELECT revision FROM work_item WHERE id = ?').get(ctx.params.id).revision });
   });
   route('DELETE', '/api/admin/dependencies/:from/:to', (req, res, ctx) => {
@@ -627,7 +699,11 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     assertOwner(db, 'project', ctx.params.id, o);
     const milestones = db.prepare('SELECT * FROM milestone WHERE owner_id = ? AND project_id = ?').all(o, ctx.params.id);
     const items = db.prepare('SELECT * FROM work_item WHERE owner_id = ? AND project_id = ?').all(o, ctx.params.id);
-    json(res, 200, milestones.map(m => ({ ...m, progress: scopeProgress(items, { milestoneId: m.id }) })));
+    json(res, 200, milestones.map(m => ({
+      ...m,
+      progress: scopeProgress(items, { milestoneId: m.id }),
+      items: items.filter(i => i.milestone_id === m.id).map(i => ({ id: i.id, title: i.title, state: i.state, weight: i.weight }))
+    })));
   });
   route('POST', '/api/admin/projects/:id/milestones', (req, res, ctx, body) => {
     const o = ctx.principal.id;
@@ -952,6 +1028,39 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     } catch (e) { db.exec('ROLLBACK'); throw e; }
     json(res, 200, { ok: true, deleted: id });
   });
+  route('POST', '/api/admin/drafts/:id/pull-changelog', (req, res, ctx) => {
+    const o = ctx.principal.id;
+    const row = assertOwner(db, 'product_draft', ctx.params.id, o);
+    const content = JSON.parse(row.content || '{}');
+    const repoIds = new Set();
+    if (row.project_id) {
+      for (const r of db.prepare('SELECT repo_id FROM project_repo WHERE owner_id = ? AND project_id = ?').all(o, row.project_id)) repoIds.add(r.repo_id);
+    }
+    if (!repoIds.size && content.source) {
+      const cleanSrc = String(content.source).replace(/\/+$/, '').toLowerCase();
+      for (const r of db.prepare('SELECT id, url, name FROM repository WHERE owner_id = ?').all(o)) {
+        if ((r.url && r.url.replace(/\/+$/, '').toLowerCase() === cleanSrc) || (r.name && cleanSrc.endsWith('/' + r.name.toLowerCase()))) repoIds.add(r.id);
+      }
+    }
+    const ids = [...repoIds];
+    if (!ids.length) return json(res, 200, { entries: [], linkedRepos: 0, note: 'Chưa có repo gắn dự án hoặc khớp link mã nguồn — hãy đồng bộ repo trước' });
+    const ph = ids.map(() => '?').join(',');
+    const rels = db.prepare(`SELECT r.tag, r.sha, r.channel, r.created_at, c.msg FROM release r
+      LEFT JOIN commit_log c ON c.owner_id = r.owner_id AND c.sha = r.sha
+      WHERE r.owner_id = ? AND r.repo_id IN (${ph}) ORDER BY r.created_at DESC LIMIT 15`).all(o, ...ids);
+    const existing = new Set((content.changelog || []).map(c => String(c.version || '').toLowerCase()).filter(Boolean));
+    const entries = rels
+      .filter(r => !existing.has(String(r.tag || '').toLowerCase()))
+      .map(r => ({
+        version: String(r.tag || '').slice(0, 30),
+        date: /^\d{4}-\d{2}-\d{2}/.test(r.created_at || '') ? r.created_at.slice(0, 10) : '',
+        notes: (r.msg ? String(r.msg).split('\n')[0].trim() : `Phát hành ${r.tag}${r.channel && r.channel !== 'stable' ? ' (' + r.channel + ')' : ''}`).slice(0, 400)
+      }));
+    json(res, 200, {
+      entries, linkedRepos: ids.length, totalReleases: rels.length,
+      note: entries.length ? `Tìm thấy ${entries.length} bản phát hành mới từ GitHub (chưa tự lưu hay duyệt)` : 'Mọi release đã đồng bộ đều có trong changelog'
+    });
+  });
   route('POST', '/api/admin/drafts/:id/preview', (req, res, ctx) => {
     const o = ctx.principal.id;
     const row = db.prepare('SELECT * FROM product_draft WHERE id = ? AND owner_id = ?').get(ctx.params.id, o);
@@ -1253,6 +1362,156 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     });
   });
 
+  // ==================== PROFILE (Hồ sơ & /uses/) ====================
+  route('GET', '/api/admin/profile', (req, res) => {
+    json(res, 200, {
+      profile: config.siteProfile,
+      writable: !!config.siteProfilePath,
+      file: config.siteProfilePath ? basename(config.siteProfilePath) : null
+    });
+  });
+  route('PATCH', '/api/admin/profile', (req, res, ctx, body) => {
+    const o = ctx.principal.id;
+    let validated;
+    try { validated = validateSiteProfile(body); }
+    catch (e) { throw new HttpError(422, e.message); }
+    const leaked = scanSecrets(JSON.stringify(validated));
+    if (leaked.length) throw new HttpError(422, 'Hồ sơ chứa bí mật/chuỗi nội bộ: ' + leaked.join(', '));
+    config.siteProfile = validated;
+    setSiteCounter(validated.goatcounter);
+    let persisted = false;
+    if (config.siteProfilePath) {
+      const tmp = config.siteProfilePath + '.tmp';
+      mkdirSync(dirname(config.siteProfilePath), { recursive: true });
+      writeFileSync(tmp, JSON.stringify(serializeSiteProfile(validated), null, 2) + '\n', 'utf8');
+      renameSync(tmp, config.siteProfilePath);
+      persisted = true;
+    }
+    audit(db, o, ctx.principal.id, 'profile.update', 'site-profile', persisted ? basename(config.siteProfilePath) : 'memory');
+    json(res, 200, { ok: true, profile: validated, persisted, note: persisted ? 'Đã lưu site-profile.json — chạy tạo artifact mới để cập nhật site tĩnh' : 'Đã cập nhật trong bộ nhớ phiên này' });
+  });
+
+  // ==================== ACTIVITY (Nhật ký & Kiểm toán) ====================
+  route('GET', '/api/admin/activity', (req, res, ctx) => {
+    const o = ctx.principal.id;
+    const q = ctx.query;
+    const action = (q.get('action') || '').trim();
+    const actor = (q.get('actor') || '').trim();
+    const text = normalize(q.get('q') || '');
+    const from = (q.get('from') || '').trim();
+    const to = (q.get('to') || '').trim();
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    if ((from && !day.test(from)) || (to && !day.test(to))) throw new HttpError(422, 'from/to phải dạng YYYY-MM-DD');
+    const limit = Math.min(200, Math.max(1, Number(q.get('limit')) || 50));
+    const offset = Math.max(0, Number(q.get('offset')) || 0);
+    const all = db.prepare('SELECT id, actor, action, subject, at, detail FROM audit_event WHERE owner_id = ? ORDER BY at DESC, rowid DESC LIMIT 2000').all(o);
+    const actions = [...new Set(all.map(e => e.action))].sort();
+    const actors = [...new Set(all.map(e => e.actor))].sort();
+    const filtered = all.filter(e => {
+      if (action) {
+        if (action.endsWith('.')) { if (!e.action.startsWith(action)) return false; }
+        else if (e.action !== action) return false;
+      }
+      if (actor && e.actor !== actor) return false;
+      const d = String(e.at || '').slice(0, 10);
+      if (from && d < from) return false;
+      if (to && d > to) return false;
+      if (text && !normalize(`${e.action} ${e.actor} ${e.subject || ''} ${e.detail || ''}`).includes(text)) return false;
+      return true;
+    });
+    json(res, 200, { items: filtered.slice(offset, offset + limit), total: filtered.length, limit, offset, actions, actors });
+  });
+
+  // ==================== RELEASES & OPS (Phát hành & Vận hành — không bao giờ tự git push) ====================
+  const readJsonlSafe = file => {
+    if (!existsSync(file)) return [];
+    return readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  };
+  route('GET', '/api/admin/releases', (req, res, ctx) => {
+    const o = ctx.principal.id;
+    const backupDir = process.env.BACKUP_DIR || 'backups';
+    const stagingDir = process.env.STAGING_DIR || 'dist/staging';
+    const health = healthOf();
+    const rows = db.prepare('SELECT id, slug, content, updated_at FROM product_draft WHERE owner_id = ? ORDER BY updated_at DESC').all(o);
+    const liveStmt = db.prepare("SELECT approved_at FROM public_revision WHERE owner_id = ? AND draft_id = ? AND state = 'published' ORDER BY approved_at DESC LIMIT 1");
+    let published = 0, changed = 0, draftOnly = 0;
+    const changedSlugs = [];
+    for (const r of rows) {
+      const pub = liveStmt.get(o, r.id);
+      if (!pub) draftOnly++;
+      else if (r.updated_at > (pub.approved_at || '')) { changed++; changedSlugs.push(r.slug); }
+      else published++;
+    }
+    const backups = existsSync(backupDir)
+      ? readdirSync(backupDir).filter(f => f.endsWith('.db.json')).map(f => { try { return JSON.parse(readFileSync(join(backupDir, f), 'utf8')); } catch { return null; } })
+        .filter(m => m?.kind === 'devorbit-backup').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 15)
+      : [];
+    const deploys = readJsonlSafe(join(stagingDir, 'deploy-log.jsonl')).reverse().slice(0, 20);
+    const pages = readJsonlSafe(join(stagingDir, 'pages-log.jsonl')).reverse().slice(0, 10);
+    json(res, 200, {
+      health,
+      drafts: { total: rows.length, published, changed, draft: draftOnly, changedSlugs },
+      backups, deploys, pages,
+      dbWritable: DB_PATH !== ':memory:' && existsSync(DB_PATH),
+      pushCommand: 'npm run pages -- --push'
+    });
+  });
+  route('POST', '/api/admin/releases/backup', async (req, res, ctx, body) => {
+    const o = ctx.principal.id;
+    if (DB_PATH === ':memory:' || !existsSync(DB_PATH)) throw new HttpError(409, 'DB đang chạy trên bộ nhớ (:memory:) — không tạo file backup được');
+    const ops = await import('../ops/ops.js');
+    const label = String(body?.label || 'admin').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'admin';
+    try {
+      const r = await ops.backupDb({ dbFile: DB_PATH, outDir: process.env.BACKUP_DIR || 'backups', label });
+      audit(db, o, ctx.principal.id, 'ops.backup', basename(r.file), r.manifest.sha256.slice(0, 12));
+      json(res, 201, { ok: true, file: basename(r.file), manifest: r.manifest });
+    } catch (e) {
+      if (e instanceof ops.OpsError) throw new HttpError(409, e.message);
+      throw e;
+    }
+  });
+  route('POST', '/api/admin/releases/check-links', async (req, res, ctx) => {
+    const o = ctx.principal.id;
+    const results = await handle.checkPublishedLinks(o);
+    const broken = results.flatMap(p => p.links.filter(l => l.state !== 'ok' && l.state !== 'revoked').map(l => ({ slug: p.slug, url: l.url, kind: l.kind, note: l.note })));
+    const total = results.reduce((n, p) => n + p.links.length, 0);
+    audit(db, o, ctx.principal.id, 'ops.check-links', 'all', `${broken.length} lỗi / ${total} link`);
+    json(res, 200, { ok: !broken.length, checker: { name: links.name, verified: links.verified }, products: results.length, links: total, broken, results });
+  });
+  route('POST', '/api/admin/releases/stage', async (req, res, ctx, body) => {
+    const o = ctx.principal.id;
+    if (DB_PATH === ':memory:' || !existsSync(DB_PATH)) throw new HttpError(409, 'DB đang chạy trên bộ nhớ (:memory:) — không tạo staging artifact được');
+    const ops = await import('../ops/ops.js');
+    const approver = String(body?.by || ctx.principal.name || ctx.principal.uid || 'owner').trim().slice(0, 80);
+    const target = process.env.STAGING_DIR || 'dist/staging';
+    const artifactsDir = process.env.ARTIFACTS_DIR || 'dist/artifacts';
+    const buildEnv = {
+      ...process.env,
+      PUBLIC_BASE_URL: config.publicBaseUrl,
+      ALLOWED_MEDIA_HOSTS: (config.allowedMediaHosts || []).join(','),
+      ALLOWED_DOWNLOAD_HOSTS: (config.allowedDownloadHosts || []).join(','),
+      ...(config.siteAuthor ? { SITE_AUTHOR: config.siteAuthor } : {}),
+      ...(config.siteProfilePath ? { SITE_PROFILE: config.siteProfilePath } : {}),
+      ...(config.mediaBase ? { MEDIA_BASE: config.mediaBase } : {}),
+      ...(config.mediaDir ? { MEDIA_DIR: config.mediaDir } : {})
+    };
+    try {
+      const built = ops.buildArtifact({ dbFile: DB_PATH, env: buildEnv, outDir: artifactsDir });
+      const approval = ops.approveArtifact(built.dir, approver);
+      const deployed = ops.deployArtifact({ dir: built.dir, target, dbFile: DB_PATH });
+      const sm = await ops.smoke({ target, dbFile: DB_PATH });
+      audit(db, o, ctx.principal.id, 'ops.stage', deployed.id, sm.ok ? `smoke ok (${sm.checks})` : `smoke failed (${sm.failed.length})`);
+      json(res, 201, {
+        ok: sm.ok, id: deployed.id, approvedBy: approval.by, smoke: sm, pushed: false,
+        pushCommand: 'npm run pages -- --push',
+        note: 'Đã tạo artifact, duyệt và smoke test trên staging. DevOrbit không tự đẩy lên GitHub Pages — hãy chạy lệnh bên dưới khi sẵn sàng.'
+      });
+    } catch (e) {
+      if (e instanceof ops.OpsError) throw new HttpError(422, e.message);
+      throw e;
+    }
+  });
+
   // ==================== SETTINGS ====================
   route('GET', '/api/admin/settings', (req, res, ctx) => {
     json(res, 200, {
@@ -1312,6 +1571,15 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const items = publishedItems().map(x => x.pub);
     publicHtml(res, 200, renderUses({ items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
   };
+  const changelogPage = lang => (req, res) => {
+    const items = publishedItems().map(x => x.pub);
+    publicHtml(res, 200, renderChangelog({ items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
+  };
+  const searchIndexPage = lang => (req, res) => {
+    const items = publishedItems().map(x => x.pub);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' });
+    res.end(renderSearchIndex({ items, base: config.publicBaseUrl, lang, normalize }));
+  };
   const feedPage = lang => (req, res) => {
     const items = publishedItems().map(x => x.pub);
     res.writeHead(200, { 'Content-Type': 'application/rss+xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' });
@@ -1321,8 +1589,11 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const pre = langPath(lang, '');
     route('GET', pre || '/', homePage(lang));
     if (pre) route('GET', pre + '/', homePage(lang));
+    route('GET', pre + '/changelog/', changelogPage(lang));
+    route('GET', pre + '/changelog', (req, res) => { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/changelog/')), 'Cache-Control': 'public, max-age=300' }); res.end(); });
     route('GET', pre + '/uses/', usesPage(lang));
     route('GET', pre + '/uses', (req, res) => { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/uses/')), 'Cache-Control': 'public, max-age=300' }); res.end(); });
+    route('GET', pre + '/search-index.json', searchIndexPage(lang));
     route('GET', pre + '/feed.xml', feedPage(lang));
     route('GET', pre + '/c/:cat', categoryPage(lang));
     route('GET', pre + '/c/:cat/', categoryPage(lang));
@@ -1487,8 +1758,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   handle.buildStaticSite = buildStaticSite; // dùng cho pipeline artifact (apps/ops) — chỉ dữ liệu đã duyệt
   // Pha 3: npm run ops -- check-links — kiểm mọi link công khai (demo, tải, mã nguồn, video) của sản phẩm ĐANG published,
   // ghi link_state như nút "Kiểm link" (link hỏng bị ẩn, link đã thu hồi giữ nguyên). Trả [{slug, links}].
-  handle.checkPublishedLinks = async () => {
-    const o = siteOwner(), out = [];
+  handle.checkPublishedLinks = async (o = siteOwner()) => {
+    const out = [];
     for (const d of db.prepare('SELECT * FROM product_draft WHERE owner_id = ? ORDER BY id').all(o)) {
       const rev = db.prepare("SELECT * FROM public_revision WHERE owner_id = ? AND draft_id = ? AND state = 'published'").get(o, d.id);
       const content = rev && revContent(rev, d, hosts());

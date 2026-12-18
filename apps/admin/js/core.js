@@ -17,8 +17,13 @@ export const ICONS = {
   quality: '<path d="M8 1.5 2.75 3.5v4c0 3.1 2.2 5.4 5.25 7 3.05-1.6 5.25-3.9 5.25-7v-4z"/><path d="m5.6 8 1.7 1.7 3.2-3.4"/>',
   docs: '<path d="M4 1.5h5.5l3 3v10h-8.5z"/><path d="M9.5 1.5v3h3M6 8h4.5M6 11h4.5"/>',
   studio: '<path d="M10.8 2.2a1.5 1.5 0 0 1 2.1 2.1L5.5 11.7l-3 .8.8-3z"/><path d="M9.5 3.5l2.1 2.1"/>',
+  releases: '<path d="M8 2v9M4.5 5.5 8 2l3.5 3.5M2.5 11.5v2h11v-2"/>',
+  profile: '<circle cx="8" cy="5.2" r="2.8"/><path d="M2.5 14a5.5 5.5 0 0 1 11 0"/>',
   insights: '<path d="M2 14h12M4.5 11.5V8M8 11.5V4M11.5 11.5V6.5"/>',
+  activity: '<path d="M2 8h2.5l1.8-4.5 3.4 9L11.5 8H14"/>',
   settings: '<path d="M2 4h4.5M9.5 4H14M2 12h7.5M12.5 12H14M2 8h1.5M6.5 8H14"/><circle cx="8" cy="4" r="1.5"/><circle cx="11" cy="12" r="1.5"/><circle cx="5" cy="8" r="1.5"/>',
+  edit: '<path d="M11 2.2a1.4 1.4 0 0 1 2 2L5.5 11.7l-3 .8.8-3z"/>',
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/>',
   sun: '<circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/>',
   moon: '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/>',
   external: '<path d="M9 2.5h4.5V7M13.5 2.5 7 9M11.5 9.5v4h-9v-9h4"/>',
@@ -204,23 +209,26 @@ export async function ensureProject() {
 }
 export const projPicker = list => `<div class="field"><label for="projPick">Dự án</label><select id="projPick" data-projpick>${list.map(p =>
   `<option value="${esc(p.id)}"${p.id === view.p ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`;
-export const GROUPS = { product: 'Sản phẩm', game: 'Game', study: 'Học tập', personal: 'Cá nhân' };
+export const GROUPS = { product: 'Sản phẩm', tool: 'Công cụ', game: 'Game', service: 'Dịch vụ', study: 'Học tập', personal: 'Cá nhân', other: 'Khác' };
 
 // ---------- điều hướng + URL ----------
 export const TABS = {
   overview: { label: 'Tổng quan', keys: ['q', 'g', 'sort', 'f'] },
-  kanban: { label: 'Kanban', keys: ['p', 'q', 'bugs'] },
+  kanban: { label: 'Kanban', keys: ['p', 'q', 'bugs', 'm'] },
   roadmap: { label: 'Lộ trình & ý tưởng', keys: ['p'] },
   agents: { label: 'Agent & report', keys: ['p'] },
   repos: { label: 'Repo & đồng bộ', keys: [] },
   quality: { label: 'Chất lượng', keys: ['p'] },
   docs: { label: 'Tài liệu', keys: ['p', 'q', 'doc'] },
   studio: { label: 'Studio', keys: ['d', 'sec'] },
+  releases: { label: 'Phát hành', keys: [] },
+  profile: { label: 'Hồ sơ', keys: [] },
   insights: { label: 'Thống kê', keys: ['from', 'to', 'slug', 'camp'] },
+  activity: { label: 'Nhật ký', keys: ['q', 'act', 'actor', 'from', 'to'] },
   settings: { label: 'Cài đặt', keys: [] }
 };
 // URL dạng #/kanban?p=p-happy&q=loc&bugs=1 — tải lại/chia sẻ link quay về đúng chỗ; Back/Forward hoạt động.
-export const view = { tab: 'overview', p: null, qs: {}, bugs: '', g: '', sort: '', f: '', doc: '', d: '', sec: '', from: '', to: '', slug: '', camp: '', pages: {} };
+export const view = { tab: 'overview', p: null, qs: {}, bugs: '', m: '', g: '', sort: '', f: '', doc: '', d: '', sec: '', from: '', to: '', slug: '', camp: '', act: '', actor: '', pages: {} };
 export function readHash() {
   const [path, qs] = location.hash.replace(/^#\/?/, '').split('?');
   const tab = TABS[path] ? path : 'overview', sp = new URLSearchParams(qs || '');
@@ -269,7 +277,7 @@ wide.addEventListener?.('change', orient); orient();
 addEventListener('popstate', () => { if (!api.authed || $('#mainView').hidden) return; readHash(); switchTab(view.tab, { push: false }); });
 // Ủy quyền chung trong vùng nội dung: đổi dự án, phân trang.
 $('#content').addEventListener('change', e => {
-  if (e.target.matches('[data-projpick]')) { view.p = e.target.value; view.pages = {}; view.doc = ''; writeHash(); render(); }
+  if (e.target.matches('[data-projpick]')) { view.p = e.target.value; view.pages = {}; view.doc = ''; view.m = ''; writeHash(); render(); }
 });
 $('#content').addEventListener('click', e => {
   const b = e.target.closest('[data-page]');

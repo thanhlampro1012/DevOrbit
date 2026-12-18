@@ -122,6 +122,63 @@ describe('Bản nháp, dự án, cài đặt', () => {
     st = (await A('GET', '/settings')).json;
     assert.equal(st.backup.state, 'ok'); assert.equal(st.backup.file, 'a.db'); assert.equal(st.backup.count, 2);
   });
+  test('Đợt 3 API: tạo/sửa dự án, sửa thẻ Kanban (mốc + phụ thuộc), sync-all, pull-changelog, profile, activity và releases', async () => {
+    // 1. Tạo + sửa dự án (If-Match + validate)
+    assert.equal((await A('POST', '/projects', { body: { name: '   ' } })).status, 422);
+    const cr = await A('POST', '/projects', { body: { name: 'Dự án mới 3', groupType: 'tool', description: 'Mô tả ban đầu' } });
+    assert.equal(cr.status, 201);
+    const pid = cr.json.id;
+    assert.equal((await A('PATCH', `/projects/${pid}`, { headers: { 'if-match': '99' }, body: { name: 'Lệch' } })).status, 409);
+    const up = await A('PATCH', `/projects/${pid}`, { headers: { 'if-match': '1' }, body: { name: 'Dự án đã sửa', groupType: 'game', description: 'Mới' } });
+    assert.equal(up.status, 200); assert.equal(up.json.revision, 2);
+    // Owner khác không sửa được dự án của owner-other (403 hoặc 404 không lộ tồn tại)
+    assert.ok([403, 404].includes((await A('PATCH', '/projects/p-khac', { headers: { 'if-match': '1' }, body: { name: 'Hack' } })).status));
+
+    // 2. Sửa thẻ Kanban: milestoneId + replaceDependencies + chặn vòng
+    const ms = (await A('POST', `/projects/${pid}/milestones`, { body: { title: 'Đợt 1', due: '2026-12-31' } })).json.id;
+    const i1 = (await A('POST', `/projects/${pid}/items`, { body: { title: 'Việc 1', weight: 2 } })).json.id;
+    const i2 = (await A('POST', `/projects/${pid}/items`, { body: { title: 'Việc 2', weight: 3, dependencies: [i1] } })).json.id;
+    // Chặn tạo vòng i1 -> i2 khi đã có i2 -> i1
+    assert.equal((await A('PATCH', `/items/${i1}`, { headers: { 'if-match': '1' }, body: { replaceDependencies: [i2] } })).status, 409);
+    // Chặn gán milestone của dự án khác
+    const otherMs = (await A('POST', '/projects/p-happy/milestones', { body: { title: 'Mốc dự án khác' } })).json.id;
+    assert.equal((await A('PATCH', `/items/${i1}`, { headers: { 'if-match': '1' }, body: { milestoneId: otherMs } })).status, 422);
+    // Sửa hợp lệ + bỏ phụ thuộc
+    const ed = await A('PATCH', `/items/${i2}`, { headers: { 'if-match': '1' }, body: { title: 'Việc 2 mới', weight: 5, milestoneId: ms, labels: ['ui', 'bug'], replaceDependencies: [] } });
+    assert.equal(ed.status, 200);
+    const msList = (await A('GET', `/projects/${pid}/milestones`)).json;
+    assert.equal(msList[0].items.length, 1); assert.equal(msList[0].items[0].title, 'Việc 2 mới');
+
+    // 3. Sync-all + pull-changelog
+    const sa = await A('POST', '/repos/sync-all', {});
+    assert.equal(sa.status, 202); assert.ok(sa.json.total >= 1);
+    const dId = (await A('GET', '/drafts')).json[0].id;
+    const pc = await A('POST', `/drafts/${dId}/pull-changelog`, {});
+    assert.equal(pc.status, 200); assert.ok(Array.isArray(pc.json.entries));
+
+    // 4. Profile read/write + validation + chặn bí mật
+    const pf0 = await A('GET', '/profile');
+    assert.equal(pf0.status, 200);
+    assert.equal((await A('PATCH', '/profile', { body: { contacts: [{ label: 'X', url: 'javascript:alert(1)' }] } })).status, 422);
+    assert.equal((await A('PATCH', '/profile', { body: { tagline: 'Chứa INTERNAL-ONLY' } })).status, 422);
+    const pf1 = await A('PATCH', '/profile', { body: { tagline: 'Xin chào DevOrbit', about: 'Đoạn 1\n\nĐoạn 2', contacts: [{ label: 'GitHub', url: 'https://github.com/test' }], uses: [{ group: 'Stack', items: [{ name: 'Node 24', note: '0 dep' }] }] } });
+    assert.equal(pf1.status, 200); assert.equal(pf1.json.profile.tagline, 'Xin chào DevOrbit');
+    assert.equal((await A('GET', '/profile')).json.profile.uses[0].group, 'Stack');
+
+    // 5. Activity log lọc + tìm không dấu
+    const act1 = await A('GET', '/activity?action=project.');
+    assert.equal(act1.status, 200); assert.ok(act1.json.items.some(e => e.action === 'project.create'));
+    const act2 = await A('GET', '/activity?q=du%20an');
+    assert.equal(act2.status, 200); assert.ok(act2.json.total >= 1);
+
+    // 6. Releases status + check-links (KHÔNG push)
+    const rel = await A('GET', '/releases');
+    assert.equal(rel.status, 200);
+    assert.equal(rel.json.pushCommand, 'npm run pages -- --push');
+    assert.ok(typeof rel.json.drafts.total === 'number');
+    const cl = await A('POST', '/releases/check-links', {});
+    assert.equal(cl.status, 200); assert.ok(Array.isArray(cl.json.results));
+  });
 });
 
 describe('Trang admin', () => {

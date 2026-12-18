@@ -1,5 +1,7 @@
 // DevOrbit · Admin · tab Lộ trình & ý tưởng
-import { $, icon, esc, today, emptyHtml, req, conflictMsg, flash, ask, dirtyProjects, ensureProject, projPicker, view, render } from './core.js';
+import { $, icon, esc, today, emptyHtml, req, conflictMsg, flash, ask, dirtyProjects, ensureProject, projPicker, view, switchTab, render } from './core.js';
+
+const ITEM_ST = { todo: 'Cần làm', doing: 'Đang làm', review: 'Chờ nghiệm thu', blocked: 'Bị chặn', accepted: 'Đã nghiệm thu', cancelled: 'Đã hủy' };
 
 // ==================== LỘ TRÌNH: mốc + ý tưởng ====================
 export async function renderRoadmap(el) {
@@ -15,13 +17,18 @@ export async function renderRoadmap(el) {
     <div class="cols"><section class="card" aria-labelledby="msH"><header><h2 id="msH">Mốc</h2><span class="note">${ms.filter(m => m.status !== 'done').length} đang mở</span></header>
       ${ms.length ? `<ul class="plain">${ms.map(m => {
         const pct = m.progress?.percent, late = m.status !== 'done' && m.due && m.due < today();
+        const tasks = m.items || [];
         return `<li><div class="grow"><b>${esc(m.title)}</b>
           <div class="row note"><span class="badge ${m.status === 'done' ? 'ok' : 'info'}">${m.status === 'done' ? 'Đã xong' : 'Đang mở'}</span>
             <span>${icon('clock')} Hạn: ${m.due ? esc(m.due) : 'chưa đặt'}</span>${late ? '<span class="badge bad">Quá hạn</span>' : ''}
             <span>${pct == null ? 'chưa có việc' : pct + '%'}</span></div>
-          <progress max="100" value="${pct ?? 0}" aria-label="Tiến độ mốc ${esc(m.title)}"></progress></div>
-          <button type="button" class="sm" data-ms-edit="${esc(m.id)}">Sửa</button>
-          <button type="button" class="sm" data-ms-toggle="${esc(m.id)}">${m.status === 'done' ? 'Mở lại' : 'Đóng mốc'}</button></li>`;
+          <progress max="100" value="${pct ?? 0}" aria-label="Tiến độ mốc ${esc(m.title)}"></progress>
+          ${tasks.length ? `<details class="ms-items"><summary>Danh sách việc (${tasks.length})</summary><ul class="plain">${tasks.map(t =>
+            `<li><span class="grow">${esc(t.title)}</span><span class="pill">w${t.weight}</span><span class="badge ${t.state === 'accepted' ? 'ok' : t.state === 'blocked' ? 'bad' : 'info'}">${esc(ITEM_ST[t.state] || t.state)}</span></li>`).join('')}</ul></details>` : ''}</div>
+          <div class="row">
+            <button type="button" class="sm" data-ms-kanban="${esc(m.id)}">${icon('kanban')} Kanban</button>
+            <button type="button" class="sm" data-ms-edit="${esc(m.id)}">Sửa</button>
+            <button type="button" class="sm" data-ms-toggle="${esc(m.id)}">${m.status === 'done' ? 'Mở lại' : 'Đóng mốc'}</button></div></li>`;
       }).join('')}</ul>` : emptyHtml('Chưa có mốc', 'Thêm mốc với hạn chót để theo dõi tiến độ theo đợt.')}
       <h3>Thêm mốc</h3>
       <div class="fields two"><div class="field"><label for="msTitle">Tên mốc</label><input id="msTitle" maxlength="160"></div>
@@ -37,7 +44,10 @@ export async function renderRoadmap(el) {
     const b = e.target.closest('button');
     if (!b) return;
     try {
-      if (b.dataset.msToggle) {
+      if (b.dataset.msKanban) {
+        view.p = pid; view.m = b.dataset.msKanban; view.qs.kanban = ''; view.bugs = '';
+        return switchTab('kanban');
+      } else if (b.dataset.msToggle) {
         const m = ms.find(x => x.id === b.dataset.msToggle), next = m.status === 'done' ? 'open' : 'done';
         await req('PATCH', `/milestones/${m.id}`, { status: next }, { ifMatch: m.revision });
         flash(next === 'done' ? 'Đã đóng mốc ' + m.title : 'Đã mở lại mốc ' + m.title); render();

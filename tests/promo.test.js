@@ -273,7 +273,7 @@ describe('M5.1 xuất site tĩnh', () => {
       }
       assert.deepEqual(bad, []);
       assert.deepEqual([...seen].map(u => u.slice(local.length)).sort(),
-        ['', 'c/web/', 'c/windows/', 'en/', 'en/c/web/', 'en/c/windows/', 'en/feed.xml', 'en/p/happy/', 'en/p/pet/', 'en/uses/', 'feed.xml', 'p/happy/', 'p/pet/', 'public.css', 'public.js', 'theme.js', 'uses/']);
+        ['', 'c/web/', 'c/windows/', 'changelog/', 'en/', 'en/c/web/', 'en/c/windows/', 'en/changelog/', 'en/feed.xml', 'en/p/happy/', 'en/p/pet/', 'en/uses/', 'feed.xml', 'p/happy/', 'p/pet/', 'public.css', 'public.js', 'theme.js', 'uses/']);
       // slug cũ đã duyệt (không được link tới) vẫn mở được và chuyển sang slug mới
       const old = await fetch(local + 'p/happy-meal/');
       assert.equal(old.status, 200);

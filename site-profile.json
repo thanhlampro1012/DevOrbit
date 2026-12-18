@@ -7,8 +7,60 @@
     { "label": "GitHub", "url": "https://github.com/thanhlampro1012" }
   ],
   "goatcounter": "thanhlam",
+  "uses": [
+    {
+      "group": "Web & Frontend",
+      "items": [
+        { "name": "TypeScript & JavaScript (ESM)", "note": "Ưu tiên HTML ngữ nghĩa, CSS hiện đại và JS thuần khi không cần framework nặng" },
+        { "name": "React / Next.js / Vite", "note": "Ứng dụng web có tương tác cao, PWA và lưu trữ offline bằng IndexedDB" },
+        { "name": "Tailwind CSS", "note": "Thiết kế giao diện responsive nhanh cho các dự án web app" }
+      ]
+    },
+    {
+      "group": "Desktop & Game",
+      "items": [
+        { "name": "Rust · Win32 · Direct2D", "note": "Công cụ Windows gọn nhẹ, khởi động tức thì và tiêu thụ ít bộ nhớ" },
+        { "name": "C# / .NET · WPF", "note": "Tiện ích hệ thống Windows tích hợp sâu với OS" },
+        { "name": "Godot · GDScript · GDShader", "note": "Phát triển game indie 2D/3D nhẹ và tùy biến shader" }
+      ]
+    },
+    {
+      "group": "Backend, Dữ liệu & Kiểm thử",
+      "items": [
+        { "name": "Node.js 24 & SQLite (node:sqlite)", "note": "Xây dựng DevOrbit với 0 dependency ngoài, sao lưu và phục hồi nguyên khối" },
+        { "name": "Firebase / Supabase", "note": "Đồng bộ dữ liệu đám mây và xác thực cho các ứng dụng web" },
+        { "name": "Playwright & GitHub Pages", "note": "Kiểm thử tự động 3 engine (Chromium, Firefox, WebKit) và phát hành site tĩnh" }
+      ]
+    }
+  ],
   "en": {
     "tagline": "I build web apps, Windows tools and indie games with TypeScript, Rust, .NET and Godot.",
-    "about": "Education: Faculty of Information Technology, VNU-HCM University of Science\n\nExperience: 2 years of programming and system administration"
+    "about": "Education: Faculty of Information Technology, VNU-HCM University of Science\n\nExperience: 2 years of programming and system administration",
+    "uses": [
+      {
+        "group": "Web & Frontend",
+        "items": [
+          { "name": "TypeScript & JavaScript (ESM)", "note": "Semantic HTML, modern CSS, and vanilla JS when a heavy framework is unnecessary" },
+          { "name": "React / Next.js / Vite", "note": "Interactive web apps, PWAs, and offline-first storage with IndexedDB" },
+          { "name": "Tailwind CSS", "note": "Rapid responsive layouts for web applications" }
+        ]
+      },
+      {
+        "group": "Desktop & Game",
+        "items": [
+          { "name": "Rust · Win32 · Direct2D", "note": "Lightweight Windows utilities with instant startup and low memory footprint" },
+          { "name": "C# / .NET · WPF", "note": "Native Windows tools with deep OS integration" },
+          { "name": "Godot · GDScript · GDShader", "note": "Indie game development with custom shaders" }
+        ]
+      },
+      {
+        "group": "Backend, Data & Testing",
+        "items": [
+          { "name": "Node.js 24 & SQLite (node:sqlite)", "note": "Powers DevOrbit with zero external dependencies and atomic backup/restore" },
+          { "name": "Firebase / Supabase", "note": "Cloud sync and authentication for web applications" },
+          { "name": "Playwright & GitHub Pages", "note": "Automated 3-engine verification (Chromium, Firefox, WebKit) and static hosting" }
+        ]
+      }
+    ]
   }
 }

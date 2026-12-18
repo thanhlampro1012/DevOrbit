@@ -30,7 +30,7 @@ async function boot(extra = {}) {
   const rev = async (id) => (await api('GET', '/api/admin/drafts/' + id, { token })).json.revision;
   const approve = async (id) => api('POST', `/api/admin/drafts/${id}/approve`, { token, headers: { 'if-match': String(await rev(id)) } });
   const patch = async (id, content) => api('PATCH', '/api/admin/drafts/' + id, { token, headers: { 'if-match': String(await rev(id)) }, body: { content } });
-  return { api, token, create, approve, patch, rev, close: async () => { await close(); rmSync(dir, { recursive: true, force: true }); } };
+  return { api, base, token, create, approve, patch, rev, close: async () => { await close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 
 // ---------- Domain ----------
@@ -672,6 +672,59 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
       assert.equal(usesEn.status, 200);
       assert.match(usesEn.text, /<html lang="en">[\s\S]*Uses &amp; now|Uses & now/);
       assert.match((await app.api('GET', '/sitemap.xml')).text, /\/uses\/<\/loc>[\s\S]*\/en\/uses\/<\/loc>/);
+    } finally { await app.close(); }
+  });
+  test('Đợt 3 Public: /changelog/, /search-index.json, Case Study (VI+EN) và mã QR trên trang chi tiết', async () => {
+    const baseRow = { slug: 'cs-test', name: 'CS', category: 'App', summary: 'S', body: 'B', state: 'published', approved: true, sample: false };
+    assert.equal('caseStudy' in projectPublic([baseRow])[0], false, 'không có caseStudy => bỏ khóa để giữ hash cũ');
+    assert.throws(() => projectPublic([{ ...baseRow, caseStudy: { problem: 'x'.repeat(601) } }]));
+    assert.deepEqual(projectPublic([{ ...baseRow, caseStudy: { problem: 'Vấn đề', solution: 'Giải pháp', result: 'Kết quả' } }])[0].caseStudy,
+      { problem: 'Vấn đề', solution: 'Giải pháp', result: 'Kết quả' });
+
+    const app = await boot();
+    try {
+      const a = (await app.create('du-an-cs', {
+        name: 'Công cụ đo', platform: 'windows', status: 'released', category: 'Tiện ích', stack: ['Rust'],
+        caseStudy: { problem: 'Khởi động chậm trên máy cũ', solution: 'Viết lại bằng Rust + Win32', result: 'Giảm 80% RAM' },
+        changelog: [{ version: '2.0.0', date: '2026-12-10', notes: 'Bản 2.0 tối ưu bộ nhớ.' }, { version: '1.0.0', date: '2026-11-01', notes: 'Ra mắt bản đầu.' }],
+        en: { name: 'Bench Tool', caseStudy: { problem: 'Slow startup', solution: 'Rewrote in Rust', result: '80% less RAM' }, changelog: ['v2.0 memory boost.', 'Initial release.'] }
+      })).json.id;
+      await app.create('nhap-chua-duyet', { name: 'Nháp ẩn', changelog: [{ version: '0.1', date: '2026-12-12', notes: 'Bí mật' }] });
+      assert.equal((await app.approve(a)).status, 201);
+
+      const clVi = await app.api('GET', '/changelog/');
+      assert.equal(clVi.status, 200);
+      assert.match(clVi.text, /Tháng 12, 2026/);
+      assert.match(clVi.text, /Tháng 11, 2026/);
+      assert.match(clVi.text, /Bản 2\.0 tối ưu bộ nhớ/);
+      assert.doesNotMatch(clVi.text, /Nháp ẩn/);
+      assert.equal((await fetch(app.base + '/changelog', { redirect: 'manual' })).status, 301);
+
+      const clEn = await app.api('GET', '/en/changelog/');
+      assert.equal(clEn.status, 200);
+      assert.match(clEn.text, /Dec 2026|December 2026/);
+      assert.match(clEn.text, /v2\.0 memory boost/);
+
+      const idxVi = await app.api('GET', '/search-index.json');
+      assert.equal(idxVi.status, 200);
+      assert.equal(idxVi.json.length, 1);
+      assert.equal(idxVi.json[0].slug, 'du-an-cs');
+      assert.match(idxVi.json[0].k, /cong cu do/);
+
+      const idxEn = await app.api('GET', '/en/search-index.json');
+      assert.equal(idxEn.status, 200);
+      assert.equal(idxEn.json[0].name, 'Bench Tool');
+
+      const detVi = await app.api('GET', '/p/du-an-cs/');
+      assert.match(detVi.text, /id="bai-toan"/);
+      assert.match(detVi.text, /Giảm 80% RAM/);
+      assert.match(detVi.text, /class="qr-fold"[\s\S]*<svg[^>]*role="img"/);
+      assert.match(detVi.text, /<script type="application\/json" id="pub-search">/);
+      assert.doesNotMatch(detVi.headers.get('content-security-policy'), /connect-src/);
+
+      const detEn = await app.api('GET', '/en/p/du-an-cs/');
+      assert.match(detEn.text, /80% less RAM/);
+      assert.match((await app.api('GET', '/sitemap.xml')).text, /\/changelog\/<\/loc>[\s\S]*\/en\/changelog\/<\/loc>/);
     } finally { await app.close(); }
   });
 });

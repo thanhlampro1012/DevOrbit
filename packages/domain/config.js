@@ -27,9 +27,8 @@ export function loadMediaVariants(file) {
 // Hồ sơ công khai của tác giả (câu giới thiệu + kênh liên hệ chủ dự án tự cung cấp). Không phải bí mật.
 // SITE_PROFILE = đường dẫn file; local/prod mặc định đọc site-profile.json ở gốc repo nếu có; test chỉ đọc khi chỉ định.
 // Sai định dạng => từ chối khởi động (không âm thầm đăng nội dung lạ).
-export function loadSiteProfile(file) {
-  if (!file || !existsSync(file)) return { tagline: '', contacts: [], about: [], goatcounter: '' };
-  const raw = JSON.parse(readFileSync(file, 'utf8'));
+export function validateSiteProfile(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('site-profile: phải là đối tượng JSON');
   const text = (v, max, what) => {
     if (typeof v !== 'string' || !v.trim() || v.length > max) throw new Error(`site-profile: ${what} trống hoặc dài quá ${max} ký tự`);
     return v.trim();
@@ -40,9 +39,10 @@ export function loadSiteProfile(file) {
     if (!/^(https:\/\/[^\s"'<>]+|mailto:[^\s"'<>@]+@[^\s"'<>@]+)$/.test(url)) throw new Error('site-profile: liên hệ chỉ nhận https:// hoặc mailto:');
     return { label: text(c.label, 20, 'label'), url };
   });
-  // about: đoạn giới thiệu, các đoạn cách nhau bằng một dòng trống; tối đa 3 đoạn, mỗi đoạn ≤ 400 ký tự.
+  // about: đoạn giới thiệu, chuỗi cách nhau bởi dòng trống hoặc mảng đoạn; tối đa 3 đoạn, mỗi đoạn ≤ 400 ký tự.
   const paras = (v, what) => {
-    const out = v ? text(v, 1200, what).split(/\n\s*\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
+    const src = Array.isArray(v) ? v.map(s => String(s ?? '').trim()).filter(Boolean).join('\n\n') : v;
+    const out = src ? text(src, 1200, what).split(/\n\s*\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
     if (out.length > 3 || out.some(s => s.length > 400)) throw new Error(`site-profile: ${what} tối đa 3 đoạn, mỗi đoạn ≤ 400 ký tự`);
     return out;
   };
@@ -67,11 +67,36 @@ export function loadSiteProfile(file) {
   const uses = parseUses(raw.uses, 'uses');
   // en: bản tiếng Anh cho trang /en/ (chủ dự án duyệt trong tệp này); thiếu => trang /en/ dùng chữ gốc.
   const enUses = raw.en && typeof raw.en === 'object' ? parseUses(raw.en.uses, 'en.uses') : null;
-  const en = raw.en && typeof raw.en === 'object' ? { tagline: raw.en.tagline ? text(raw.en.tagline, 160, 'en.tagline') : '', about: paras(raw.en.about, 'en.about'), ...(enUses ? { uses: enUses } : {}) } : null;
+  const enTagline = raw.en && typeof raw.en === 'object' && raw.en.tagline ? text(raw.en.tagline, 160, 'en.tagline') : '';
+  const enAbout = raw.en && typeof raw.en === 'object' ? paras(raw.en.about, 'en.about') : [];
+  const en = raw.en && typeof raw.en === 'object' && (enTagline || enAbout.length || enUses)
+    ? { tagline: enTagline, about: enAbout, ...(enUses ? { uses: enUses } : {}) } : null;
   // goatcounter: mã site GoatCounter (đếm lượt xem ẩn danh, không cookie); trống => không đếm. Thành tên miền <mã>.goatcounter.com nên chỉ nhận ký tự an toàn.
   const goatcounter = raw.goatcounter ? String(raw.goatcounter).trim().toLowerCase() : '';
   if (goatcounter && !/^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/.test(goatcounter)) throw new Error('site-profile: goatcounter chỉ gồm chữ thường, số, gạch ngang');
   return { tagline, contacts, about, goatcounter, ...(uses ? { uses } : {}), ...(en ? { en } : {}) };
+}
+
+export function serializeSiteProfile(p) {
+  const out = {};
+  if (p.tagline) out.tagline = p.tagline;
+  if (p.about?.length) out.about = p.about.join('\n\n');
+  if (p.contacts?.length) out.contacts = p.contacts;
+  if (p.goatcounter) out.goatcounter = p.goatcounter;
+  if (p.uses?.length) out.uses = p.uses;
+  if (p.en) {
+    const en = {};
+    if (p.en.tagline) en.tagline = p.en.tagline;
+    if (p.en.about?.length) en.about = p.en.about.join('\n\n');
+    if (p.en.uses?.length) en.uses = p.en.uses;
+    if (Object.keys(en).length) out.en = en;
+  }
+  return out;
+}
+
+export function loadSiteProfile(file) {
+  if (!file || !existsSync(file)) return { tagline: '', contacts: [], about: [], goatcounter: '' };
+  return validateSiteProfile(JSON.parse(readFileSync(file, 'utf8')));
 }
 
 export function loadConfig(env = process.env) {
@@ -151,6 +176,7 @@ function optional(env) {
     // Trần sự kiện / phút cho mỗi (slug, loại) — chống bơm số liệu, không cần IP.
     analyticsRatePerMin: Math.max(1, Number(env.ANALYTICS_RATE_PER_MIN) || 300),
     siteAuthor: env.SITE_AUTHOR || '',
+    siteProfilePath: env.SITE_PROFILE || (env.APP_MODE === 'test' ? '' : DEFAULT_PROFILE()),
     siteProfile: loadSiteProfile(env.SITE_PROFILE || (env.APP_MODE === 'test' ? '' : DEFAULT_PROFILE())),
     ...mediaOptions(env),
     // Đăng nhập Google (M8): Client ID web từ Google Cloud Console. Chủ sở hữu khớp theo OWNER_UID (sub Google);

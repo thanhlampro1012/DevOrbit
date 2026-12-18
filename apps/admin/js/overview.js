@@ -1,5 +1,5 @@
 // DevOrbit · Admin · tab Tổng quan (Q19)
-import { $, $$, icon, esc, fold, when, emptyHtml, req, conflictMsg, flash, projects, dirtyProjects, GROUPS, view, writeHash, switchTab, render } from './core.js';
+import { $, $$, icon, esc, fold, when, emptyHtml, req, conflictMsg, flash, ask, projects, dirtyProjects, GROUPS, view, writeHash, switchTab, render } from './core.js';
 
 // ==================== TỔNG QUAN (Q19) ====================
 export const KPI = [
@@ -23,7 +23,9 @@ export async function renderOverview(el) {
   const groups = [...new Set(list.map(p => p.group_type).filter(Boolean))];
   el.innerHTML = `
     <div class="page-head"><h1>Tổng quan</h1>
-      <span class="note">Đồng bộ mới nhất: ${ov.syncedAt ? when(ov.syncedAt) : 'chưa đồng bộ'} · Nguồn: ${esc(ov.source.repos)}</span></div>
+      <span class="note">Đồng bộ mới nhất: ${ov.syncedAt ? when(ov.syncedAt) : 'chưa đồng bộ'} · Nguồn: ${esc(ov.source.repos)}</span>
+      <span class="spacer"></span>
+      <button type="button" id="newProjBtn" class="primary">${icon('plus')} Dự án mới</button></div>
     ${alertsHtml(health, 'ov')}
     <div class="kpis" role="group" aria-label="Chỉ số — bấm để lọc dự án">${KPI.map(k => {
       const n = ov.counts[k.count] ?? 0;
@@ -32,7 +34,7 @@ export async function renderOverview(el) {
     <div class="cols"><section class="card" aria-labelledby="ovProj">
       <header><h2 id="ovProj">Dự án</h2><span class="note" id="ovCount" role="status"></span></header>
       <div class="toolbar">
-        <div class="field grow"><label for="ovQ">Tìm dự án</label><input id="ovQ" type="search" placeholder="Tên, mô tả… (gõ không dấu cũng được)" value="${esc(view.qs.overview || '')}"></div>
+        <div class="field grow"><label for="ovQ">Tìm dự án</label><input id="ovQ" type="search" placeholder="Tên, mô tả… (không dấu)" value="${esc(view.qs.overview || '')}"></div>
         <div class="field"><label for="ovG">Nhóm</label><select id="ovG"><option value="">Tất cả</option>${groups.map(g =>
           `<option value="${esc(g)}"${g === view.g ? ' selected' : ''}>${esc(GROUPS[g] || g)}</option>`).join('')}</select></div>
         <div class="field"><label for="ovSort">Sắp xếp</label><select id="ovSort">${[['', 'Ghim trước'], ['activity', 'Hoạt động gần nhất'], ['progress', 'Tiến độ thấp trước'], ['name', 'Tên A–Z']].map(([v, l]) =>
@@ -74,6 +76,36 @@ export async function renderOverview(el) {
     }
     const open = e.target.closest('[data-open]');
     if (open) { view.p = open.dataset.proj; view.qs[open.dataset.open] = ''; view.bugs = ''; return switchTab(open.dataset.open); }
+    const newBtn = e.target.closest('#newProjBtn');
+    if (newBtn) {
+      const a = await ask({ title: 'Tạo dự án mới', ok: 'Tạo dự án', fields: [
+        { name: 'name', label: 'Tên dự án', required: true, max: 80, placeholder: 'vd. DevOrbit Studio' },
+        { name: 'groupType', label: 'Nhóm', type: 'select', value: 'product', options: [['product', 'Sản phẩm'], ['tool', 'Công cụ'], ['game', 'Game'], ['service', 'Dịch vụ'], ['other', 'Khác']] },
+        { name: 'description', label: 'Mô tả ngắn', type: 'textarea', rows: 3, max: 400, hint: 'Tùy chọn' }
+      ] });
+      if (!a) return;
+      try {
+        await req('POST', '/projects', { name: a.name, groupType: a.groupType, description: a.description || null });
+        dirtyProjects(); flash('Đã tạo dự án ' + a.name); render();
+      } catch (e2) { flash(e2.message, false); }
+      return;
+    }
+    const editBtn = e.target.closest('[data-edit-proj]');
+    if (editBtn) {
+      const p = list.find(x => x.id === editBtn.dataset.editProj);
+      if (!p) return;
+      const a = await ask({ title: 'Sửa dự án «' + p.name + '»', ok: 'Lưu thay đổi', fields: [
+        { name: 'name', label: 'Tên dự án', required: true, max: 80, value: p.name },
+        { name: 'groupType', label: 'Nhóm', type: 'select', value: p.group_type || 'product', options: [['product', 'Sản phẩm'], ['tool', 'Công cụ'], ['game', 'Game'], ['service', 'Dịch vụ'], ['other', 'Khác']] },
+        { name: 'description', label: 'Mô tả ngắn', type: 'textarea', rows: 3, max: 400, value: p.description || '' }
+      ] });
+      if (!a) return;
+      try {
+        await req('PATCH', '/projects/' + p.id, { name: a.name, groupType: a.groupType, description: a.description }, { ifMatch: p.revision });
+        dirtyProjects(); flash('Đã cập nhật dự án ' + a.name); render();
+      } catch (e2) { flash(conflictMsg(e2, 'Dự án'), false); if (e2.status === 409) render(); }
+      return;
+    }
     const pin = e.target.closest('[data-pin]');
     if (pin) {
       const p = list.find(x => x.id === pin.dataset.pin);
@@ -93,7 +125,9 @@ export function projCard(p, k) {
   const go = [['kanban', 'Kanban'], ['roadmap', 'Lộ trình'], ['quality', 'Chất lượng'], ['agents', 'Agent']];
   return `<article class="card proj">
     <div class="head"><h3>${esc(p.name)}</h3>
-      <button type="button" class="ghost sm pin" data-pin="${esc(p.id)}" aria-pressed="${!!p.star}" aria-label="${p.star ? 'Bỏ ghim' : 'Ghim'} ${esc(p.name)}" title="${p.star ? 'Bỏ ghim' : 'Ghim lên đầu'}">${icon('pin')}</button></div>
+      <div class="row">
+        <button type="button" class="ghost sm" data-edit-proj="${esc(p.id)}" aria-label="Sửa dự án ${esc(p.name)}" title="Sửa dự án">${icon('edit')}</button>
+        <button type="button" class="ghost sm pin" data-pin="${esc(p.id)}" aria-pressed="${!!p.star}" aria-label="${p.star ? 'Bỏ ghim' : 'Ghim'} ${esc(p.name)}" title="${p.star ? 'Bỏ ghim' : 'Ghim lên đầu'}">${icon('pin')}</button></div></div>
     <div class="chips"><span class="pill">${esc(GROUPS[p.group_type] || p.group_type || '—')}</span>${chips}</div>
     <progress max="100" value="${pct ?? 0}" aria-label="Tiến độ ${esc(p.name)}: ${pct == null ? 'chưa có việc' : pct + '%'}"></progress>
     <p class="note">${pct == null ? 'Chưa có việc tính tiến độ' : `Tiến độ ${pct}%`} · ${p.repoCount || 0} repo · hoạt động ${when(p.lastActivity)}</p>

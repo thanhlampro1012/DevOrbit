@@ -1,7 +1,8 @@
 // DevOrbit · apps/api · render trang công khai (M4.2, M5.1 một phần)
 // Đầu vào CHỈ là nội dung đã qua projectPublic (đã duyệt, đã lọc trường) + bản tải đã kiểm link.
 // HTML đọc được khi tắt JavaScript; /public.js chỉ tăng cường (video bấm mới tải, lightbox phím/vuốt).
-import { esc as h, primaryCta } from '../../packages/domain/rules.js';
+import { esc as h, primaryCta, normalize as defaultNormalize } from '../../packages/domain/rules.js';
+import { qrSvg } from '../../packages/domain/qr.js';
 
 export const PLATFORM_LABEL = { web: 'Web', windows: 'Windows', game: 'Game', other: 'Khác' };
 export const STATUS_LABEL = { released: 'Đã phát hành', beta: 'Thử nghiệm', 'in-development': 'Đang phát triển' };
@@ -46,7 +47,17 @@ const T = {
     logStage: 'Xem nhanh nhật ký phát triển', logOpen: 'Xem trang sản phẩm →',
     usesNav: 'Công cụ & đang làm', usesTitle: 'Công cụ & đang làm', usesDesc: 'Công nghệ đang dùng trong các sản phẩm đã phát hành và cập nhật gần đây.',
     usesNow: 'Đang cập nhật gần đây', usesTools: 'Công cụ & thiết lập', usesMore: 'Xem trang Công cụ & đang làm →',
-    rssTitle: 'Nhật ký phát triển DevOrbit', rssDesc: 'Cập nhật mới nhất từ các sản phẩm đã phát hành của'
+    rssTitle: 'Nhật ký phát triển DevOrbit', rssDesc: 'Cập nhật mới nhất từ các sản phẩm đã phát hành của',
+    changelogNav: 'Nhật ký', usesShort: 'Công cụ',
+    changelogTitle: 'Nhật ký phát triển', changelogDesc: 'Toàn bộ lịch sử cập nhật và phát hành của các sản phẩm đã công bố.',
+    changelogAll: 'Xem toàn bộ nhật ký →', changelogFilter: 'Lọc theo sản phẩm', changelogAllProd: 'Tất cả sản phẩm',
+    changelogCount: n => `${n} bản cập nhật`, rssSub: 'Theo dõi RSS',
+    quickSearch: 'Tìm nhanh sản phẩm', quickSearchPh: 'Gõ tên, mô tả hoặc công nghệ…', quickSearchEmpty: 'Không tìm thấy sản phẩm phù hợp.', quickSearchHint: '↑↓ chọn · Enter mở · Esc đóng',
+    statusFilter: 'Lọc theo trạng thái', sortLabel: 'Sắp xếp', sortFeatured: 'Nổi bật', sortUpdated: 'Mới cập nhật', sortName: 'Tên A–Z',
+    recentBadge: 'Mới cập nhật',
+    caseStudyTitle: 'Bài toán & Giải pháp', caseStudyToc: 'Giải pháp', csProblem: 'Thách thức', csSolution: 'Giải pháp', csResult: 'Kết quả',
+    qrSummary: 'Hiện mã QR mở trên điện thoại', qrCaption: 'Quét bằng camera điện thoại để mở nhanh trang này.', qrTitle: n => 'Mã QR tới ' + n,
+    osDetected: os => `Khuyến nghị cho ${os}`, lbZoom: 'Bấm vào ảnh để phóng to 1:1', lbStrip: 'Chọn ảnh nhanh'
   },
   en: {
     skip: 'Skip to content', brandSub: ' — a showcase of things I build', mainNav: 'Main navigation', products: 'Products',
@@ -78,7 +89,17 @@ const T = {
     logStage: 'Development log preview', logOpen: 'Open product page →',
     usesNav: 'Uses & now', usesTitle: 'Uses & now', usesDesc: 'Technologies across published products and recent updates.',
     usesNow: 'Recent updates', usesTools: 'Tools & setup', usesMore: 'See Uses & recent updates →',
-    rssTitle: 'DevOrbit Development Log', rssDesc: 'Latest updates from published products by'
+    rssTitle: 'DevOrbit Development Log', rssDesc: 'Latest updates from published products by',
+    changelogNav: 'Changelog', usesShort: 'Uses',
+    changelogTitle: 'Changelog', changelogDesc: 'Full release and update timeline across all published products.',
+    changelogAll: 'View full changelog →', changelogFilter: 'Filter by product', changelogAllProd: 'All products',
+    changelogCount: n => `${n} update${n === 1 ? '' : 's'}`, rssSub: 'Subscribe RSS',
+    quickSearch: 'Quick search products', quickSearchPh: 'Type name, summary, or tech…', quickSearchEmpty: 'No matching products found.', quickSearchHint: '↑↓ navigate · Enter open · Esc close',
+    statusFilter: 'Filter by status', sortLabel: 'Sort by', sortFeatured: 'Featured', sortUpdated: 'Recently updated', sortName: 'Name A–Z',
+    recentBadge: 'Recently updated',
+    caseStudyTitle: 'Technical Case Study', caseStudyToc: 'Case study', csProblem: 'Challenge', csSolution: 'Solution', csResult: 'Outcome',
+    qrSummary: 'Show QR code for mobile', qrCaption: 'Scan with your phone camera to open this page.', qrTitle: n => 'QR code for ' + n,
+    osDetected: os => `Recommended for ${os}`, lbZoom: 'Click image to toggle 1:1 zoom', lbStrip: 'Quick image strip'
   }
 };
 const L = lang => (lang === 'en' ? 'en' : 'vi');
@@ -106,6 +127,7 @@ export function localize(p, lang) {
   const t = p.en;
   const out = { ...p };
   for (const k of ['name', 'category', 'summary', 'body', 'videoCaption', 'features', 'gettingStarted', 'requirements', 'limits', 'faq', 'stack']) if (t[k] != null) out[k] = t[k];
+  if (t.caseStudy) out.caseStudy = { ...(p.caseStudy || {}), ...t.caseStudy };
   if (t.media) out.media = p.media.map((m, i) => ({ ...m, description: t.media[i] || m.description }));
   if (t.changelog) out.changelog = p.changelog.map((c, i) => ({ ...c, notes: t.changelog[i] || c.notes }));
   return out;
@@ -197,8 +219,19 @@ function horizonCta(profile, gh, author, t) {
   const secondary = cs.find(c => c !== primary && /github/i.test(c.label)) || (primary && !/github/i.test(primary.label) && gh ? { label: 'GitHub', url: gh } : null);
   return `<section class="horizon-cta" aria-labelledby="ket-trang"><div class="horizon-arc" aria-hidden="true"></div><div class="horizon-in"><p class="eyebrow">${h(author || 'DevOrbit')}</p><h2 id="ket-trang">${t.ctaHeading}</h2><p class="horizon-sub">${t.ctaSub}</p><div class="horizon-actions">${primary ? `<a class="btn primary" href="${h(primary.url)}"${primary.url.startsWith('mailto:') ? '' : ' rel="noopener noreferrer me"'}>${h(primary.label)}</a>` : ''}${secondary ? `<a class="btn ghost" href="${h(secondary.url)}" rel="noopener noreferrer me">${h(secondary.label)}</a>` : ''}<a class="btn ghost to-top" href="#top">${t.backTop}</a></div></div></section>`;
 }
-function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null, tone = '', author = '', lang = 'vi', alt = true, canon = true, profile = null, showCredits = true }) {
+const SEARCH_BTN = (t) => `<button class="site-search-btn" type="button" hidden aria-label="${h(t.quickSearch)}" title="${h(t.quickSearch)} (Ctrl+K)" data-ph="${h(t.quickSearchPh)}" data-empty="${h(t.quickSearchEmpty)}" data-hint="${h(t.quickSearchHint)}" data-close="${h(t.close)}">${ICON_SEARCH}</button>`;
+function searchEmbed(items, base, lang, normalize = defaultNormalize) {
+  if (!items?.length) return '';
+  const data = catalogOrder(items.map(p => localize(p, lang))).map(p => ({
+    n: p.name, u: link(base, lang, pPath(p.slug)), pf: platformLabel(p.platform, lang),
+    st: statusLabel(p.status, lang), t: p.tone || 'blue', s: clip(p.summary, 90),
+    k: normalize(`${p.name} ${p.summary} ${p.category} ${(p.stack || []).join(' ')} ${techNames(p).join(' ')}`)
+  }));
+  return `<script type="application/json" id="pub-search">${JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')}</script>`;
+}
+function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null, tone = '', author = '', lang = 'vi', alt = true, canon = true, profile = null, showCredits = true, searchItems = null }) {
   const gh = ghProfile(base), t = T[L(lang)], canonical = link(base, lang, path), other = link(base, t.switchTo, path);
+  const activeNav = p => path === p || (p === '/' && path.startsWith('/c/'));
   const meta = [
     `<title>${h(title)}</title>`,
     `<meta name="description" content="${h(desc)}">`,
@@ -228,9 +261,9 @@ ${FAVICON}
 <div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
 <header class="site" id="top"><div class="bar"><a class="brand" href="${h(link(base, lang, '/'))}">${LOGO}<span>DevOrbit</span><span class="brand-sub">${t.brandSub}</span></a>
-<nav class="site-nav" aria-label="${t.mainNav}"><a href="${h(link(base, lang, '/'))}#danh-muc">${t.products}</a>${gh ? `<a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${alt && !preview ? `<a class="lang" href="${h(other)}" hreflang="${t.switchTo}" lang="${t.switchTo}" aria-label="${t.switchLabel}"><span>${t.switchShort}</span></a>` : ''}${THEME_BTN(t)}</nav></div></header>
+<nav class="site-nav" aria-label="${t.mainNav}"><a href="${h(link(base, lang, '/'))}#danh-muc"${activeNav('/') ? ' aria-current="page"' : ''}>${t.products}</a>${!preview ? `<a href="${h(link(base, lang, '/changelog/'))}"${activeNav('/changelog/') ? ' aria-current="page"' : ''}>${t.changelogNav}</a><a href="${h(link(base, lang, '/uses/'))}"${activeNav('/uses/') ? ' aria-current="page"' : ''}>${t.usesShort}</a>` : ''}${gh ? `<a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}</nav><div class="nav-tools">${!preview && searchItems?.length ? SEARCH_BTN(t) : ''}${alt && !preview ? `<a class="lang" href="${h(other)}" hreflang="${t.switchTo}" lang="${t.switchTo}" aria-label="${t.switchLabel}"><span>${t.switchShort}</span></a>` : ''}${THEME_BTN(t)}</div></div></header>
 <main id="main">${body}${showCredits && !preview ? horizonCta(profile, gh, author, t) : ''}</main>
-<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${!preview ? ` · <a href="${h(link(base, lang, '/uses/'))}">${t.usesNav}</a> · <a href="${h(link(base, lang, '/feed.xml'))}">RSS</a>` : ''}</p></footer></body></html>`;
+<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${!preview ? ` · <a href="${h(link(base, lang, '/changelog/'))}">${t.changelogNav}</a> · <a href="${h(link(base, lang, '/uses/'))}">${t.usesNav}</a> · <a href="${h(link(base, lang, '/feed.xml'))}">RSS</a>` : ''}</p></footer>${!preview ? searchEmbed(searchItems, base, lang) : ''}</body></html>`;
 }
 
 // Dòng mã nhỏ trên thẻ: phiên bản mới nhất (nếu có) + 2 công nghệ đầu — chỉ dữ liệu đã duyệt.
@@ -259,12 +292,13 @@ function devLog(items, base, max = 6, lang = 'vi') {
     <p class="log-stage-sum">${h(fp.summary)}</p>
     <p class="log-stage-note">${h(clip(fc.notes, 200))}</p>
     <a class="btn ghost log-stage-go" href="${h(firstHref)}">${t.logOpen}</a></aside>`;
-  return `<section aria-labelledby="nhat-ky"><h2 id="nhat-ky">${t.devLog}</h2><div class="log-grid"><ol class="log">${rows.map(({ p, c }, idx) => {
+  return `<section aria-labelledby="nhat-ky"><div class="sec-head"><h2 id="nhat-ky">${t.devLog}</h2><a class="sec-more" href="${h(link(base, lang, '/changelog/'))}">${t.changelogAll}</a></div><div class="log-grid"><ol class="log">${rows.map(({ p, c }, idx) => {
     const href = link(base, lang, pPath(p.slug)) + '#thay-doi';
     const ver = c.version ? 'v' + c.version.replace(/^v/i, '') : '';
+    const mini = p.cover ? `<span class="log-mini" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" decoding="async" width="96" height="54"', '96px')}</span>` : `<span class="log-mini log-mini-ch" aria-hidden="true">${h(p.name.slice(0, 1))}</span>`;
     return `<li class="tone-${h(p.tone || 'blue')}${idx === 0 ? ' is-active' : ''}" data-tone="${h(p.tone || 'blue')}" data-name="${h(p.name)}" data-sum="${h(p.summary)}" data-note="${h(clip(c.notes, 200))}" data-ver="${h(ver)}" data-date="${h(fmtDate(c.date, lang))}" data-iso="${h(c.date)}" data-pf="${h(platformLabel(p.platform, lang))}" data-href="${h(href)}"${p.cover ? ` data-cover="${h(p.cover)}"` : ''}>
-    <time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time><p><a href="${h(href)}">${h(p.name)}</a>${c.version ? ` <code>${h(ver)}</code>` : ''}</p>
-    <p>${h(clip(c.notes, 150))}</p></li>`;
+    ${mini}<div class="log-entry"><time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time><p><a href="${h(href)}">${h(p.name)}</a>${c.version ? ` <code>${h(ver)}</code>` : ''}</p>
+    <p>${h(clip(c.notes, 150))}</p></div></li>`;
   }).join('')}</ol>${stage}</div></section>`;
 }
 // Về mình: công nghệ dò trong stack đã duyệt theo danh sách cố định (không đoán từ chuỗi lạ), đếm số sản phẩm dùng.
@@ -323,13 +357,22 @@ function pic(url, attrs, sizes) {
 const SZ = { card: '(min-width:1000px) 540px, (min-width:640px) 50vw, 92vw', blur: '240px', poster: '(min-width:860px) 620px, 92vw',
   hero: '(min-width:900px) 600px, 92vw', first: '(min-width:1120px) 1088px, 94vw', thumb: '(min-width:640px) 270px, 46vw', box: '100vw', pn: '120px' };
 
+function latestLogDate(p) {
+  return (p.changelog || []).map(c => c.date || '').filter(Boolean).sort().at(-1) || '';
+}
+function isRecentDate(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const diff = Date.now() - Date.parse(iso + 'T00:00:00Z');
+  return diff >= -864e5 && diff <= 30 * 864e5;
+}
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
 function card(p, base, extra = '', linkAttr = '', cls = '', lang = 'vi') {
+  const recent = isRecentDate(latestLogDate(p));
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
   return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? pic(p.cover, ' alt="" loading="lazy" decoding="async" width="400" height="225"', SZ.card) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
     <h3><a href="${h(link(base, lang, pPath(p.slug)))}"${linkAttr}>${h(p.name)}</a></h3>
     <p class="card-sum">${h(p.summary)}</p>
-    ${specLine(p, lang)}<p class="card-tags">${badge(platformLabel(p.platform, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)}</p></li>`;
+    ${specLine(p, lang)}<p class="card-tags">${badge(platformLabel(p.platform, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)}${recent ? ' ' + badge(T[L(lang)].recentBadge, 'st-new') : ''}</p></li>`;
 }
 
 // Banner "Nổi bật" kiểu poster phim: nền là chính ảnh bìa phóng lớn + làm mờ (trải hết bề ngang), ảnh bìa nét đứng nguyên
@@ -397,6 +440,15 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   const stats = items.length ? `<ul class="stats" aria-label="${t.overview}"><li><b>${items.length}</b>${t.nProducts}</li><li><b>${present.size}</b>${t.nPlatforms}</li>${released ? `<li><b>${released}</b>${t.nReleased}</li>` : ''}</ul>` : '';
   const contactsHtml = contactList(profile?.contacts, lang);
   const heroActions = items.length || contactsHtml ? `<div class="hero-actions">${items.length ? `<a class="btn primary hero-go" href="#danh-muc">${t.explore}</a>` : ''}${contactsHtml}</div>` : '';
+  const statusesPresent = new Set(inCat.map(p => p.status));
+  const statusBtns = statusesPresent.size >= 2
+    ? `<div class="status-pills" role="group" aria-label="${h(t.statusFilter)}">${[['', t.all], ...Object.keys(STATUS_LABEL).filter(k => statusesPresent.has(k)).map(k => [k, statusLabel(k, lang)])].map(([k, lb]) =>
+      `<button type="button" class="st-pill" data-st="${h(k)}" aria-pressed="${k === '' ? 'true' : 'false'}">${h(lb)}</button>`).join('')}</div>`
+    : '';
+  const sortCtrl = inCat.length >= 2
+    ? `<label class="sort-wrap"><span>${h(t.sortLabel)}</span><select id="cat-sort" aria-label="${h(t.sortLabel)}"><option value="default">${h(t.sortFeatured)}</option><option value="updated">${h(t.sortUpdated)}</option><option value="name">${h(t.sortName)}</option></select></label>`
+    : '';
+  const toolsHtml = (statusBtns || sortCtrl) ? `<div class="catalog-tools" hidden>${statusBtns}${sortCtrl}</div>` : '';
   const body = `<section class="hero${items.length ? ' orbiting' : ''}"${items.length ? ` data-orbit-hint="${h(t.orbitHint)}" data-orbit-strip="${h(t.orbitStrip)}"` : ''}>${items.length ? productOrbits(items, base, lang) : ORBITS}<p class="eyebrow">${t.eyebrow}</p><h1 class="glow-title">${h(author || t.products)}</h1><p class="role">${h((L(lang) === 'en' && profile?.en?.tagline) || profile?.tagline || t.defaultRole)}</p>${heroActions}${stats}<span class="cue" aria-hidden="true"></span></section>
   ${featured.length && !cat && !q ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">${t.featured}</h2>${featured.map((p, i) => poster(p, base, i % 2 ? ' alt' : '', lang, i === 0)).join('')}</section>` : ''}
   <section aria-labelledby="danh-muc"><h2 id="danh-muc">${t.catalog}</h2>
@@ -406,8 +458,13 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
     <label for="q">${t.search}</label><span class="q-wrap">${ICON_SEARCH}<input id="q" name="q" type="search" value="${h(q)}" placeholder="${h(t.searchPh)}" maxlength="80" autocomplete="off" aria-keyshortcuts="/"><kbd class="kbd" aria-hidden="true">/</kbd><button type="button" class="q-clear" aria-label="${t.clearQ}" title="${t.clearQ}" hidden>${ICON_X}</button></span>
     <button type="submit">${t.searchBtn}</button></form>
   </div>
+  ${toolsHtml}
   <p class="count" role="status" data-total="${items.length}" data-unit="${t.nProducts}">${shown} / ${items.length} ${t.nProducts}</p>
-  ${inCat.length ? `<ul class="grid bento${shown < inCat.length ? ' flat' : ''}">${inCat.map(p => card(p, base, ` data-k="${h(key(p))}"${hit(p) ? '' : ' hidden'}`, '', dupOf(p) ? ' b-s dup' : ' b-' + sizes[si++], lang)).join('')}</ul>` : ''}
+  ${inCat.length ? `<ul class="grid bento${shown < inCat.length ? ' flat' : ''}">${inCat.map((p, idx) => {
+    const isDup = dupOf(p), sz = isDup ? ' b-s dup' : ' b-' + sizes[si++], spot = !isDup && si === 1;
+    const meta = ` data-st="${h(p.status)}" data-upd="${h(latestLogDate(p))}" data-ord="${idx}" data-name="${h(p.name)}"${spot ? ' data-spot="1"' : ''}`;
+    return card(p, base, ` data-k="${h(key(p))}"${hit(p) ? '' : ' hidden'}`, meta, sz, lang);
+  }).join('')}</ul>` : ''}
   <p class="empty"${shown ? ' hidden' : ''}>${t.empty} <a class="btn ghost show-all" href="${h(link(base, lang, '/'))}#danh-muc">${t.showAll}</a></p>
   </section>
   ${!cat && !q ? devLog(items, base, 6, lang) + aboutBlock(items, profile, lang, base) : ''}`;
@@ -415,7 +472,7 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   const title = (author || 'DevOrbit') + ' · ' + (cat ? t.catTitle(platformLabel(cat, lang)) : t.products);
   // Ảnh khi chia sẻ link (Messenger, Zalo…): ảnh bìa thật của sản phẩm nổi bật / sản phẩm đầu tiên của danh mục.
   const ogImage = (cat ? inCat : sorted).find(p => p.cover)?.cover || '';
-  return shell({ title, desc, path: catPath(cat), base, body, image: ogImage, robots: q ? 'noindex,follow' : 'index,follow', author, lang, profile });
+  return shell({ title, desc, path: catPath(cat), base, body, image: ogImage, robots: q ? 'noindex,follow' : 'index,follow', author, lang, profile, searchItems: raw });
 }
 
 // Trang chuyển hướng tĩnh cho slug cũ đã duyệt (hosting tĩnh không có 301).
@@ -456,11 +513,16 @@ function galleryBlock(p, t) {
   const n = p.media.length;
   // Ảnh đầu lớn trải hết bề ngang, các ảnh còn lại xếp một dải đều bên dưới (c<số ảnh còn lại> => số cột, không ảnh lẻ hàng).
   const thumbs = p.media.map((m, i) => `<li><a id="thumb-${i + 1}" href="#anh-${i + 1}">${pic(m.url, ` alt="${h(m.description)}" loading="lazy" decoding="async" width="${i ? 320 : 1600}" height="${i ? 180 : 900}"`, i ? SZ.thumb : SZ.first)}</a></li>`).join('');
-  // Lightbox bằng :target — chạy cả khi tắt JS. JS thêm phím ←/→/Esc, vuốt và trả focus.
-  const boxes = p.media.map((m, i) => `<div class="lightbox" id="anh-${i + 1}" role="dialog" aria-modal="true" aria-label="${t.image} ${i + 1}/${n}: ${h(m.description)}" data-thumb="thumb-${i + 1}">
-      <figure>${pic(m.url, ` alt="${h(m.description)}" loading="lazy" decoding="async"`, SZ.box)}<figcaption>${h(m.description)} · ${i + 1}/${n}</figcaption></figure>
+  // Lightbox bằng :target — chạy cả khi tắt JS. JS thêm phím ←/→/Esc, vuốt, zoom 1:1 và trả focus.
+  const boxes = p.media.map((m, i) => {
+    const strip = n > 1 ? `<nav class="lb-strip" aria-label="${h(t.lbStrip)}">${p.media.map((x, j) =>
+      `<a href="#anh-${j + 1}"${j === i ? ' aria-current="true"' : ''} aria-label="${h(`${t.image} ${j + 1}/${n}: ${x.description}`)}">${pic(x.url, ' alt="" loading="lazy" decoding="async" width="96" height="54"', '96px')}</a>`).join('')}</nav>` : '';
+    return `<div class="lightbox" id="anh-${i + 1}" role="dialog" aria-modal="true" aria-label="${t.image} ${i + 1}/${n}: ${h(m.description)}" data-thumb="thumb-${i + 1}">
+      <figure title="${h(t.lbZoom)}">${pic(m.url, ` alt="${h(m.description)}" loading="lazy" decoding="async"`, SZ.box)}<figcaption>${h(m.description)} · ${i + 1}/${n}</figcaption></figure>
+      ${strip}
       <nav class="lb-nav">${i > 0 ? `<a class="lb-prev" href="#anh-${i}">${t.prev}</a>` : ''}
-      <a class="lb-close" href="#thumb-${i + 1}">${t.close}</a>${i < n - 1 ? `<a class="lb-next" href="#anh-${i + 2}">${t.next}</a>` : ''}</nav></div>`).join('');
+      <a class="lb-close" href="#thumb-${i + 1}">${t.close}</a>${i < n - 1 ? `<a class="lb-next" href="#anh-${i + 2}">${t.next}</a>` : ''}</nav></div>`;
+  }).join('');
   return `<section id="gallery" aria-labelledby="gallery-h"><h2 id="gallery-h">${t.gallery}</h2><ul class="thumbs c${Math.min(n - 1, 9)}">${thumbs}</ul>${boxes}</section>`;
 }
 
@@ -469,12 +531,15 @@ function downloadsBlock(downloads, t) {
   const sorted = [...downloads].sort((a, b) => (a.channel === 'stable' ? 0 : 1) - (b.channel === 'stable' ? 0 : 1));
   const rec = sorted[0];
   const meta = [fmtSize(rec.size), rec.date, rec.viaGithubReleases ? t.viaGh : ''].filter(Boolean).map(h).join(' · ');
-  const consoleHtml = `<div class="launch-console"><div class="lc-meta"><span class="lc-kicker">${t.launchLabel}</span><strong class="lc-title">${h(OS_LABEL[rec.os] || rec.os)} · ${h(rec.arch)} · v${h(rec.version.replace(/^v/i, ''))}${rec.channel === 'beta' ? ' ' + badge(t.beta, 'st-beta') : ''}</strong><span class="lc-sub">${meta ? `<span>${meta}</span>` : ''}${rec.sha256 ? `<span class="lc-sha-ok">${ICON_SHIELD}${t.verifiedSha}</span>` : ''}</span></div><a class="btn dl-cta" data-ev="download_click" href="${h(rec.url)}" rel="noopener noreferrer">${ICON_DL}<span>${t.dl}${rec.label ? ' · ' + h(rec.label) : ''}</span></a></div>`;
-  const rows = sorted.map(d => `<tr>
+  const consoleHtml = `<div class="launch-console" data-os-tpl="${h(t.osDetected('{os}'))}" data-dl-lbl="${h(t.dl)}" data-sha-lbl="${h(t.verifiedSha)}"><div class="lc-meta"><span class="lc-kicker">${t.launchLabel}</span><strong class="lc-title">${h(OS_LABEL[rec.os] || rec.os)} · ${h(rec.arch)} · v${h(rec.version.replace(/^v/i, ''))}${rec.channel === 'beta' ? ' ' + badge(t.beta, 'st-beta') : ''}</strong><span class="lc-sub">${meta ? `<span>${meta}</span>` : ''}${rec.sha256 ? `<span class="lc-sha-ok">${ICON_SHIELD}${t.verifiedSha}</span>` : ''}</span></div><a class="btn dl-cta" data-ev="download_click" href="${h(rec.url)}" rel="noopener noreferrer">${ICON_DL}<span>${t.dl}${rec.label ? ' · ' + h(rec.label) : ''}</span></a></div>`;
+  const rows = sorted.map(d => {
+    const rMeta = [fmtSize(d.size), d.date, d.viaGithubReleases ? t.viaGh : ''].filter(Boolean).join(' · ');
+    return `<tr data-os="${h(d.os)}" data-oslabel="${h(OS_LABEL[d.os] || d.os)}" data-arch="${h(d.arch)}" data-ver="v${h(d.version.replace(/^v/i, ''))}" data-ch="${h(d.channel)}" data-url="${h(d.url)}" data-lbl="${h(d.label || '')}" data-meta="${h(rMeta)}" data-sha="${d.sha256 ? '1' : ''}">
     <td data-label="${t.platform}">${h(OS_LABEL[d.os] || d.os)} · ${h(d.arch)}</td><td data-label="${t.version}"><span class="td-val"><span>${h(d.version)}</span>${d.channel === 'beta' ? ' ' + badge(t.beta, 'st-beta') : ''}</span></td>
     <td data-label="${t.size}">${h(fmtSize(d.size))}</td><td data-label="${t.date}">${h(d.date)}</td>
     <td data-label="${t.dl}"><div class="td-val"><a class="btn" data-ev="download_click" href="${h(d.url)}" rel="noopener noreferrer">${t.dl}${d.label ? ' · ' + h(d.label) : ''}</a>${d.viaGithubReleases ? `<small class="dl-via">${t.viaGh}</small>` : ''}</div></td>
-    <td data-label="SHA-256">${d.sha256 ? `<div class="sha-cell"><code class="sha">${h(d.sha256)}</code> <button type="button" class="copy-sha" data-sha="${h(d.sha256)}" data-done="${t.copiedSha}" data-sel="${t.selectedSha}" hidden>${ICON_COPY}<span aria-live="polite">${t.copySha}</span></button><br><small>${t.shaNote}</small></div>` : `<small>${t.notProvided}</small>`}</td></tr>`).join('');
+    <td data-label="SHA-256">${d.sha256 ? `<div class="sha-cell"><code class="sha">${h(d.sha256)}</code> <button type="button" class="copy-sha" data-sha="${h(d.sha256)}" data-done="${t.copiedSha}" data-sel="${t.selectedSha}" hidden>${ICON_COPY}<span aria-live="polite">${t.copySha}</span></button><br><small>${t.shaNote}</small></div>` : `<small>${t.notProvided}</small>`}</td></tr>`;
+  }).join('');
   return `<section id="tai" aria-labelledby="tai-h"><h2 id="tai-h">${t.downloads}</h2>
     ${consoleHtml}
     <div class="table-wrap"><table><thead><tr><th scope="col">${t.platform}</th><th scope="col">${t.version}</th><th scope="col">${t.size}</th><th scope="col">${t.date}</th><th scope="col">${t.dl}</th><th scope="col">SHA-256</th></tr></thead>
@@ -503,8 +568,25 @@ function pnLink(p, base, dir, lang = 'vi') {
   return `<a ${attrs} class="pn-${dir} tone-${h(p.tone || 'blue')}">${p.cover ? pic(p.cover, ' alt="" loading="lazy" decoding="async" width="160" height="90"', SZ.pn) : ''}<span><small>${dir === 'next' ? T[L(lang)].pnNext : T[L(lang)].pnPrev}</small><b>${h(p.name)}</b></span></a>`;
 }
 
+function caseStudyBlock(p, t) {
+  const cs = p.caseStudy;
+  if (!cs || (!cs.problem && !cs.solution && !cs.result)) return '';
+  const cards = [
+    cs.problem && ['cs-prob', t.csProblem, cs.problem],
+    cs.solution && ['cs-sol', t.csSolution, cs.solution],
+    cs.result && ['cs-res', t.csResult, cs.result]
+  ].filter(Boolean);
+  return `<section class="case-study" aria-labelledby="bai-toan"><h2 id="bai-toan">${h(t.caseStudyTitle)}</h2><div class="cs-grid">${cards.map(([cls, k, v]) => `<div class="cs-card ${cls}"><h3>${h(k)}</h3><p>${h(v)}</p></div>`).join('')}</div></section>`;
+}
+function qrFold(url, name, t) {
+  try {
+    const svg = qrSvg(url, { scale: 5, title: t.qrTitle(name) });
+    return `<details class="qr-fold"><summary>${h(t.qrSummary)}</summary><div class="qr-box">${svg}<p><small>${h(t.qrCaption)}</small></p></div></details>`;
+  } catch { return ''; }
+}
+
 // ---------- Trang chi tiết ----------
-export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev: pv = null, next: nx = null, base, author, rev, preview = false, analyticsEndpoint = null, lang = 'vi', profile = null }) {
+export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev: pv = null, next: nx = null, base, author, rev, preview = false, analyticsEndpoint = null, lang = 'vi', profile = null, allItems = null }) {
   const t = T[L(lang)], loc = p => p && localize(p, lang);
   const pub = loc(raw), related = rel.map(loc), prev = loc(pv), next = loc(nx);
   const url = link(base, lang, pPath(pub.slug));
@@ -529,9 +611,11 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   const crumbNav = `<nav class="crumb" aria-label="${t.crumb}"><ol>${crumbs.map(([n, u], i) => `<li>${i < 2 ? `<a href="${h(u)}">${h(n)}</a>` : `<span aria-current="page">${h(n)}</span>`}</li>`).join('')}</ol></nav>`;
   const crumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
+  const hasCs = !!(pub.caseStudy && (pub.caseStudy.problem || pub.caseStudy.solution || pub.caseStudy.result));
   // Mục lục dính: chỉ các mục thật sự có trên trang; ít hơn 3 mục thì không cần.
   const tocItems = [
     pub.video && ['video', 'Video'], pub.media.length && ['gallery', t.tocImages], pub.features.length && ['loi-ich', t.highlights], ['gioi-thieu', t.intro],
+    hasCs && ['bai-toan', t.caseStudyToc],
     pub.stack?.length && ['thong-so', t.specs], pub.gettingStarted.length && ['bat-dau', t.start], downloads.length && ['tai', t.downloads], pub.faq.length && ['faq', t.faqShort]
   ].filter(Boolean);
   const toc = tocItems.length >= 3 ? `<nav class="toc" aria-label="${t.onPage}"><div class="toc-frame"><ul>${tocItems.map(([id, label]) => `<li><a href="#${id}">${label}</a></li>`).join('')}</ul></div></nav>` : '';
@@ -552,6 +636,7 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   ${galleryBlock(pub, t)}
   ${pub.features.length ? `<section aria-labelledby="loi-ich"><h2 id="loi-ich">${t.highlights}</h2><ul class="features">${pub.features.map(f => `<li>${h(f)}</li>`).join('')}</ul></section>` : ''}
   <section aria-labelledby="gioi-thieu"><h2 id="gioi-thieu">${t.intro}</h2>${pub.body.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean).map(s => `<p>${h(s)}</p>`).join('')}</section>
+  ${caseStudyBlock(pub, t)}
   ${specsBlock(pub, lang)}
   ${list(t.getStarted, 'bat-dau', pub.gettingStarted)}
   ${pub.requirements.length ? folded('yeu-cau', t.reqs, `<ul>${pub.requirements.map(x => `<li>${h(x)}</li>`).join('')}</ul>`) : ''}
@@ -560,14 +645,15 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   ${pub.faq.length ? `<section aria-labelledby="faq"><h2 id="faq">${t.faq}</h2>${pub.faq.map(f => `<details><summary>${h(f.q)}</summary><p>${h(f.a)}</p></details>`).join('')}</section>` : ''}
   ${pub.changelog.length ? folded('thay-doi', t.changelog, `<ul>${pub.changelog.map(c => `<li>${c.version ? `<strong>${h(c.version)}</strong>` : ''}${c.version && c.date ? ' · ' : ''}${c.date ? `<time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''} — ${h(c.notes)}</li>`).join('')}</ul>`) : ''}
   <section aria-labelledby="chia-se"><h2 id="chia-se">${t.share}</h2>
-    <div class="share-row"><label for="share-url">${t.link}</label><input id="share-url" class="share-url" readonly value="${h(url)}"><button type="button" class="share-btn" data-ev="share" data-url="${h(url)}" data-title="${h(pub.name)}" data-done="${t.copied}" data-sel="${t.selected}" aria-live="polite" hidden>${t.shareBtn}</button></div></section>
+    <div class="share-row"><label for="share-url">${t.link}</label><input id="share-url" class="share-url" readonly value="${h(url)}"><button type="button" class="share-btn" data-ev="share" data-url="${h(url)}" data-title="${h(pub.name)}" data-done="${t.copied}" data-sel="${t.selected}" aria-live="polite" hidden>${t.shareBtn}</button></div>
+    ${!preview ? qrFold(url, pub.name, t) : ''}</section>
   ${rev && !preview && /^\d{4}-\d{2}-\d{2}/.test(String(rev.approved_at || '')) ? `<p class="rev"><small>${t.updated} ${h(fmtDate(String(rev.approved_at).slice(0, 10), lang))}</small></p>` : ''}
   ${dock}
   </article>
   ${next ? `<nav class="pn" aria-label="${t.pnNav}">${prev && prev.slug !== next.slug ? pnLink(prev, base, 'prev', lang) : ''}${pnLink(next, base, 'next', lang)}</nav>` : ''}
   ${moreRelated.length ? `<section aria-labelledby="lien-quan"><h2 id="lien-quan">${t.related}</h2><ul class="grid${moreRelated.length === 1 ? ' one' : moreRelated.length === 2 ? ' c2' : ''}">${moreRelated.map(p => card(p, base, '', '', '', lang)).join('')}</ul></section>` : ''}`;
   return shell({ title: `${pub.name} · ${author || 'DevOrbit'}`, desc: pub.summary, path: pPath(pub.slug), base, image: pub.cover || '', jsonLd: [jsonLd, crumbLd], body, preview,
-    analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null, tone: pub.tone || 'blue', author, lang, profile });
+    analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null, tone: pub.tone || 'blue', author, lang, profile, searchItems: allItems });
 }
 
 export function render404(base, lang = 'vi') {
@@ -600,7 +686,69 @@ export function renderUses({ items: raw, author, base, profile = null, lang = 'v
     ${about.length ? `<section class="about" aria-labelledby="uses-bio"><h2 id="uses-bio">${t.aboutMe}</h2>${bio(about)}</section>` : ''}
     ${toolsHtml}${stackHtml}${nowHtml}</article>`;
   const ogImage = items.find(p => p.cover)?.cover || '';
-  return shell({ title: `${t.usesNav} · ${author || 'DevOrbit'}`, desc: t.usesDesc, path: '/uses/', base, image: ogImage, jsonLd: crumbLd, body, author, lang, profile });
+  return shell({ title: `${t.usesNav} · ${author || 'DevOrbit'}`, desc: t.usesDesc, path: '/uses/', base, image: ogImage, jsonLd: crumbLd, body, author, lang, profile, searchItems: raw });
+}
+
+// Trang /changelog/ (và /en/changelog/): dòng thời gian đầy đủ mọi bản cập nhật của tất cả sản phẩm đã duyệt, nhóm theo tháng/năm.
+export function renderChangelog({ items: raw, author, base, profile = null, lang = 'vi' }) {
+  const t = T[L(lang)], items = catalogOrder(raw.map(p => localize(p, lang)));
+  const url = link(base, lang, '/changelog/');
+  const crumbs = [[t.crumbHome, link(base, lang, '/')], [t.changelogNav, url]];
+  const crumbNav = `<nav class="crumb" aria-label="${t.crumb}"><ol>${crumbs.map(([n, u], i) => `<li>${i < 1 ? `<a href="${h(u)}">${h(n)}</a>` : `<span aria-current="page">${h(n)}</span>`}</li>`).join('')}</ol></nav>`;
+  const crumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
+  const entries = [];
+  for (const p of items) {
+    for (const c of p.changelog || []) {
+      if (!c.date && !c.version) continue;
+      entries.push({ p, c, date: c.date || '' });
+    }
+  }
+  entries.sort((a, b) => b.date.localeCompare(a.date) || a.p.name.localeCompare(b.p.name, 'vi'));
+  const monthLabel = ym => {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return L(lang) === 'en' ? 'Undated' : 'Khác';
+    const [y, m] = ym.split('-');
+    return L(lang) === 'en' ? `${MONTHS[Number(m) - 1]} ${y}` : `Tháng ${Number(m)}, ${y}`;
+  };
+  const groups = new Map();
+  for (const e of entries) {
+    const ym = e.date ? e.date.slice(0, 7) : '';
+    if (!groups.has(ym)) groups.set(ym, []);
+    groups.get(ym).push(e);
+  }
+  const platforms = [...new Set(entries.map(e => e.p.platform))];
+  const prods = [...new Map(entries.map(e => [e.p.slug, e.p.name]))];
+  const filterBar = entries.length >= 2 ? `<div class="cl-tools" hidden>
+    ${platforms.length >= 2 ? `<div class="status-pills" role="group" aria-label="${h(t.filterBy)}">${[['', t.all], ...platforms.map(k => [k, platformLabel(k, lang)])].map(([k, lb]) =>
+      `<button type="button" class="st-pill" data-pf="${h(k)}" aria-pressed="${k === '' ? 'true' : 'false'}">${h(lb)}</button>`).join('')}</div>` : ''}
+    ${prods.length >= 2 ? `<label class="sort-wrap"><span>${h(t.changelogFilter)}</span><select id="cl-prod" aria-label="${h(t.changelogFilter)}"><option value="">${h(t.changelogAllProd)}</option>${prods.map(([slug, name]) => `<option value="${h(slug)}">${h(name)}</option>`).join('')}</select></label>` : ''}
+  </div>` : '';
+  const groupsHtml = [...groups].map(([ym, list]) => `<section class="cl-group" data-ym="${h(ym)}"><h2 class="cl-month">${h(monthLabel(ym))}</h2><ol class="cl-list">${list.map(({ p, c }) => {
+    const href = link(base, lang, pPath(p.slug)) + '#thay-doi';
+    const ver = c.version ? 'v' + c.version.replace(/^v/i, '') : '';
+    const thumb = p.cover ? `<span class="log-mini" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" decoding="async" width="96" height="54"', '96px')}</span>` : `<span class="log-mini log-mini-ch" aria-hidden="true">${h(p.name.slice(0, 1))}</span>`;
+    return `<li class="cl-item tone-${h(p.tone || 'blue')}" data-pf="${h(p.platform)}" data-slug="${h(p.slug)}">${thumb}<div class="cl-body"><p class="cl-meta"><a class="cl-name" href="${h(href)}">${h(p.name)}</a>${ver ? ` <span class="ver-pill">${h(ver)}</span>` : ''} ${badge(platformLabel(p.platform, lang))}${c.date ? ` <time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''}</p><p class="cl-note">${h(c.notes)}</p></div></li>`;
+  }).join('')}</ol></section>`).join('');
+  const body = `<article class="cl-page">${crumbNav}
+    <header class="uses-head"><p class="eyebrow">${h(author || 'DevOrbit')}</p><h1 class="glow-title">${t.changelogTitle}</h1>
+    <p class="lead">${t.changelogDesc}</p>
+    <div class="cl-head-actions"><span class="badge">${h(t.changelogCount(entries.length))}</span><a class="btn ghost" href="${h(link(base, lang, '/feed.xml'))}">${t.rssSub}</a></div></header>
+    ${filterBar}
+    ${groupsHtml || `<p class="empty">${t.empty}</p>`}</article>`;
+  const ogImage = items.find(p => p.cover)?.cover || '';
+  return shell({ title: `${t.changelogTitle} · ${author || 'DevOrbit'}`, desc: t.changelogDesc, path: '/changelog/', base, image: ogImage, jsonLd: crumbLd, body, author, lang, profile, searchItems: raw });
+}
+
+// Chỉ mục tìm kiếm tĩnh (/search-index.json và /en/search-index.json) — chỉ dữ liệu công khai đã duyệt.
+export function renderSearchIndex({ items: raw, base, lang = 'vi', normalize = defaultNormalize }) {
+  return JSON.stringify(catalogOrder(raw.map(p => localize(p, lang))).map(p => ({
+    slug: p.slug, name: p.name, summary: p.summary, category: p.category,
+    platform: p.platform, platformLabel: platformLabel(p.platform, lang),
+    status: p.status, statusLabel: statusLabel(p.status, lang), tone: p.tone || 'blue',
+    url: link(base, lang, pPath(p.slug)),
+    version: (p.changelog || []).find(c => c.version)?.version || '',
+    updated: latestLogDate(p), stack: p.stack || [],
+    k: normalize(`${p.name} ${p.summary} ${p.category} ${(p.stack || []).join(' ')} ${techNames(p).join(' ')}`)
+  })));
 }
 
 // RSS 2.0 feed (/feed.xml và /en/feed.xml): chỉ nội dung đã duyệt, thoát XML chuẩn.

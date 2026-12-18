@@ -122,7 +122,7 @@ def run_public(browser):
             page.on('pageerror', lambda e: errs.append(str(e)))
             page.on('console', lambda m: m.type == 'error' and 'status of 404' not in m.text and errs.append(m.text))
             page.on('response', lambda r: r.status >= 400 and r.request.resource_type != 'document' and errs.append(f'{r.status} {r.url}'))
-            for path in ['/', '/uses/', '/c/web/', '/p/happy-meal/', '/p/desktop-pet/', '/khong-co']:
+            for path in ['/', '/changelog/', '/uses/', '/c/web/', '/p/happy-meal/', '/p/desktop-pet/', '/khong-co']:
                 page.goto(BASE + path); page.wait_for_load_state('load')
                 page_checks(page, f'{path} @{w}', scheme)
                 if w == 360 and scheme == 'light':
@@ -140,7 +140,8 @@ def run_public(browser):
                 btn.click(); page.reload(); page.wait_for_load_state('load')
                 check('đổi sang tối và nhớ sau khi tải lại', theme() == 'dark' and 'sáng' in (btn.get_attribute('aria-label') or ''), btn.get_attribute('aria-label'))
                 page_checks(page, '/p/happy-meal chọn tối trên hệ thống sáng', 'dark')
-                btn.click(); check('bấm lại => sáng', theme() == 'light')
+                btn.click(); wait_until(page, "() => document.documentElement.dataset.theme === 'light'")
+                check('bấm lại => sáng', theme() == 'light')
             ctx.close()
 
 def run_lightbox_video(browser):
@@ -193,8 +194,9 @@ def run_lightbox_video(browser):
     page.mouse.click(4, 4); page.wait_for_timeout(150)
     check('Pha 4 lightbox: bấm nền tối => đóng, focus về ảnh nhỏ', not page.locator('#anh-2').is_visible() and page.evaluate("document.activeElement.id") == 'thumb-2', page.evaluate("document.activeElement.id"))
     page.focus('#thumb-1'); page.keyboard.press('Enter'); page.wait_for_timeout(100)
-    page.locator('#anh-1 img').click(); page.wait_for_timeout(150)
-    check('Pha 4 lightbox: bấm vào ảnh KHÔNG đóng', page.locator('#anh-1').is_visible())
+    page.locator('#anh-1 figure img').click(); page.wait_for_timeout(150)
+    check('Pha 4 lightbox: bấm vào ảnh KHÔNG đóng và bật zoom 1:1', page.locator('#anh-1').is_visible() and page.evaluate("document.getElementById('anh-1').classList.contains('zoomed')"))
+    check('Đợt 3 lightbox có dải ảnh thu nhỏ chọn nhanh', page.locator('#anh-1 .lb-strip a').count() >= 2)
     page.keyboard.press('Escape'); page.wait_for_timeout(100)
     # Video: bấm mới tải, chỉ youtube-nocookie
     page.click('a.video-poster'); page.wait_for_timeout(300)
@@ -230,6 +232,19 @@ def run_showcase_ux(browser):
     check('không khớp => báo trống', page.locator('.empty').is_visible() and page.evaluate(VIS) == 0)
     page.locator('#q').fill(''); wait_until(page, "() => !document.querySelector('.grid > .card[data-k][hidden]') && !location.search.includes('q=')")
     check('xóa từ khóa => đủ thẻ, URL sạch', page.evaluate(VIS) == total and 'q=' not in page.url)
+    # Đợt 3: Quick Search toàn site (Ctrl+K) + lọc sắp xếp danh mục + QR trên trang chi tiết
+    page.keyboard.press('Control+k'); page.wait_for_selector('dialog.pub-cmd[open]')
+    page.fill('.pc-in', 'thu cung'); page.wait_for_timeout(100)
+    check('Đợt 3 Quick Search Ctrl+K lọc không dấu tức thì', page.locator('.pc-item').count() == 1 and 'Desktop Pet' in page.inner_text('.pc-list'))
+    page.keyboard.press('Escape'); page.wait_for_timeout(100)
+    check('Đợt 3 Esc đóng Quick Search', page.locator('dialog.pub-cmd[open]').count() == 0)
+    if page.locator('#cat-sort').is_visible():
+        page.select_option('#cat-sort', 'name')
+        wait_until(page, "() => { const n = [...document.querySelectorAll('.grid:not(.one) > .card:not([hidden]) h3')].map(e => e.textContent.trim()); return n.length >= 2 && n[0] === 'Desktop Pet'; }")
+        names = page.locator('.grid:not(.one) > .card:not([hidden]) h3').all_inner_texts()
+        check('Đợt 3 sắp xếp A-Z hoạt động', len(names) >= 2 and names == sorted(names, key=str.lower), str(names))
+        page.select_option('#cat-sort', 'default')
+        wait_until(page, "() => !document.documentElement.classList.contains('vt-local')")
     # Chờ chuyển cảnh lọc xong rồi mới rời trang: rời giữa chừng => Chromium hủy chuyển cảnh và ghi lỗi console (không phải lỗi trang)
     for _ in range(50):  # wait_for_function dạng chuỗi bị CSP của WebKit chặn (eval)
         if not page.evaluate("document.documentElement.classList.contains('vt-local')"): break
@@ -241,6 +256,8 @@ def run_showcase_ux(browser):
     page.evaluate("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })"); wait_until(page, "() => (document.querySelector('.toc a[aria-current]')||{}).getAttribute?.('href') === '#' + [...document.querySelectorAll('.toc a')].pop().getAttribute('href').slice(1)")
     check('cuối trang => mục lục sáng mục cuối', page.evaluate("(document.querySelector('.toc a[aria-current]')||{}).getAttribute?.('href')") == '#' + ids[-1])
     check('mục phụ gập sẵn, tiêu đề vẫn là h2', page.locator('.fold details').count() >= 1 and page.locator('.fold summary h2').count() >= 1 and not page.evaluate("document.querySelector('.fold details').open"))
+    page.click('.qr-fold summary'); page.wait_for_timeout(100)
+    check('Đợt 3 trang chi tiết có mã QR SVG mở được', page.locator('.qr-fold[open] svg').count() == 1)
     nxt = page.locator('a[rel="next"]').get_attribute('href')
     page.locator('body').click(position={'x': 2, 'y': 300}); page.keyboard.press('ArrowRight')
     try: page.wait_for_url(nxt, timeout=5000)
@@ -395,7 +412,7 @@ def run_slow_and_nojs(browser):
     check('tắt JS: video là link tới nguồn', page.locator('a.video-poster').get_attribute('href').startswith('https://www.youtube.com/watch?v='))
     ctx.close()
 
-ADMIN_TABS = ['overview', 'kanban', 'roadmap', 'agents', 'repos', 'quality', 'docs', 'studio', 'insights', 'settings']
+ADMIN_TABS = ['overview', 'kanban', 'roadmap', 'agents', 'repos', 'quality', 'docs', 'studio', 'releases', 'profile', 'insights', 'activity', 'settings']
 
 def run_admin(browser):
     for scheme in ['light', 'dark']:
@@ -748,6 +765,22 @@ def run_pha5(browser):
     check('Admin Studio Split-view cập nhật tức thì khi gõ', 'Happy Meal Preview Live' in page.inner_text('#livePreview') and 'CHƯA CÔNG BỐ' in page.inner_text('#livePreview'))
     page_checks(page, 'admin/studio-split @1440', 'light')
     page.click('#toggleSplit')
+    # Đợt 3 Admin: tạo dự án, sửa thẻ Kanban, 3 tab mới (Phát hành, Hồ sơ, Nhật ký)
+    page.goto(BASE + '/admin#/overview'); page.wait_for_selector('#newProjBtn')
+    page.click('#newProjBtn'); page.wait_for_selector('#dlg[open]')
+    page.fill('#dlg-name', 'Dự án Kiểm thử Đợt 3'); page.click('#dlg button[type=submit]'); page.wait_for_timeout(400)
+    check('Đợt 3 Admin tạo dự án mới qua dialog', 'Dự án Kiểm thử Đợt 3' in page.inner_text('#ovList'))
+    page.goto(BASE + '/admin#/kanban?p=p-happy'); page.wait_for_selector('.card-edit')
+    page.locator('.card-item[data-id=i-1] .card-edit').click(); page.wait_for_selector('#dlg[open]')
+    page.fill('#dlg-title', 'Thẻ i-1 đã sửa'); page.click('#dlg button[type=submit]'); page.wait_for_timeout(500)
+    check('Đợt 3 Admin sửa thẻ Kanban qua dialog + If-Match', 'Thẻ i-1 đã sửa' in page.inner_text('#board'))
+    page.goto(BASE + '/admin#/releases'); page.wait_for_selector('#pushCmdText')
+    check('Đợt 3 tab Phát hành hiện pipeline + lệnh push thủ công', 'npm run pages -- --push' in page.inner_text('#pushCmdText'))
+    page.goto(BASE + '/admin#/profile'); page.wait_for_selector('#pfTagline')
+    page.fill('#pfTagline', 'Tagline mới xem trước trực tiếp'); page.wait_for_timeout(100)
+    check('Đợt 3 tab Hồ sơ cập nhật xem trước trực tiếp', 'Tagline mới xem trước trực tiếp' in page.inner_text('#pfPreview'))
+    page.goto(BASE + '/admin#/activity'); page.wait_for_selector('#actBody table')
+    check('Đợt 3 tab Nhật ký hiện audit log + nút xuất', page.locator('#actBody tbody tr').count() >= 1 and page.locator('#actCsvBtn').is_visible())
     check('Pha 5 không lỗi JS', not errs, '; '.join(errs[:3]))
     ctx.close()
     # App Shell mobile 360: thanh điều hướng ngang, không tràn trang; dialog không tràn

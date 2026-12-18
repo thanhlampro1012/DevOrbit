@@ -5,12 +5,15 @@
 // Không dùng hộp hỏi gốc của trình duyệt: mọi câu hỏi dùng <dialog> (nhãn, kiểm tra, giữ focus; Esc = hủy hẳn, không gửi gì).
 // ES module (sau Pha 7): app.js chỉ còn đăng nhập + khởi động; tiện ích ở js/core.js, mỗi tab một tệp js/<tab>.js (URL /admin-js/<tab>.js).
 import { RENDER, $, api, icon, req, view, readHash, switchTab, doLogout } from './admin-js/core.js';
+import { renderActivity } from './admin-js/activity.js';
 import { renderAgents } from './admin-js/agents.js';
 import { renderDocs } from './admin-js/docs.js';
 import { renderInsights } from './admin-js/insights.js';
 import { renderKanban } from './admin-js/kanban.js';
 import { renderOverview } from './admin-js/overview.js';
+import { renderProfile } from './admin-js/profile.js';
 import { renderQuality } from './admin-js/quality.js';
+import { renderReleases } from './admin-js/releases.js';
 import { renderRepos } from './admin-js/repos.js';
 import { renderRoadmap } from './admin-js/roadmap.js';
 import { renderSettings } from './admin-js/settings.js';
@@ -59,7 +62,11 @@ async function enter() {
   await switchTab(view.tab, { push: false });
 }
 
-Object.assign(RENDER, { overview: renderOverview, kanban: renderKanban, roadmap: renderRoadmap, agents: renderAgents, repos: renderRepos, quality: renderQuality, docs: renderDocs, studio: renderStudio, insights: renderInsights, settings: renderSettings });
+Object.assign(RENDER, {
+  overview: renderOverview, kanban: renderKanban, roadmap: renderRoadmap, agents: renderAgents, repos: renderRepos,
+  quality: renderQuality, docs: renderDocs, studio: renderStudio, releases: renderReleases, profile: renderProfile,
+  insights: renderInsights, activity: renderActivity, settings: renderSettings
+});
 setupCmd();
 
 // ---------- khởi động ----------

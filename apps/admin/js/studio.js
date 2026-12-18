@@ -86,10 +86,29 @@ export async function openDraft() {
       ${fld('eFeatures', 'Tính năng (≤ 6, mỗi dòng ≤ 160)', { type: 'textarea', rows: 4, value: lines(c.features) })}
       ${fld('eGettingStarted', 'Bắt đầu nhanh (≤ 8 bước)', { type: 'textarea', rows: 4, value: lines(c.gettingStarted) })}
       ${fld('eRequirements', 'Yêu cầu (≤ 8)', { type: 'textarea', rows: 4, value: lines(c.requirements) })}
-      ${fld('eLimits', 'Giới hạn đã biết (≤ 8)', { type: 'textarea', rows: 4, value: lines(c.limits) })}
-      ${fld('eChangelog', 'Thay đổi (≤ 10)', { type: 'textarea', rows: 4, value: (c.changelog || []).map(x => [x.version || '', x.date || '', x.notes || ''].join(' | ')).join('\n'), hint: 'Mỗi dòng: phiên bản | YYYY-MM-DD | ghi chú (có thể bỏ phiên bản)' })}
-      ${fld('eFaq', 'Hỏi đáp (≤ 10)', { type: 'textarea', rows: 6, value: faqText(c.faq), wide: true, hint: 'Mỗi mục: dòng đầu là câu hỏi, các dòng sau là trả lời; cách mục bằng một dòng trống.' })}
-      ${fld('eDownloads', 'Bản tải', { type: 'textarea', rows: 3, value: (c.downloads || []).map(x => [x.os, x.arch, x.version, x.channel || 'stable', x.url, x.sha256 || ''].join(', ')).join('\n'), wide: true, placeholder: 'windows, x64, 1.0.0, stable, https://github.com/o/r/releases/download/v1.0.0/app.exe', hint: 'Mỗi dòng: os, arch, phiên bản, kênh (stable/beta), URL, SHA-256 (tùy chọn)' })}</div>`)}
+      ${fld('eLimits', 'Giới hạn đã biết (≤ 8)', { type: 'textarea', rows: 4, value: lines(c.limits) })}</div>
+      <h3>Bài toán &amp; Giải pháp (Case Study — tùy chọn)</h3>
+      <div class="fields three">
+        ${fld('eCsProblem', 'Thách thức', { type: 'textarea', rows: 3, value: c.caseStudy?.problem || '', max: 600 })}
+        ${fld('eCsSolution', 'Giải pháp', { type: 'textarea', rows: 3, value: c.caseStudy?.solution || '', max: 600 })}
+        ${fld('eCsResult', 'Kết quả', { type: 'textarea', rows: 3, value: c.caseStudy?.result || '', max: 600 })}
+      </div>
+      <div class="row sec-bar"><h3>Thay đổi phiên bản (Changelog ≤ 10)</h3>
+        <button type="button" class="sm" id="pullRelBtn">${icon('refresh')} Kéo release từ GitHub</button>
+        <button type="button" class="sm" id="addClRow">${icon('plus')} Thêm dòng</button></div>
+      <div id="clRows" class="row-list"></div>
+      <details class="raw-fold"><summary>Chỉnh Changelog dạng văn bản thô</summary>
+        ${fld('eChangelog', 'Thay đổi (≤ 10)', { type: 'textarea', rows: 4, value: (c.changelog || []).map(x => [x.version || '', x.date || '', x.notes || ''].join(' | ')).join('\n'), hint: 'Mỗi dòng: phiên bản | YYYY-MM-DD | ghi chú (có thể bỏ phiên bản)' })}</details>
+      <div class="row sec-bar"><h3>Câu hỏi thường gặp (FAQ ≤ 10)</h3>
+        <button type="button" class="sm" id="addFaqRow">${icon('plus')} Thêm câu hỏi</button></div>
+      <div id="faqRows" class="row-list"></div>
+      <details class="raw-fold"><summary>Chỉnh FAQ dạng văn bản thô</summary>
+        ${fld('eFaq', 'Hỏi đáp (≤ 10)', { type: 'textarea', rows: 5, value: faqText(c.faq), hint: 'Mỗi mục: dòng đầu là câu hỏi, các dòng sau là trả lời; cách mục bằng một dòng trống.' })}</details>
+      <div class="row sec-bar"><h3>Bản tải (Downloads ≤ 20)</h3>
+        <button type="button" class="sm" id="addDlRow">${icon('plus')} Thêm bản tải</button></div>
+      <div id="dlRows" class="row-list"></div>
+      <details class="raw-fold"><summary>Chỉnh Bản tải dạng văn bản thô</summary>
+        ${fld('eDownloads', 'Bản tải', { type: 'textarea', rows: 3, value: (c.downloads || []).map(x => [x.os, x.arch, x.version, x.channel || 'stable', x.url, x.sha256 || ''].join(', ')).join('\n'), placeholder: 'windows, x64, 1.0.0, stable, https://github.com/o/r/releases/download/v1.0.0/app.exe', hint: 'Mỗi dòng: os, arch, phiên bản, kênh (stable/beta), URL, SHA-256 (tùy chọn)' })}</details>`)}
     ${panel('en', `<p class="note">Bản dịch cho trang /en/. Ô trống = dùng chữ tiếng Việt. URL, ảnh, trạng thái dùng chung bản gốc.</p><div class="fields two">
       ${fld('enName', 'Name', { value: en.name, max: 80 })}${fld('enCat', 'Category', { value: en.category, max: 30 })}
       ${fld('enSummary', 'Summary', { type: 'textarea', rows: 2, value: en.summary, max: 200, wide: true })}
@@ -102,7 +121,13 @@ export async function openDraft() {
       ${fld('enLimits', 'Known limits (mỗi dòng)', { type: 'textarea', rows: 3, value: lines(en.limits) })}
       ${fld('enMedia', 'Mô tả ảnh (theo thứ tự thư viện)', { type: 'textarea', rows: 3, value: lines(en.media), hint: 'Dòng 1 = ảnh 1… ' + editing.media.map((m, i) => `${i + 1}: ${m.description || ''}`).join(' · ').slice(0, 300) })}
       ${fld('enChangelog', 'Changelog notes (theo thứ tự mục thay đổi)', { type: 'textarea', rows: 3, value: lines(en.changelog) })}
-      ${fld('enFaq', 'FAQ', { type: 'textarea', rows: 6, value: faqText(en.faq), wide: true, hint: 'Cùng định dạng mục Hỏi đáp.' })}</div>`)}
+      ${fld('enFaq', 'FAQ', { type: 'textarea', rows: 6, value: faqText(en.faq), wide: true, hint: 'Cùng định dạng mục Hỏi đáp.' })}</div>
+      <h3>Case Study (EN — optional)</h3>
+      <div class="fields three">
+        ${fld('enCsProblem', 'Challenge', { type: 'textarea', rows: 3, value: en.caseStudy?.problem || '', max: 600 })}
+        ${fld('enCsSolution', 'Solution', { type: 'textarea', rows: 3, value: en.caseStudy?.solution || '', max: 600 })}
+        ${fld('enCsResult', 'Outcome', { type: 'textarea', rows: 3, value: en.caseStudy?.result || '', max: 600 })}
+      </div>`)}
     ${panel('publish', `<div id="comparePanel"></div>
       <h3>Revision</h3><div id="revList"></div>
       <h3>Liên kết & bản tải</h3><div id="linkPanel"></div>
@@ -126,8 +151,22 @@ export async function openDraft() {
   const ed = $('#editor');
   bindCounters(ed);
   const onEdit = () => { backupEditor(); updateLivePreview(); };
-  ed.addEventListener('input', onEdit);
+  ed.addEventListener('input', e => {
+    if (['eChangelog', 'eFaq', 'eDownloads'].includes(e.target.id)) syncBuilders();
+    onEdit();
+  });
   ed.addEventListener('change', onEdit);
+  bindRowBuilders(onEdit);
+  syncBuilders();
+  $('#pullRelBtn').addEventListener('click', () => act(async () => {
+    const r = await req('POST', `/drafts/${editing.id}/pull-changelog`, {});
+    if (!r.entries?.length) return flash(r.note || 'Không có bản phát hành mới');
+    const add = r.entries.map(x => [x.version || '', x.date || '', x.notes || ''].join(' | ')).join('\n');
+    const cur = $('#eChangelog').value.trim();
+    $('#eChangelog').value = cur ? add + '\n' + cur : add;
+    syncBuilders(); onEdit();
+    flash(r.note);
+  }));
   $('#toggleSplit').addEventListener('click', () => {
     const on = $('#toggleSplit').getAttribute('aria-pressed') !== 'true';
     try { localStorage.setItem(SPLIT_KEY, on ? '1' : '0'); } catch { /* chế độ riêng tư */ }
@@ -214,6 +253,8 @@ function updateLivePreview() {
   const safeCover = /^https:\/\/[^\s"'<>]+$/.test(cover) ? cover : '';
   const feats = pickLines('eFeatures', 'enFeatures');
   const stack = pickLines('eStack', 'enStack');
+  const cs = { problem: pick('eCsProblem', 'enCsProblem'), solution: pick('eCsSolution', 'enCsSolution'), result: pick('eCsResult', 'enCsResult') };
+  const hasCs = !!(cs.problem || cs.solution || cs.result);
   const demo = val('eDemo'), dl = val('eDownload'), src = val('eSource');
   const pfLabel = PV_PF[previewLang][platform] || platform, stLabel = PV_ST[previewLang][status] || status;
   pv.innerHTML = `<div class="pv-bar">
@@ -237,6 +278,11 @@ function updateLivePreview() {
       </div>
       ${feats.length ? `<div class="pv-sec"><h4>${en ? 'Highlights' : 'Lợi ích'}</h4><ul class="pv-feats">${feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
       ${paras.length ? `<div class="pv-sec"><h4>${en ? 'Overview' : 'Giới thiệu'}</h4>${paras.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+      ${hasCs ? `<div class="pv-sec"><h4>${en ? 'Case Study' : 'Bài toán & Giải pháp'}</h4><div class="pv-cs">
+        ${cs.problem ? `<div><b>${en ? 'Challenge' : 'Thách thức'}:</b> ${esc(cs.problem)}</div>` : ''}
+        ${cs.solution ? `<div><b>${en ? 'Solution' : 'Giải pháp'}:</b> ${esc(cs.solution)}</div>` : ''}
+        ${cs.result ? `<div><b>${en ? 'Outcome' : 'Kết quả'}:</b> ${esc(cs.result)}</div>` : ''}
+      </div></div>` : ''}
       ${stack.length ? `<div class="pv-sec"><h4>${en ? 'Tech stack' : 'Công nghệ'}</h4><div class="pv-chips">${stack.map(x => `<span class="pill mono">${esc(x)}</span>`).join('')}</div></div>` : ''}
     </div>`;
   const img = $('.pv-cover', pv);
@@ -246,12 +292,94 @@ function updateLivePreview() {
     if (b) { previewLang = b.dataset.pvlang; updateLivePreview(); }
   };
 }
+// ---- Trình dựng dòng trực quan cho Changelog, FAQ, Bản tải (đồng bộ 2 chiều với ô văn bản thô [data-f]) ----
+function syncBuilders() {
+  const clBox = $('#clRows'), faqBox = $('#faqRows'), dlBox = $('#dlRows');
+  if (!clBox || !faqBox || !dlBox) return;
+  const cls = linesOf('eChangelog').map(l => { const [v = '', d = '', ...n] = l.split('|').map(s => s.trim()); return { v, d, n: n.join(' | ') }; });
+  clBox.innerHTML = cls.length ? cls.map((x, i) => clRowHtml(x, i)).join('') : '<p class="note">Chưa có dòng thay đổi nào. Bấm "+ Thêm dòng" hoặc "Kéo release từ GitHub".</p>';
+  const faqs = parseFaq($('#eFaq').value);
+  faqBox.innerHTML = faqs.length ? faqs.map((x, i) => faqRowHtml(x, i)).join('') : '<p class="note">Chưa có câu hỏi nào.</p>';
+  const dls = linesOf('eDownloads').map(l => { const [os = 'windows', arch = 'x64', ver = '', ch = 'stable', url = '', sha = ''] = l.split(',').map(s => s.trim()); return { os, arch, ver, ch, url, sha }; });
+  dlBox.innerHTML = dls.length ? dls.map((x, i) => dlRowHtml(x, i)).join('') : '<p class="note">Chưa có bản tải chi tiết nào.</p>';
+}
+const clRowHtml = (x, i) => `<div class="row-item cl-row" data-row>
+  <input type="text" data-k="v" value="${esc(x.v)}" placeholder="v1.0.0" maxlength="30" aria-label="Phiên bản dòng ${i + 1}">
+  <input type="date" data-k="d" value="${esc(x.d)}" aria-label="Ngày phát hành dòng ${i + 1}">
+  <input type="text" data-k="n" class="grow" value="${esc(x.n)}" placeholder="Ghi chú thay đổi…" maxlength="400" aria-label="Ghi chú dòng ${i + 1}">
+  <button type="button" class="sm danger" data-rm aria-label="Xóa dòng thay đổi ${i + 1}">${icon('trash')}</button></div>`;
+const faqRowHtml = (x, i) => `<div class="row-item faq-row" data-row>
+  <div class="grow fields">
+    <input type="text" data-k="q" value="${esc(x.q)}" placeholder="Câu hỏi…" maxlength="160" aria-label="Câu hỏi ${i + 1}">
+    <textarea data-k="a" rows="2" placeholder="Trả lời…" maxlength="600" aria-label="Trả lời ${i + 1}">${esc(x.a)}</textarea>
+  </div>
+  <button type="button" class="sm danger" data-rm aria-label="Xóa câu hỏi ${i + 1}">${icon('trash')}</button></div>`;
+const dlRowHtml = (x, i) => `<div class="row-item dl-row" data-row>
+  <select data-k="os" aria-label="Hệ điều hành bản tải ${i + 1}">${['windows', 'macos', 'linux', 'android', 'ios'].map(o => `<option value="${o}"${o === x.os ? ' selected' : ''}>${o}</option>`).join('')}</select>
+  <select data-k="arch" aria-label="Kiến trúc bản tải ${i + 1}">${['x64', 'arm64', 'x86', 'universal'].map(a => `<option value="${a}"${a === x.arch ? ' selected' : ''}>${a}</option>`).join('')}</select>
+  <input type="text" data-k="ver" value="${esc(x.ver)}" placeholder="1.0.0" maxlength="30" aria-label="Phiên bản tải ${i + 1}">
+  <select data-k="ch" aria-label="Kênh bản tải ${i + 1}">${['stable', 'beta'].map(c => `<option value="${c}"${c === x.ch ? ' selected' : ''}>${c}</option>`).join('')}</select>
+  <input type="url" data-k="url" class="grow" value="${esc(x.url)}" placeholder="https://github.com/..." aria-label="URL tải ${i + 1}">
+  <input type="text" data-k="sha" value="${esc(x.sha)}" placeholder="SHA-256 (tùy chọn)" maxlength="64" aria-label="SHA-256 tải ${i + 1}">
+  <button type="button" class="sm danger" data-rm aria-label="Xóa bản tải ${i + 1}">${icon('trash')}</button></div>`;
+
+function bindRowBuilders(onEdit) {
+  const flushCl = () => {
+    $('#eChangelog').value = $$('#clRows [data-row]').map(r => {
+      const v = $('[data-k=v]', r).value.trim(), d = $('[data-k=d]', r).value.trim(), n = $('[data-k=n]', r).value.trim();
+      return (v || d || n) ? [v, d, n].join(' | ') : '';
+    }).filter(Boolean).join('\n');
+    onEdit();
+  };
+  const flushFaq = () => {
+    $('#eFaq').value = $$('#faqRows [data-row]').map(r => {
+      const q = $('[data-k=q]', r).value.trim(), a = $('[data-k=a]', r).value.trim();
+      return (q || a) ? `${q}\n${a}` : '';
+    }).filter(Boolean).join('\n\n');
+    onEdit();
+  };
+  const flushDl = () => {
+    $('#eDownloads').value = $$('#dlRows [data-row]').map(r => {
+      const os = $('[data-k=os]', r).value, arch = $('[data-k=arch]', r).value, ver = $('[data-k=ver]', r).value.trim();
+      const ch = $('[data-k=ch]', r).value, url = $('[data-k=url]', r).value.trim(), sha = $('[data-k=sha]', r).value.trim();
+      return (ver || url) ? [os, arch, ver, ch, url, sha].filter((x, i) => i < 5 || x).join(', ') : '';
+    }).filter(Boolean).join('\n');
+    onEdit();
+  };
+  const wire = (boxId, addId, makeHtml, emptyObj, flush) => {
+    const box = $('#' + boxId);
+    $('#' + addId).addEventListener('click', () => {
+      if (!$('[data-row]', box)) box.innerHTML = '';
+      box.insertAdjacentHTML('beforeend', makeHtml(emptyObj, $$('[data-row]', box).length));
+      box.lastElementChild?.querySelector('input,select,textarea')?.focus();
+    });
+    box.addEventListener('input', flush);
+    box.addEventListener('change', flush);
+    box.addEventListener('click', e => {
+      const rm = e.target.closest('[data-rm]');
+      if (!rm) return;
+      rm.closest('[data-row]').remove();
+      flush();
+    });
+  };
+  wire('clRows', 'addClRow', clRowHtml, { v: '', d: new Date().toISOString().slice(0, 10), n: '' }, flushCl);
+  wire('faqRows', 'addFaqRow', faqRowHtml, { q: '', a: '' }, flushFaq);
+  wire('dlRows', 'addDlRow', dlRowHtml, { os: 'windows', arch: 'x64', ver: '', ch: 'stable', url: '', sha: '' }, flushDl);
+}
+
 // ---- chuyển đổi trường nhiều dòng ----
 export const faqText = list => (list || []).map(f => `${f.q || ''}\n${f.a || ''}`).join('\n\n');
 export const parseFaq = t => t.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => { const [q, ...a] = b.split('\n'); return { q: q.trim(), a: a.join('\n').trim() }; });
 export const linesOf = id => $('#' + id).value.split('\n').map(s => s.trim()).filter(Boolean);
 export const val = id => $('#' + id).value.trim();
 export const intOrNull = id => { const v = val(id); if (v === '') return null; const n = Number(v); if (!Number.isInteger(n)) throw new Error('Ô "' + $(`label[for="${id}"]`).textContent + '" cần số nguyên'); return n; };
+function collectCs(pId, sId, rId) {
+  const cs = {};
+  if (val(pId)) cs.problem = val(pId);
+  if (val(sId)) cs.solution = val(sId);
+  if (val(rId)) cs.result = val(rId);
+  return Object.keys(cs).length ? cs : null;
+}
 export function collect() {
   const changelog = linesOf('eChangelog').map(l => { const [version = '', date = '', ...notes] = l.split('|').map(s => s.trim()); return { version, date, notes: notes.join(' | ') }; });
   const downloads = linesOf('eDownloads').map(l => {
@@ -264,12 +392,14 @@ export function collect() {
     const l = linesOf(id); if (l.length) en[k] = l;
   }
   const enFaq = parseFaq($('#enFaq').value); if (enFaq.length) en.faq = enFaq;
+  const enCs = collectCs('enCsProblem', 'enCsSolution', 'enCsResult'); if (enCs) en.caseStudy = enCs;
   return {
     name: val('eName'), category: val('eCat'), summary: val('eSummary'), body: $('#eBody').value.trim(), // trim 2 đầu, giữ "\n\n" giữa các đoạn
     platform: $('#ePlatform').value, status: $('#eStatus').value, tone: $('#eTone').value, featured: $('#eFeatured').checked,
     order: intOrNull('eOrder'), source: val('eSource'), demo: val('eDemo'), download: val('eDownload'), downloadLabel: val('eDownloadLabel'), cover: val('eCover'),
     video: val('eVideo'), videoId: '', poster: val('ePoster'), videoDuration: intOrNull('eVideoDuration'), videoCaption: val('eVideoCaption'),
     stack: linesOf('eStack'), features: linesOf('eFeatures'), gettingStarted: linesOf('eGettingStarted'), requirements: linesOf('eRequirements'), limits: linesOf('eLimits'),
+    caseStudy: collectCs('eCsProblem', 'eCsSolution', 'eCsResult'),
     faq: parseFaq($('#eFaq').value), changelog, downloads,
     en: Object.keys(en).length ? en : null // null = bỏ bản dịch (undefined sẽ bị merge giữ bản cũ)
   };
@@ -341,7 +471,7 @@ export function offerRestore(d) {
   $('#editor .subtabs').before(bar);
   $('#doRestore').addEventListener('click', () => {
     for (const x of editorFields()) if (x.id in b.v) { if (x.type === 'checkbox') x.checked = b.v[x.id]; else { x.value = b.v[x.id]; updateCounter(x); } }
-    bar.remove(); updateLivePreview(); flash('Đã khôi phục — kiểm tra rồi bấm Lưu');
+    bar.remove(); syncBuilders(); updateLivePreview(); flash('Đã khôi phục — kiểm tra rồi bấm Lưu');
   });
   $('#dropRestore').addEventListener('click', () => { localStorage.removeItem(BACKUP + d.id); bar.remove(); });
 }

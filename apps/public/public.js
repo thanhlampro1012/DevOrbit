@@ -6,12 +6,13 @@
 (function () {
   'use strict';
   // ---- Giao diện sáng/tối: lựa chọn đã lưu > cài đặt hệ thống. Tắt JS => giao diện tối mặc định, nút ẩn. ----
-  var THEME_KEY = 'devorbit-theme', html = document.documentElement, wakeStars = null, atlasCtl = null;
+  var THEME_KEY = 'devorbit-theme', html = document.documentElement, starsCtl = null, atlasCtl = null;
   var lightMq = window.matchMedia && matchMedia('(prefers-color-scheme: light)');
   var savedTheme = function () { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } };
   var isLight = function () { return html.getAttribute('data-theme') === 'light'; };
   var themeBtn = document.querySelector('.theme');
   // theme.js (script chặn trong <head>) đã đặt data-theme trước khi trang vẽ; ở đây chỉ đổi khi bấm nút/hệ thống đổi.
+  // Khi đổi sang giao diện kia: giải phóng bộ đệm canvas của giao diện ẩn (thu gọn về 0×0 => trả lại VRAM ngay).
   var setTheme = function (t) {
     if (html.getAttribute('data-theme') !== t) {
       // Đổi tức thì: tắt transition trong lúc đổi, ép tính lại style rồi bật lại — không có nút/nền "chuyển màu dần"
@@ -23,8 +24,8 @@
       var label = themeBtn.getAttribute(t === 'light' ? 'data-dark' : 'data-light');
       themeBtn.setAttribute('aria-label', label); themeBtn.title = label;
     }
-    if (t === 'dark' && wakeStars) wakeStars();
-    if (t === 'light' && atlasCtl) atlasCtl.on();
+    if (t === 'dark') { if (atlasCtl) atlasCtl.sleep(true); if (starsCtl) starsCtl.on(); }
+    if (t === 'light') { if (starsCtl) starsCtl.sleep(true); if (atlasCtl) atlasCtl.on(); }
   };
   setTheme(html.getAttribute('data-theme') || savedTheme() || (lightMq && lightMq.matches ? 'light' : 'dark'));
   if (lightMq && lightMq.addEventListener) lightMq.addEventListener('change', function (e) { if (!savedTheme()) setTheme(e.matches ? 'light' : 'dark'); });
@@ -33,7 +34,20 @@
     themeBtn.addEventListener('click', function () {
       var t = isLight() ? 'dark' : 'light';
       try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* chế độ riêng tư: chỉ đổi cho trang này */ }
-      setTheme(t);
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduce && document.startViewTransition) {
+        var r = themeBtn.getBoundingClientRect();
+        var tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+        var tr = Math.hypot(Math.max(tx, innerWidth - tx), Math.max(ty, innerHeight - ty));
+        html.style.setProperty('--tx', tx.toFixed(1) + 'px');
+        html.style.setProperty('--ty', ty.toFixed(1) + 'px');
+        html.style.setProperty('--tr', tr.toFixed(1) + 'px');
+        html.classList.add('vt-theme');
+        var vt = document.startViewTransition(function () { setTheme(t); });
+        [vt.ready, vt.updateCallbackDone, vt.finished].forEach(function (p) { if (p) p.catch(function () {}); });
+        var cleanup = function () { html.classList.remove('vt-theme'); };
+        vt.finished.then(cleanup, cleanup);
+      } else setTheme(t);
     });
   }
   // ---- Đo lường tùy chọn (M5.2) ----
@@ -110,6 +124,7 @@
   // xem 10 ảnh rồi bấm Back => về trang trước ngay, không phải lùi qua từng ảnh.
   function go(box, sel) { var l = box.querySelector(sel); if (l) location.replace(l.getAttribute('href')); }
   function close(box) {
+    box.classList.remove('zoomed');
     var id = box.getAttribute('data-thumb');
     location.replace('#' + id);
     var thumb = document.getElementById(id);
@@ -129,14 +144,18 @@
     }
   });
   window.addEventListener('hashchange', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.lightbox.zoomed'), function (b) { b.classList.remove('zoomed'); });
     var box = currentBox(); if (box) { var c = box.querySelector('.lb-close'); if (c) c.focus(); }
   });
   document.addEventListener('click', function (e) {
     var c = e.target.closest && e.target.closest('.lb-close');
     if (c) { e.preventDefault(); close(c.closest('.lightbox')); return; }
-    // Trước/Sau cũng thay mục lịch sử (như phím ←/→) thay vì chồng thêm một mục cho mỗi ảnh
-    var n = e.target.closest && e.target.closest('.lb-prev, .lb-next');
+    // Trước/Sau và dải ảnh thu nhỏ thay mục lịch sử (như phím ←/→) thay vì chồng thêm mục cho mỗi ảnh
+    var n = e.target.closest && e.target.closest('.lb-prev, .lb-next, .lb-strip a');
     if (n && n.closest('.lightbox')) { e.preventDefault(); location.replace(n.getAttribute('href')); return; }
+    // Bấm vào ảnh trong lightbox: bật/tắt phóng to 1:1 (không đóng lightbox)
+    var lbImg = e.target.closest && e.target.closest('.lightbox figure img');
+    if (lbImg) { var lb = lbImg.closest('.lightbox'); if (lb) lb.classList.toggle('zoomed'); return; }
     // Bấm vùng nền tối (không phải ảnh, chú thích hay nút) => đóng, trả focus về ảnh nhỏ
     var box = e.target.closest && e.target.closest('.lightbox');
     if (box && !e.target.closest('img, figcaption, a')) close(box);
@@ -157,16 +176,43 @@
   var lite = (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) || !!(navigator.connection && navigator.connection.saveData);
   if (lite) root.classList.add('lite');
 
-  // Thanh tiến độ cuộn
-  var bar = document.querySelector('.progress'), ticking = false;
+  // Thanh tiến độ cuộn + thu gọn header + tạm dừng canvas/hover khi đang cuộn nhanh (không đọc scrollHeight mỗi khung)
+  var bar = document.querySelector('.progress'), siteHead = document.querySelector('header.site');
+  var ticking = false, maxScroll = 0, cachedScrollY = window.scrollY || 0, isScrolling = false, scrollStopT = 0;
+  var lastUserAct = Date.now(), IDLE_SLEEP_MS = 15000, idleT = 0;
+  var syncMaxScroll = function () { maxScroll = Math.max(0, root.scrollHeight - root.clientHeight); };
+  var armIdle = function () {
+    clearTimeout(idleT);
+    root.classList.remove('idle');
+    idleT = setTimeout(function () { root.classList.add('idle'); }, IDLE_SLEEP_MS);
+  };
+  var wakeActiveCanvas = function () {
+    lastUserAct = Date.now();
+    armIdle();
+    if (isScrolling) return;
+    if (isLight()) { if (atlasCtl) atlasCtl.wake(); }
+    else { if (starsCtl) starsCtl.wake(); }
+  };
+  armIdle();
   function onScroll() {
-    if (ticking || !bar) return; ticking = true;
+    cachedScrollY = window.scrollY || root.scrollTop || 0;
+    lastUserAct = Date.now();
+    if (root.classList.contains('idle')) armIdle();
+    if (!isScrolling) { isScrolling = true; root.classList.add('is-scrolling'); }
+    clearTimeout(scrollStopT);
+    scrollStopT = setTimeout(function () {
+      isScrolling = false; root.classList.remove('is-scrolling'); wakeActiveCanvas();
+    }, 180);
+    if (ticking) return; ticking = true;
     requestAnimationFrame(function () {
-      var max = root.scrollHeight - root.clientHeight;
-      bar.style.setProperty('--p', max > 0 ? Math.min(1, root.scrollTop / max).toFixed(4) : 0);
+      if (bar) bar.style.setProperty('--p', maxScroll > 0 ? Math.min(1, cachedScrollY / maxScroll).toFixed(4) : 0);
+      if (siteHead) siteHead.classList.toggle('scrolled', cachedScrollY > 36);
       ticking = false;
     });
   }
+  syncMaxScroll();
+  window.addEventListener('resize', syncMaxScroll, { passive: true });
+  window.addEventListener('load', syncMaxScroll, { once: true });
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
   if (!still) {
@@ -184,34 +230,65 @@
       });
     }
 
-    // Ánh sáng nền theo con trỏ + card nghiêng/đèn rọi (chỉ chuột, không cảm ứng)
+    // Theo dõi vùng Hero: ra khỏi khung nhìn => tạm dừng toàn bộ animation quỹ đạo & ngừng tính parallax chuột
     var cosmos = document.querySelector('.cosmos');
     var hero = document.querySelector('.hero');
-    if (finePointer) {
-      document.addEventListener('pointermove', function (e) {
-        if (cosmos && !lite) { cosmos.style.setProperty('--px', e.clientX + 'px'); cosmos.style.setProperty('--py', e.clientY + 'px'); }
-        // Hành tinh trong hero lệch nhẹ ngược chiều chuột: cảm giác chiều sâu (parallax)
-        if (hero && !lite) { hero.style.setProperty('--hx', (e.clientX / innerWidth - 0.5).toFixed(3)); hero.style.setProperty('--hy', (e.clientY / innerHeight - 0.5).toFixed(3)); }
-        var c = e.target.closest && e.target.closest('.card');
-        if (!c) return;
-        var r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        c.style.setProperty('--mx', (x * 100).toFixed(1) + '%'); c.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-        var k = Math.min(1, 420 / r.width); // card lớn nghiêng ít hơn
-        c.style.setProperty('--rx', ((0.5 - y) * 7 * k).toFixed(2) + 'deg'); c.style.setProperty('--ry', ((x - 0.5) * 9 * k).toFixed(2) + 'deg');
-      }, { passive: true });
-      document.addEventListener('pointerout', function (e) {
-        var c = e.target.closest && e.target.closest('.card');
-        if (c && !c.contains(e.relatedTarget)) { c.style.setProperty('--rx', '0deg'); c.style.setProperty('--ry', '0deg'); }
-      });
+    var heroInView = !!hero;
+    if (hero && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) {
+        heroInView = es[0].isIntersecting;
+        hero.classList.toggle('offscreen', !heroInView);
+      }, { threshold: 0 }).observe(hero);
     }
 
-    // Ánh nền ửng theo tông của thẻ đang rê chuột / focus bàn phím (màu lấy từ lớp tone-* do server gắn)
+    // Nghiêng nhẹ thẻ & parallax hành tinh (gộp 1 lần/rAF, lưu sẵn kích thước thẻ lúc vào, bỏ repaint nền toàn màn hình)
+    if (finePointer) {
+      var hotCard = null, hotRect = null, pmX = 0, pmY = 0, pmRaf = 0;
+      var flushPointer = function () {
+        pmRaf = 0;
+        if (isScrolling) return;
+        if (hero && heroInView && !lite) {
+          hero.style.setProperty('--hx', (pmX / innerWidth - 0.5).toFixed(3));
+          hero.style.setProperty('--hy', (pmY / innerHeight - 0.5).toFixed(3));
+        }
+        if (hotCard && hotRect && hotRect.width > 0) {
+          var x = (pmX - hotRect.left) / hotRect.width, y = (pmY - hotRect.top) / hotRect.height;
+          var k = Math.min(1, 420 / hotRect.width);
+          hotCard.style.setProperty('--rx', ((0.5 - y) * 6 * k).toFixed(2) + 'deg');
+          hotCard.style.setProperty('--ry', ((x - 0.5) * 8 * k).toFixed(2) + 'deg');
+        }
+      };
+      document.addEventListener('pointerover', function (e) {
+        var c = e.target.closest && e.target.closest('.card');
+        if (c === hotCard) return;
+        if (hotCard) { hotCard.classList.remove('tilting'); hotCard.style.setProperty('--rx', '0deg'); hotCard.style.setProperty('--ry', '0deg'); }
+        hotCard = c && !c.hidden ? c : null;
+        if (hotCard) { hotCard.classList.add('tilting'); hotRect = hotCard.getBoundingClientRect(); }
+        else hotRect = null;
+      }, { passive: true });
+      document.addEventListener('pointerout', function (e) {
+        if (hotCard && !hotCard.contains(e.relatedTarget)) {
+          hotCard.classList.remove('tilting'); hotCard.style.setProperty('--rx', '0deg'); hotCard.style.setProperty('--ry', '0deg');
+          hotCard = null; hotRect = null;
+        }
+      }, { passive: true });
+      document.addEventListener('pointermove', function (e) {
+        pmX = e.clientX; pmY = e.clientY;
+        if (Date.now() - lastUserAct > 2000) wakeActiveCanvas();
+        if (!pmRaf && (hotCard || (hero && heroInView && !lite))) pmRaf = requestAnimationFrame(flushPointer);
+      }, { passive: true });
+    }
+    document.addEventListener('keydown', wakeActiveCanvas, { passive: true });
+
+    // Ánh nền ửng theo tông thẻ đang rê chuột / focus (đổi bằng opacity GPU, không repaint vị trí chuột)
     if (cosmos) {
       var lit = null;
       var glow = function (c) {
         if (c === lit) return; lit = c;
-        var t = c && getComputedStyle(c).getPropertyValue('--tone').trim();
-        cosmos.style.setProperty('--amb', t ? 'rgba(' + t + ',.3)' : 'rgba(83,155,245,0)');
+        if (!c) { cosmos.classList.remove('amb-on'); return; }
+        var t = getComputedStyle(c).getPropertyValue('--tone').trim();
+        if (t) cosmos.style.setProperty('--amb-rgb', t);
+        cosmos.classList.add('amb-on');
       };
       var cardOf = function (e) { var c = e.target.closest && e.target.closest('.card'); return c && !c.hidden ? c : null; };
       if (finePointer) document.addEventListener('pointerover', function (e) { glow(cardOf(e)); }, { passive: true });
@@ -219,115 +296,152 @@
       document.addEventListener('focusout', function (e) { if (!e.relatedTarget) glow(null); });
     }
 
-    // Thiên hà: dải Ngân Hà + tinh vân vẽ sẵn 1 lần vào canvas ẩn (mỗi lần đổi cỡ), mỗi khung chỉ vẽ sao:
-    // 3 lớp độ sâu trôi chậm, nhiều màu, vài sao sáng lóe chữ thập, sao băng có đầu sáng. Dừng khi tab ẩn.
-    // Trang chủ, lần đầu trong phiên: "nhảy siêu tốc" ~1,3 s (sao vụt ra từ tâm rồi lắng lại).
-    var startStars = function () {
-    if (cosmos && document.createElement('canvas').getContext) {
-      var cv = document.createElement('canvas'), g = cv.getContext('2d'), sky = document.createElement('canvas'), sg = sky.getContext('2d');
-      cosmos.insertBefore(cv, cosmos.firstChild);
-      var COL = ['205,217,229', '205,217,229', '160,196,250', '185,155,240', '255,214,170'];
-      var stars = [], W = 0, H = 0, dpr = 1, meteor = null, last = 0, run = true, looping = true;
-      var warp = 0, warpFrom = 0;
-      try { if (hero && !lite && !sessionStorage.getItem('warped')) { warp = 1; sessionStorage.setItem('warped', '1'); } } catch (e) { /* chế độ riêng tư: bỏ qua */ }
+    // Thiên hà tối: cấp phát LƯỜI (chỉ tạo khi ở Dark), giới hạn DPR <= 1.25 (giảm >60% VRAM), gom lô sao theo màu,
+    // vẽ sẵn sprite quầng sao sáng (0 cấp phát GC/khung), chạy ~18fps, tự tạm dừng khi cuộn hoặc nhàn rỗi > 15 giây.
+    starsCtl = (function () {
+      if (!cosmos || !document.createElement('canvas').getContext) return null;
+      var COL = ['205,217,229', '160,196,250', '185,155,240', '255,214,170'];
+      var cv = null, g = null, sky = null, sg = null, sprites = null;
+      var stars = [], W = 0, H = 0, dpr = 1, meteor = null, last = 0, looping = false, tickT = 0, rafId = 0, warped = false, warp = 0, warpFrom = 0;
       var gauss = function () { return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; };
+      var buildSprites = function () {
+        if (sprites) return;
+        sprites = COL.map(function (c) {
+          var s = document.createElement('canvas'); s.width = 24; s.height = 24;
+          var x = s.getContext('2d');
+          var hg = x.createRadialGradient(12, 12, 0, 12, 12, 11);
+          hg.addColorStop(0, 'rgba(' + c + ',.85)'); hg.addColorStop(0.28, 'rgba(' + c + ',.32)'); hg.addColorStop(1, 'rgba(' + c + ',0)');
+          x.fillStyle = hg; x.fillRect(0, 0, 24, 24);
+          x.strokeStyle = 'rgba(' + c + ',.6)'; x.lineWidth = 0.8;
+          x.beginPath(); x.moveTo(2, 12); x.lineTo(22, 12); x.moveTo(12, 2); x.lineTo(12, 22); x.stroke();
+          return s;
+        });
+      };
       var paintSky = function () {
-        sky.width = cv.width; sky.height = cv.height; sg.setTransform(dpr, 0, 0, dpr, 0, 0);
-        // Dải Ngân Hà chéo từ trái-dưới lên phải-trên: quầng sáng + mây màu + bụi sao + vệt bụi tối
+        // Dải ngân hà nền mềm: vẽ ở tỉ lệ 0.75x (không khác bằng mắt thường nhưng tiết kiệm ~86% VRAM)
+        var sScale = 0.75;
+        sky.width = Math.max(1, Math.round(W * sScale)); sky.height = Math.max(1, Math.round(H * sScale));
+        sg.setTransform(sScale, 0, 0, sScale, 0, 0);
         var ang = -0.42, len = Math.hypot(W, H), cx = W * 0.5, cy = H * 0.52, ux = Math.cos(ang), uy = Math.sin(ang), wd = Math.max(W, H) * 0.11;
         sg.save(); sg.translate(cx, cy); sg.rotate(ang);
         var band = sg.createLinearGradient(0, -wd * 2.2, 0, wd * 2.2);
         band.addColorStop(0, 'rgba(83,155,245,0)'); band.addColorStop(0.42, 'rgba(120,150,230,.07)'); band.addColorStop(0.5, 'rgba(190,200,240,.11)');
         band.addColorStop(0.58, 'rgba(152,110,226,.07)'); band.addColorStop(1, 'rgba(152,110,226,0)');
         sg.fillStyle = band; sg.fillRect(-len / 2, -wd * 2.2, len, wd * 4.4); sg.restore();
-        var clouds = [['152,110,226', .22], ['83,155,245', .2], ['219,97,162', .12], ['87,171,190', .1], ['152,110,226', .16], ['83,155,245', .14]];
+        var clouds = [['152,110,226', .2], ['83,155,245', .18], ['219,97,162', .11], ['87,171,190', .09], ['152,110,226', .14]];
         for (var c = 0; c < clouds.length; c++) {
-          var t = (c / (clouds.length - 1) - 0.5) * 0.9 * len, off = gauss() * wd * 0.6, r = wd * (1.1 + Math.random() * 1.3);
+          var t = (c / (clouds.length - 1) - 0.5) * 0.85 * len, off = gauss() * wd * 0.55, r = wd * (1.1 + Math.random() * 1.1);
           var x = cx + ux * t - uy * off, y = cy + uy * t + ux * off, rg = sg.createRadialGradient(x, y, 0, x, y, r);
           rg.addColorStop(0, 'rgba(' + clouds[c][0] + ',' + clouds[c][1] + ')'); rg.addColorStop(1, 'rgba(' + clouds[c][0] + ',0)');
           sg.fillStyle = rg; sg.fillRect(x - r, y - r, r * 2, r * 2);
         }
-        var n = Math.min(2600, Math.round(W * H / 520));
+        var n = Math.min(1400, Math.round(W * H / 850));
         for (var i = 0; i < n; i++) {
-          var tt = (Math.random() - 0.5) * len, o = gauss() * wd * 1.1, px = cx + ux * tt - uy * o, py = cy + uy * tt + ux * o;
-          sg.fillStyle = 'rgba(' + COL[i % COL.length] + ',' + (0.12 + Math.random() * 0.4) * (1 - Math.min(1, Math.abs(o) / (wd * 2))) + ')';
-          sg.fillRect(px, py, Math.random() < 0.85 ? 0.8 : 1.4, Math.random() < 0.85 ? 0.8 : 1.4);
+          var tt = (Math.random() - 0.5) * len, o = gauss() * wd * 1.05, px = cx + ux * tt - uy * o, py = cy + uy * tt + ux * o;
+          sg.fillStyle = 'rgba(' + COL[i % COL.length] + ',' + (0.14 + Math.random() * 0.36) * (1 - Math.min(1, Math.abs(o) / (wd * 2))) + ')';
+          sg.fillRect(px, py, Math.random() < 0.85 ? 0.9 : 1.5, Math.random() < 0.85 ? 0.9 : 1.5);
         }
-        sg.save(); sg.translate(cx, cy); sg.rotate(ang); // vệt bụi tối chạy dọc lõi dải
-        var dust = sg.createLinearGradient(0, -wd * 0.5, 0, wd * 0.5);
-        dust.addColorStop(0, 'rgba(10,12,18,0)'); dust.addColorStop(0.5, 'rgba(10,12,18,.32)'); dust.addColorStop(1, 'rgba(10,12,18,0)');
-        sg.fillStyle = dust; sg.fillRect(-len / 2, -wd * 0.5, len, wd); sg.restore();
       };
       var resize = function () {
-        // Màn hẹp (< 760px, thường là điện thoại): tối đa 1,5× — đỡ ~44% điểm ảnh phải vẽ mỗi khung, mắt khó thấy khác.
-        dpr = Math.min(window.devicePixelRatio || 1, innerWidth < 760 ? 1.5 : 2); W = innerWidth; H = innerHeight;
-        cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        var n = Math.min(420, Math.round(W * H / 4200)); stars = [];
+        if (!cv) return;
+        dpr = Math.min(window.devicePixelRatio || 1, 1.25); W = innerWidth; H = innerHeight;
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var n = Math.min(240, Math.round(W * H / 5800)); stars = [];
         for (var i = 0; i < n; i++) {
           var z = Math.random() * 0.8 + 0.2;
-          stars.push({ x: Math.random() * W, y: Math.random() * H, z: z, t: Math.random() * 6.28, s: Math.random() * 0.02 + 0.005,
-            c: COL[(Math.random() * COL.length) | 0], big: z > 0.97 });
+          stars.push({ x: Math.random() * W, y: Math.random() * H, z: z, t: Math.random() * 6.28, s: Math.random() * 0.018 + 0.005,
+            ci: (Math.random() * COL.length) | 0, big: z > 0.96 });
         }
         paintSky();
       };
-      var frame = function (now) {
-        if (!run || isLight()) { looping = false; return; } // giao diện sáng: không có trời sao, dừng vẽ
-        // ~30 khung/giây là đủ cho sao trôi chậm: bỏ qua khung đến sớm => GPU/pin bớt một nửa việc trên màn 60–120 Hz
-        if (last && now - last < 31) { requestAnimationFrame(frame); return; }
-        var dt = Math.min(64, now - (last || now)); last = now;
+      var drawFrame = function (dt, now) {
         g.clearRect(0, 0, W, H);
         var w = 0;
-        if (warp) { if (!warpFrom) warpFrom = now; var p = Math.min(1, (now - warpFrom) / 1300); w = Math.pow(1 - p, 3); if (p >= 1) warp = 0; }
-        g.globalAlpha = 1 - w; g.drawImage(sky, 0, 0, W, H); g.globalAlpha = 1;
-        var sy = root.scrollTop, cx = W / 2, cy = H * 0.45;
-        for (var i = 0; i < stars.length; i++) {
-          var s = stars[i];
-          s.x -= s.z * dt * 0.006; if (s.x < -2) s.x = W + 2;
-          s.t += s.s * dt * 0.06;
-          var y = ((s.y - sy * s.z * 0.15) % H + H) % H, x = s.x;
-          var a = 0.35 + 0.65 * Math.abs(Math.sin(s.t)) * s.z;
-          if (w > 0.01) { // nhảy siêu tốc: sao bung ra từ tâm, kéo vệt dài rồi thu lại
-            var dx = x - cx, dy = y - cy, k = 1 - w * 0.6;
-            x = cx + dx * k; y = cy + dy * k;
-            g.strokeStyle = 'rgba(' + s.c + ',' + Math.min(1, a + w * 0.4) + ')'; g.lineWidth = s.z * 1.4;
-            g.beginPath(); g.moveTo(x - dx * w * 0.35 * s.z, y - dy * w * 0.35 * s.z); g.lineTo(x, y); g.stroke();
-            continue;
+        if (warp) { if (!warpFrom) warpFrom = now; var p = Math.min(1, (now - warpFrom) / 1100); w = Math.pow(1 - p, 3); if (p >= 1) warp = 0; }
+        if (w < 0.99) { g.globalAlpha = 1 - w; g.drawImage(sky, 0, 0, W, H); g.globalAlpha = 1; }
+        var sy = cachedScrollY, cx = W / 2, cy = H * 0.45;
+        if (w > 0.01) {
+          for (var i = 0; i < stars.length; i++) {
+            var s = stars[i], y = ((s.y - sy * s.z * 0.14) % H + H) % H, dx = s.x - cx, dy = y - cy, k = 1 - w * 0.58;
+            var x2 = cx + dx * k, y2 = cy + dy * k;
+            g.strokeStyle = 'rgba(' + COL[s.ci] + ',.75)'; g.lineWidth = s.z * 1.3;
+            g.beginPath(); g.moveTo(x2 - dx * w * 0.32 * s.z, y2 - dy * w * 0.32 * s.z); g.lineTo(x2, y2); g.stroke();
           }
-          g.fillStyle = 'rgba(' + s.c + ',' + a + ')';
-          g.beginPath(); g.arc(x, y, s.z * (s.big ? 1.7 : 1.3), 0, 6.283); g.fill();
-          if (s.big) { // sao sáng: quầng + lóe chữ thập
-            var L = 7 + 5 * Math.abs(Math.sin(s.t));
-            g.strokeStyle = 'rgba(' + s.c + ',' + a * 0.55 + ')'; g.lineWidth = 0.8;
-            g.beginPath(); g.moveTo(x - L, y); g.lineTo(x + L, y); g.moveTo(x, y - L); g.lineTo(x, y + L); g.stroke();
-            var hg = g.createRadialGradient(x, y, 0, x, y, 9); hg.addColorStop(0, 'rgba(' + s.c + ',' + a * 0.35 + ')'); hg.addColorStop(1, 'rgba(' + s.c + ',0)');
-            g.fillStyle = hg; g.fillRect(x - 9, y - 9, 18, 18);
+          return;
+        }
+        // Gom lô vẽ sao thường theo 4 màu bằng fillRect (nhanh hơn 5-8 lần so với hàng trăm arc+fill rời rạc)
+        for (var c = 0; c < COL.length; c++) {
+          g.fillStyle = 'rgba(' + COL[c] + ',.78)';
+          for (var j = 0; j < stars.length; j++) {
+            var st = stars[j];
+            if (st.ci !== c) continue;
+            st.x -= st.z * dt * 0.005; if (st.x < -2) st.x = W + 2;
+            st.t += st.s * dt * 0.05;
+            var sy2 = ((st.y - sy * st.z * 0.14) % H + H) % H;
+            if (st.big) {
+              var sz = 14 + 6 * Math.abs(Math.sin(st.t));
+              g.drawImage(sprites[c], st.x - sz / 2, sy2 - sz / 2, sz, sz);
+            } else {
+              var r = st.z * 2.1;
+              g.fillRect(st.x, sy2, r, r);
+            }
           }
         }
-        if (!meteor && !warp && Math.random() < 0.0035) meteor = { x: Math.random() * W * 0.8 + W * 0.2, y: Math.random() * H * 0.45, l: 0 };
+        if (!meteor && Math.random() < 0.003) meteor = { x: Math.random() * W * 0.8 + W * 0.2, y: Math.random() * H * 0.45, l: 0 };
         if (meteor) {
-          meteor.l += dt * 0.9; var mx = meteor.x - meteor.l, my = meteor.y + meteor.l * 0.45;
-          var gr = g.createLinearGradient(mx, my, mx + 160, my - 72);
-          gr.addColorStop(0, 'rgba(200,220,255,.95)'); gr.addColorStop(1, 'rgba(143,188,249,0)');
-          g.strokeStyle = gr; g.lineWidth = 1.8; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + 160, my - 72); g.stroke();
-          var mh = g.createRadialGradient(mx, my, 0, mx, my, 6); mh.addColorStop(0, 'rgba(230,240,255,.9)'); mh.addColorStop(1, 'rgba(143,188,249,0)');
-          g.fillStyle = mh; g.fillRect(mx - 6, my - 6, 12, 12);
-          if (meteor.l > W * 0.7) meteor = null;
+          meteor.l += dt * 0.85; var mx = meteor.x - meteor.l, my = meteor.y + meteor.l * 0.45;
+          g.strokeStyle = 'rgba(180,210,255,.78)'; g.lineWidth = 1.6;
+          g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + 140, my - 63); g.stroke();
+          if (meteor.l > W * 0.65) meteor = null;
         }
-        if (lite) { looping = false; return; } // máy yếu: một khung tĩnh là đủ
-        requestAnimationFrame(frame);
       };
-      wakeStars = function () { if (!looping && run) { looping = true; last = 0; requestAnimationFrame(frame); } };
-      resize(); window.addEventListener('resize', function () { resize(); if (lite) wakeStars(); }, { passive: true });
-      document.addEventListener('visibilitychange', function () {
-        run = !document.hidden; if (run && !looping) { looping = true; last = 0; requestAnimationFrame(frame); }
-      });
-      requestAnimationFrame(frame);
+      var scheduleNext = function () {
+        if (!looping) return;
+        if (warp) { rafId = requestAnimationFrame(frame); return; }
+        // Không giữ rAF ở 60–144Hz: chờ 65ms (~15fps) rồi mới gọi rAF => luồng chính ngủ hoàn toàn giữa các khung
+        tickT = setTimeout(function () { tickT = 0; if (looping) rafId = requestAnimationFrame(frame); }, 65);
+      };
+      var frame = function (now) {
+        rafId = 0;
+        if (document.hidden || isLight() || isScrolling || (!warp && Date.now() - lastUserAct > IDLE_SLEEP_MS)) { looping = false; return; }
+        var dt = Math.min(90, now - (last || now)); last = now;
+        drawFrame(dt, now);
+        if (lite) { looping = false; return; }
+        scheduleNext();
+      };
+      var on = function () {
+        if (isLight()) return;
+        if (!cv) {
+          cv = document.createElement('canvas'); g = cv.getContext('2d');
+          sky = document.createElement('canvas'); sg = sky.getContext('2d');
+          buildSprites();
+          cosmos.insertBefore(cv, cosmos.firstChild);
+          resize();
+          window.addEventListener('resize', function () { if (cv && !isLight()) { resize(); drawFrame(0, performance.now()); } }, { passive: true });
+          document.addEventListener('visibilitychange', function () { if (!document.hidden && !isLight()) wake(); });
+        } else if (!cv.width || cv.width < 4) resize();
+        if (!warped) {
+          warped = true;
+          try { if (hero && !lite && !sessionStorage.getItem('warped')) { warp = 1; sessionStorage.setItem('warped', '1'); } } catch (e) { /* riêng tư */ }
+        }
+        drawFrame(0, performance.now());
+        if (!lite && !looping) { looping = true; last = 0; scheduleNext(); }
+      };
+      var wake = function () {
+        if (!cv || isLight() || document.hidden || isScrolling || lite) return;
+        if (!looping) { looping = true; last = 0; scheduleNext(); }
+      };
+      var sleep = function (release) {
+        looping = false; clearTimeout(tickT); tickT = 0; cancelAnimationFrame(rafId); rafId = 0;
+        if (release && cv) { cv.width = 0; cv.height = 0; if (sky) { sky.width = 0; sky.height = 0; } }
+      };
+      return { on: on, wake: wake, sleep: sleep };
+    })();
+    if (starsCtl && !isLight()) {
+      var idleStart = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 180); })(starsCtl.on, { timeout: 1200 }); };
+      if (hero) requestAnimationFrame(starsCtl.on);
+      else if (document.readyState === 'complete') idleStart(); else window.addEventListener('load', idleStart, { once: true });
     }
-    };
-    // Trang chủ: dựng ngay để màn mở đầu có hiệu ứng; trang khác: chờ trình duyệt rảnh sau "load" (không tranh tài nguyên nội dung).
-    var idle = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 200); })(startStars, { timeout: 1500 }); };
-    if (hero) requestAnimationFrame(startStars);
-    else if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
   }
 
   // ---- Chuyển trang điện ảnh (View Transitions giữa 2 trang; CSS bật trong prefers-reduced-motion: no-preference) ----
@@ -351,21 +465,46 @@
     Array.prototype.forEach.call(document.querySelectorAll('.card .media img'), function (i) { i.style.viewTransitionName = ''; });
   });
 
-  // ---- Tìm sản phẩm ngay trên trang (cả bản tĩnh GitHub Pages, nơi không có máy chủ xử lý ?q=) ----
+  var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd'); };
+
+  // ---- Tìm sản phẩm ngay trên trang + lọc trạng thái + sắp xếp (cả bản tĩnh GitHub Pages) ----
   // Lọc theo data-k (máy chủ đã bỏ dấu sẵn) => "tom tat" khớp "tóm tắt". URL giữ ?q= để gửi link/tải lại vẫn đúng.
   var form = document.querySelector('form.search[data-live]');
   if (form) {
     var input = form.querySelector('input[name="q"]');
     var cards = Array.prototype.slice.call(document.querySelectorAll('.grid > .card[data-k]'));
+    var gridEl = cards[0] && cards[0].parentElement;
     var count = document.querySelector('.count[data-total]'), empty = document.querySelector('.empty');
     var filterLinks = document.querySelectorAll('.filters a');
-    var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd'); };
+    var tools = document.querySelector('.catalog-tools');
+    var stBtns = tools ? Array.prototype.slice.call(tools.querySelectorAll('.st-pill[data-st]')) : [];
+    var sortSel = document.getElementById('cat-sort');
+    var activeStatus = '';
+    var cardMeta = function (c) { var a = c.querySelector('h3 > a'); return a ? a.dataset : {}; };
     var update = function () {
       var raw = input.value.trim().slice(0, 80), q = norm(raw), n = 0;
-      cards.forEach(function (c) { var on = !q || c.getAttribute('data-k').indexOf(q) >= 0; c.hidden = !on; if (on) n++; });
-      if (cards[0]) cards[0].parentElement.classList.toggle('flat', n < cards.length); // đang lọc => lưới đều, hết lọc => bento
+      var sortMode = sortSel ? sortSel.value : 'default';
+      if (gridEl && cards.length > 1) {
+        var ordered = cards.slice().sort(function (a, b) {
+          var ma = cardMeta(a), mb = cardMeta(b);
+          if (sortMode === 'updated') return (mb.upd || '').localeCompare(ma.upd || '') || Number(ma.ord || 0) - Number(mb.ord || 0);
+          if (sortMode === 'name') return (ma.name || '').localeCompare(mb.name || '', document.documentElement.lang || 'vi');
+          return Number(ma.ord || 0) - Number(mb.ord || 0);
+        });
+        ordered.forEach(function (c) { gridEl.appendChild(c); });
+      }
+      cards.forEach(function (c) {
+        var m = cardMeta(c);
+        var matchQ = !q || c.getAttribute('data-k').indexOf(q) >= 0;
+        var matchSt = !activeStatus || m.st === activeStatus;
+        var on = matchQ && matchSt;
+        c.hidden = !on;
+        if (on) n++;
+      });
+      if (gridEl) gridEl.classList.toggle('flat', n < cards.length || sortMode !== 'default'); // đang lọc/sắp xếp => lưới đều, mặc định => bento
       if (count) count.textContent = n + ' / ' + count.getAttribute('data-total') + ' ' + (count.getAttribute('data-unit') || 'sản phẩm');
       if (empty) empty.hidden = n > 0;
+      syncMaxScroll();
       var u = new URL(location.href);
       if (raw) u.searchParams.set('q', raw); else u.searchParams.delete('q');
       if (u.href !== location.href) history.replaceState(history.state, '', u);
@@ -412,8 +551,22 @@
     var showAll = empty && empty.querySelector('.show-all');
     if (showAll) showAll.addEventListener('click', function (e) {
       if (new URL(showAll.href).pathname !== location.pathname) return;
-      e.preventDefault(); input.value = ''; now(); input.focus();
+      e.preventDefault(); input.value = ''; activeStatus = '';
+      stBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-st') === '')); });
+      if (sortSel) sortSel.value = 'default';
+      now(); input.focus();
     });
+    if (tools) {
+      tools.hidden = false;
+      stBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          activeStatus = b.getAttribute('data-st') || '';
+          stBtns.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+          now();
+        });
+      });
+      if (sortSel) sortSel.addEventListener('change', function () { now(); });
+    }
     // Chip "Công nghệ đã dùng" => nút lọc (chỉ khi có JS; tắt JS chip là chữ thường, không thành nút vô tác dụng)
     Array.prototype.forEach.call(document.querySelectorAll('.about .chips li[data-q]'), function (li) {
       var b = document.createElement('button');
@@ -480,19 +633,106 @@
     }).observe(heroActions);
   }
 
-  // ---- Phím tắt: "/" tới ô tìm; ←/→ sang sản phẩm trước/tiếp theo (trang chi tiết) ----
-  // Bỏ qua khi đang gõ chữ, giữ phím bổ trợ (Alt+← là Back của trình duyệt), hoặc lightbox đang mở (←/→ dành cho ảnh).
+  // ---- Tìm nhanh toàn site (Ctrl+K, nút kính lúp trên header, hoặc phím "/" khi không ở danh mục) ----
+  // Đọc dữ liệu nhúng từ <script type="application/json" id="pub-search"> (0 request mạng, giữ nguyên CSP không mở connect-src).
+  var openQuickSearch = null;
+  var searchBtn = document.querySelector('.site-search-btn');
+  var searchDataEl = document.getElementById('pub-search');
+  if (searchBtn && searchDataEl) {
+    var searchItems = [];
+    try { searchItems = JSON.parse(searchDataEl.textContent || '[]'); } catch (e) { searchItems = []; }
+    if (searchItems.length) {
+      searchBtn.hidden = false;
+      var dlg = null, pcIn = null, pcList = null, pcEmpty = null, activeIdx = 0, visibleItems = [], returnFocus = null;
+      var buildModal = function () {
+        if (dlg) return;
+        dlg = document.createElement('dialog');
+        dlg.className = 'pub-cmd';
+        dlg.setAttribute('aria-label', searchBtn.getAttribute('aria-label') || 'Tìm nhanh');
+        var head = document.createElement('div'); head.className = 'pc-head';
+        head.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>');
+        pcIn = document.createElement('input');
+        pcIn.type = 'text'; pcIn.className = 'pc-in'; pcIn.autocomplete = 'off'; pcIn.spellcheck = false;
+        pcIn.placeholder = searchBtn.getAttribute('data-ph') || '';
+        pcIn.setAttribute('aria-label', searchBtn.getAttribute('aria-label') || 'Tìm nhanh');
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button'; closeBtn.className = 'pc-close';
+        closeBtn.setAttribute('aria-label', searchBtn.getAttribute('data-close') || 'Đóng');
+        closeBtn.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>');
+        closeBtn.addEventListener('click', function () { dlg.close(); });
+        head.appendChild(pcIn); head.appendChild(closeBtn);
+        pcList = document.createElement('ul'); pcList.className = 'pc-list'; pcList.setAttribute('role', 'listbox');
+        pcEmpty = document.createElement('p'); pcEmpty.className = 'pc-empty'; pcEmpty.hidden = true;
+        pcEmpty.textContent = searchBtn.getAttribute('data-empty') || '';
+        var foot = document.createElement('div'); foot.className = 'pc-foot';
+        foot.textContent = searchBtn.getAttribute('data-hint') || '';
+        dlg.appendChild(head); dlg.appendChild(pcList); dlg.appendChild(pcEmpty); dlg.appendChild(foot);
+        document.body.appendChild(dlg);
+        dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+        dlg.addEventListener('close', function () { if (returnFocus && returnFocus.focus) returnFocus.focus(); returnFocus = null; });
+        pcIn.addEventListener('input', function () { activeIdx = 0; renderMatches(); });
+        dlg.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { e.preventDefault(); dlg.close(); return; }
+          if (!visibleItems.length) return;
+          if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = (activeIdx + 1) % visibleItems.length; markActive(); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = (activeIdx - 1 + visibleItems.length) % visibleItems.length; markActive(); }
+          else if (e.key === 'Enter') { e.preventDefault(); var cur = visibleItems[activeIdx]; if (cur) location.href = cur.u; }
+        });
+      };
+      var markActive = function () {
+        Array.prototype.forEach.call(pcList.children, function (li, idx) {
+          li.classList.toggle('is-on', idx === activeIdx);
+          if (idx === activeIdx && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+        });
+      };
+      var renderMatches = function () {
+        var q = norm(pcIn.value.trim());
+        visibleItems = q ? searchItems.filter(function (it) { return it.k.indexOf(q) >= 0; }) : searchItems;
+        pcList.textContent = '';
+        pcEmpty.hidden = visibleItems.length > 0;
+        visibleItems.forEach(function (it, idx) {
+          var li = document.createElement('li'); li.className = 'pc-item tone-' + (it.t || 'blue') + (idx === activeIdx ? ' is-on' : '');
+          var a = document.createElement('a'); a.href = it.u;
+          var top = document.createElement('span'); top.className = 'pc-top';
+          var dot = document.createElement('i'); dot.className = 'pc-dot'; dot.setAttribute('aria-hidden', 'true');
+          var nm = document.createElement('span'); nm.className = 'pc-name'; nm.textContent = it.n;
+          var pf = document.createElement('span'); pf.className = 'badge'; pf.textContent = it.pf;
+          top.appendChild(dot); top.appendChild(nm); top.appendChild(pf);
+          var sm = document.createElement('p'); sm.className = 'pc-sum'; sm.textContent = it.s;
+          a.appendChild(top); a.appendChild(sm); li.appendChild(a);
+          li.addEventListener('pointerenter', function () { activeIdx = idx; markActive(); });
+          pcList.appendChild(li);
+        });
+      };
+      openQuickSearch = function () {
+        buildModal();
+        if (dlg.open) return;
+        returnFocus = document.activeElement;
+        pcIn.value = ''; activeIdx = 0; renderMatches();
+        dlg.showModal(); pcIn.focus();
+      };
+      searchBtn.addEventListener('click', openQuickSearch);
+    }
+  }
+
+  // ---- Phím tắt: Ctrl+K mở tìm nhanh; "/" tới ô tìm danh mục (hoặc tìm nhanh trên trang khác); ←/→ sang sản phẩm kế ----
   root.classList.add('kbd-js');
   document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k' && openQuickSearch) {
+      e.preventDefault(); openQuickSearch(); return;
+    }
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
     var t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     if (typing) return;
     if (e.key === '/') {
       var q = document.querySelector('form.search:not([hidden]) input[name="q"]');
-      if (!q) return;
-      e.preventDefault();
-      q.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
-      q.focus({ preventScroll: true }); q.select();
+      if (q) {
+        e.preventDefault();
+        q.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+        q.focus({ preventScroll: true }); q.select();
+      } else if (openQuickSearch) {
+        e.preventDefault(); openQuickSearch();
+      }
     } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !currentBox() && !(t.closest && t.closest('.toc'))) {
       var l = document.querySelector(e.key === 'ArrowRight' ? 'a[rel="next"]' : 'a[rel="prev"]');
       if (!l) return;
@@ -504,23 +744,81 @@
     }
   });
 
+  // ---- Trang /changelog/: lọc dòng thời gian theo nền tảng và sản phẩm ----
+  var clTools = document.querySelector('.cl-tools');
+  if (clTools) {
+    clTools.hidden = false;
+    var clPf = '', clSel = document.getElementById('cl-prod');
+    var clBtns = Array.prototype.slice.call(clTools.querySelectorAll('.st-pill[data-pf]'));
+    var clItems = Array.prototype.slice.call(document.querySelectorAll('.cl-item'));
+    var clGroups = Array.prototype.slice.call(document.querySelectorAll('.cl-group'));
+    var applyCl = function () {
+      var prod = clSel ? clSel.value : '';
+      clItems.forEach(function (li) {
+        var ok = (!clPf || li.getAttribute('data-pf') === clPf) && (!prod || li.getAttribute('data-slug') === prod);
+        li.hidden = !ok;
+      });
+      clGroups.forEach(function (g) { g.hidden = !g.querySelector('.cl-item:not([hidden])'); });
+    };
+    clBtns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        clPf = b.getAttribute('data-pf') || '';
+        clBtns.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        applyCl();
+      });
+    });
+    if (clSel) clSel.addEventListener('change', applyCl);
+  }
+
+  // ---- Trang chi tiết: tự nhận diện hệ điều hành cho Launch Console khi sản phẩm có nhiều nền tảng ----
+  var lc = document.querySelector('.launch-console[data-os-tpl]');
+  if (lc) {
+    var dlRows = Array.prototype.slice.call(document.querySelectorAll('#tai tbody tr[data-os]'));
+    var distinctOs = {};
+    dlRows.forEach(function (r) { distinctOs[r.getAttribute('data-os')] = 1; });
+    if (Object.keys(distinctOs).length >= 2) {
+      var ua = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '').toLowerCase();
+      var myOs = /android/.test(ua) ? 'android' : /iphone|ipad|ipod/.test(ua) ? 'ios' : /mac/.test(ua) ? 'macos' : /linux|x11/.test(ua) ? 'linux' : /win/.test(ua) ? 'windows' : '';
+      var pick = myOs && (dlRows.find(function (r) { return r.getAttribute('data-os') === myOs && r.getAttribute('data-ch') === 'stable'; }) || dlRows.find(function (r) { return r.getAttribute('data-os') === myOs; }));
+      if (pick) {
+        var kEl = lc.querySelector('.lc-kicker'), tEl = lc.querySelector('.lc-title'), sEl = lc.querySelector('.lc-sub'), aEl = lc.querySelector('.dl-cta');
+        var osLbl = pick.getAttribute('data-oslabel') || myOs;
+        if (kEl) kEl.textContent = (lc.getAttribute('data-os-tpl') || '').replace('{os}', osLbl);
+        if (tEl) tEl.textContent = osLbl + ' · ' + pick.getAttribute('data-arch') + ' · ' + pick.getAttribute('data-ver');
+        if (sEl) {
+          var metaTxt = pick.getAttribute('data-meta') || '';
+          var shaNode = sEl.querySelector('.lc-sha-ok');
+          var firstSpan = sEl.querySelector('span:not(.lc-sha-ok)');
+          if (firstSpan) firstSpan.textContent = metaTxt;
+          if (shaNode) shaNode.hidden = pick.getAttribute('data-sha') !== '1';
+        }
+        if (aEl) {
+          aEl.href = pick.getAttribute('data-url');
+          var sp = aEl.querySelector('span');
+          var lbl = pick.getAttribute('data-lbl');
+          if (sp) sp.textContent = (lc.getAttribute('data-dl-lbl') || 'Tải') + (lbl ? ' · ' + lbl : '');
+        }
+      }
+    }
+  }
+
   // ---- Bản đồ sao (giao diện sáng): bầu trời vẽ bằng mực trên giấy — lưới tọa độ quanh thiên cực (ngoài khung, trên-phải),
   // sao theo cấp sáng (chấm / chấm có vòng / chữ thập), vài chòm sao nối nét mảnh. Cả trời quay rất chậm quanh thiên cực;
   // giảm chuyển động => vẽ tĩnh một lần. Chỉ chạy khi đang ở giao diện sáng và tab đang hiện.
   atlasCtl = (function () {
     var cosmos = document.querySelector('.cosmos');
     if (!cosmos || !document.createElement('canvas').getContext) return null;
-    var INK = '29,45,82', cv = null, g = null, W = 0, H = 0, P = null, A0 = 0, SPAN = 0, stars = [], links = [], rot = 0, last = 0, drawn = 0, looping = false;
+    var INK = '29,45,82', cv = null, g = null, W = 0, H = 0, P = null, A0 = 0, SPAN = 0, stars = [], links = [], rot = 0, last = 0, looping = false, tickT = 0, rafId = 0;
     var build = function () {
-      var dpr = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
-      cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var dpr = Math.min(window.devicePixelRatio || 1, 1.25); W = innerWidth; H = innerHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       P = { x: W * 0.86, y: -H * 0.45 };
       // Vùng quạt quanh thiên cực phủ kín khung hình (+ lề) => sao trôi ra mép này thì vòng lại ở mép kia, ngoài tầm nhìn
       var cs = [[0, 0], [W, 0], [0, H], [W, H]].map(function (c) { return [Math.hypot(c[0] - P.x, c[1] - P.y), Math.atan2(c[1] - P.y, c[0] - P.x)]; });
       var rMin = Math.max(0, Math.min.apply(null, cs.map(function (c) { return c[0]; })) - 40), rMax = Math.max.apply(null, cs.map(function (c) { return c[0]; })) + 40;
       var aMin = Math.min.apply(null, cs.map(function (c) { return c[1]; })), aMax = Math.max.apply(null, cs.map(function (c) { return c[1]; }));
       A0 = aMin - 0.5; SPAN = aMax - aMin + 1;
-      var n = Math.min(320, Math.round(W * H / 4600)); stars = [];
+      var n = Math.min(220, Math.round(W * H / 6200)); stars = [];
       for (var i = 0; i < n; i++) {
         var m = Math.pow(Math.random(), 3.2); // phần lớn sao mờ, ít sao sáng — như cấp sao thật
         stars.push({ r: Math.sqrt(rMin * rMin + Math.random() * (rMax * rMax - rMin * rMin)), a: A0 + Math.random() * SPAN, m: m });
@@ -562,24 +860,40 @@
         if (s.m > 0.8) { g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.moveTo(x, y - 9); g.lineTo(x, y + 9); g.stroke(); }
       });
     };
+    var scheduleNext = function () {
+      if (!looping) return;
+      // Chờ 90ms (~11fps) trước khi gọi rAF: xoay cực chậm nên mắt không thấy khác, luồng chính hoàn toàn rảnh
+      tickT = setTimeout(function () { tickT = 0; if (looping) rafId = requestAnimationFrame(frame); }, 90);
+    };
     var frame = function (now) {
-      if (!isLight() || document.hidden) { looping = false; return; }
-      if (last) rot += Math.min(100, now - last) * 0.000006; // ~0,34°/giây: thấy trôi khi để ý, không gây chú ý
+      rafId = 0;
+      if (!isLight() || document.hidden || isScrolling || Date.now() - lastUserAct > IDLE_SLEEP_MS) { looping = false; return; }
+      if (last) rot += Math.min(180, now - last) * 0.000006;
       last = now;
-      if (now - drawn > 50) { drawn = now; draw(); } // ~20 khung/giây là đủ cho chuyển động chậm thế này
-      requestAnimationFrame(frame);
+      draw();
+      scheduleNext();
     };
     var on = function () {
+      if (!isLight()) return;
       if (!cv) {
         cv = document.createElement('canvas'); cv.className = 'atlas'; g = cv.getContext('2d');
         cosmos.insertBefore(cv, cosmos.firstChild); build();
-        window.addEventListener('resize', function () { build(); draw(); }, { passive: true });
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) on(); });
-      }
-      if (still || lite) { draw(); return; }
-      if (!looping && isLight()) { looping = true; last = 0; drawn = 0; requestAnimationFrame(frame); }
+        window.addEventListener('resize', function () { if (cv && isLight()) { build(); draw(); } }, { passive: true });
+        document.addEventListener('visibilitychange', function () { if (!document.hidden && isLight()) on(); });
+      } else if (!cv.width || cv.width < 4) build();
+      draw();
+      if (still || lite) return;
+      if (!looping && isLight()) { looping = true; last = 0; scheduleNext(); }
     };
-    return { on: on };
+    var wake = function () {
+      if (!cv || !isLight() || document.hidden || isScrolling || still || lite) return;
+      if (!looping) { looping = true; last = 0; scheduleNext(); }
+    };
+    var sleep = function (release) {
+      looping = false; clearTimeout(tickT); tickT = 0; cancelAnimationFrame(rafId); rafId = 0;
+      if (release && cv) { cv.width = 0; cv.height = 0; }
+    };
+    return { on: on, wake: wake, sleep: sleep };
   })();
   if (atlasCtl && isLight()) atlasCtl.on();
 
@@ -697,7 +1011,7 @@
         oPf.textContent = [sat.getAttribute('data-pf'), sat.getAttribute('data-st')].filter(Boolean).join(' · ');
         oSum.textContent = sat.getAttribute('data-sum') || '';
         var rgb = toneRgb[sat.getAttribute('data-tone') || 'blue'];
-        if (cosmosEl && rgb) cosmosEl.style.setProperty('--amb', 'rgba(' + rgb + ',.32)');
+        if (cosmosEl && rgb) { cosmosEl.style.setProperty('--amb-rgb', rgb); cosmosEl.classList.add('amb-on'); }
       };
       var hideSat = function () {
         clearTimeout(hideT);
@@ -705,7 +1019,7 @@
           if (activeSat) { activeSat.classList.remove('is-hot'); activeSat = null; }
           orbits.classList.remove('card-open');
           oCard.classList.remove('on');
-          if (cosmosEl) cosmosEl.style.setProperty('--amb', 'rgba(83,155,245,0)');
+          if (cosmosEl) cosmosEl.classList.remove('amb-on');
         }, 120);
       };
       sats.forEach(function (sat) {

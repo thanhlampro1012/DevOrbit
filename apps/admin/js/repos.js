@@ -1,8 +1,11 @@
 // DevOrbit · Admin · tab Repo & đồng bộ (Q03 Q04)
-import { $, $$, icon, esc, when, emptyHtml, req, flash, confirmAsk, projects, dirtyProjects, render } from './core.js';
+import { $, $$, icon, esc, when, emptyHtml, req, flash, confirmAsk, projects, dirtyProjects, view, render } from './core.js';
+
+let pollTimer = 0;
 
 // ==================== REPO · ĐỒNG BỘ (Q03 Q04) ====================
 export async function renderRepos(el) {
+  clearTimeout(pollTimer);
   const [repos, available, list, jobs] = await Promise.all([
     req('GET', '/repos'),
     req('POST', '/repos/import', {}).catch(() => ({ available: [] })),
@@ -10,6 +13,8 @@ export async function renderRepos(el) {
     req('GET', '/jobs?limit=15').catch(() => [])
   ]);
   const ACTIVE = ['queued', 'running', 'retrying'];
+  const activeCount = jobs.filter(j => ACTIVE.includes(j.state)).length;
+  const connectedCount = repos.filter(r => !r.disconnected).length;
   const PERM = { checks: 'Checks', contents: 'Contents', pull_requests: 'Pull requests', dependabot_alerts: 'Dependabot alerts' };
   const pname = id => list.find(p => p.id === id)?.name || '';
   // Pha 2: không tuyên bố dữ liệu đầy đủ khi bị cắt hoặc thiếu quyền.
@@ -20,7 +25,10 @@ export async function renderRepos(el) {
   const jobLine = j => j ? `<span class="pill">${esc(j.state)}</span>${j.attempt > 1 ? ` <span class="note">lần ${esc(String(j.attempt))}</span>` : ''}` : '';
   const av = available.available || [];
   el.innerHTML = `
-    <div class="page-head"><h1>Repo & đồng bộ</h1></div>
+    <div class="page-head"><h1>Repo & đồng bộ</h1>
+      ${activeCount ? `<span class="badge info">Đang đồng bộ (${activeCount}) · tự cập nhật…</span>` : ''}
+      <span class="spacer"></span>
+      <button type="button" id="syncAllBtn" class="primary"${connectedCount ? '' : ' disabled'}>${icon('refresh')} Đồng bộ tất cả (${connectedCount})</button></div>
     <section class="card"><h2>Repo đã kết nối (${repos.length})</h2>
       ${repos.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Repo</th><th scope="col">Dự án</th><th scope="col">Đồng bộ</th><th scope="col">Thao tác</th></tr></thead><tbody>
       ${repos.map(r => `<tr><td><b>${esc(r.name)}</b> <span class="badge">${r.is_private ? 'Riêng tư' : 'Công khai'}</span><br><span class="note mono">${esc(r.provider_repo_id)}</span></td>
@@ -46,17 +54,23 @@ export async function renderRepos(el) {
         <div class="field"><label for="assignProj">Dự án</label><select id="assignProj">${list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div></div>
         <div class="row"><button type="button" id="assignBtn">Gắn</button></div>` : '<p class="note">Cần ít nhất một repo và một dự án.</p>'}
       <p class="note">Ngắt kết nối: ngừng đọc, giữ dữ liệu cũ, không tự xóa hay xuất bản (Q03).</p></section>`;
+  if (activeCount) {
+    pollTimer = setTimeout(() => {
+      if (view.tab === 'repos' && el.isConnected) { dirtyProjects(); render(); }
+    }, 1500);
+  }
   el.onclick = async e => {
     const b = e.target.closest('button');
     if (!b) return;
     try {
-      if (b.dataset.sync) {
+      if (b.id === 'syncAllBtn') {
+        const r = await req('POST', '/repos/sync-all', {});
+        flash(`Đã kích hoạt đồng bộ ${r.total} repo`);
+        dirtyProjects(); render();
+      } else if (b.dataset.sync) {
         const out = await req('POST', `/repos/${b.dataset.sync}/sync`);
         flash('Job ' + out.jobId + ' · ' + out.state);
-        if (out.jobId) setTimeout(() => req('GET', `/jobs/${out.jobId}`).then(j => {
-          flash('Job ' + j.id + ' → ' + j.state + (j.error ? ' · ' + j.error : '') + (j.incomplete_reason ? ' · ' + j.incomplete_reason : ''), !['failed', 'permission-lost', 'throttled', 'timeout'].includes(j.state));
-          dirtyProjects(); render();
-        }).catch(() => {}), 700);
+        dirtyProjects(); render();
       } else if (b.dataset.cancel) {
         const j = await req('POST', `/jobs/${b.dataset.cancel}/cancel`); flash('Job ' + j.id + ' → ' + j.state); render();
       } else if (b.dataset.disconnect) {

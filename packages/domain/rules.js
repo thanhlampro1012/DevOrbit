@@ -134,10 +134,21 @@ export function projectPublic(rows, hosts = []) {
       // Thông số kỹ thuật: ngôn ngữ / framework / nền tảng đọc từ repo, mỗi mục ngắn.
       stack: (p.stack ?? []).slice(0, 8).map(s => field(s, 40)),
       downloads: (p.downloads ?? []).slice(0, 20).map(d => publicDownload(d, hosts)),
+      // Case study kỹ thuật (tùy chọn): chỉ thêm khóa khi có ít nhất 1 mục để hash các bản cũ không đổi.
+      ...(parseCaseStudy(p.caseStudy) ? { caseStudy: parseCaseStudy(p.caseStudy) } : {}),
       // Bản dịch tiếng Anh (trang /en/) đi cùng lần duyệt. Chỉ thêm khóa khi có, để hash các bản đã duyệt trước đó không đổi.
       ...(p.en ? { en: localeText(p.en) } : {})
     };
   });
+}
+function parseCaseStudy(cs) {
+  if (cs == null) return null;
+  if (typeof cs !== 'object' || Array.isArray(cs)) throw Error('Case study phải là object');
+  const out = {};
+  for (const k of ['problem', 'solution', 'result']) {
+    if (cs[k] != null && String(cs[k]).trim()) out[k] = field(String(cs[k]), 600);
+  }
+  return Object.keys(out).length ? out : null;
 }
 // Chỉ trường chữ, cùng giới hạn như bản gốc. URL, ảnh, trạng thái dùng chung bản gốc.
 // media/changelog: mảng chữ theo đúng thứ tự ảnh / mục thay đổi của bản gốc (thiếu => giữ chữ gốc).
@@ -145,11 +156,13 @@ function localeText(t) {
   if (typeof t !== 'object' || Array.isArray(t)) throw Error('Bản dịch phải là object');
   const one = (k, max) => t[k] == null ? {} : { [k]: field(t[k], max) };
   const many = (k, n, max) => t[k] == null ? {} : { [k]: (Array.isArray(t[k]) ? t[k] : []).slice(0, n).map(s => field(s, max)) };
+  const cs = parseCaseStudy(t.caseStudy);
   return {
     ...one('name', 80), ...one('category', 30), ...one('summary', 200), ...one('body', 3000), ...one('videoCaption', 500),
     ...many('features', 6, 160), ...many('stack', 8, 40), ...many('gettingStarted', 8, 200), ...many('requirements', 8, 160), ...many('limits', 8, 200),
     ...many('media', 20, 200), ...many('changelog', 10, 400),
-    ...(t.faq == null ? {} : { faq: (Array.isArray(t.faq) ? t.faq : []).slice(0, 10).map(f => ({ q: field(f?.q, 160), a: field(f?.a, 600) })) })
+    ...(t.faq == null ? {} : { faq: (Array.isArray(t.faq) ? t.faq : []).slice(0, 10).map(f => ({ q: field(f?.q, 160), a: field(f?.a, 600) })) }),
+    ...(cs ? { caseStudy: cs } : {})
   };
 }
 
