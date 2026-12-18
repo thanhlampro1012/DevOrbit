@@ -258,6 +258,11 @@ def run_showcase_ux(browser):
     check('mục phụ gập sẵn, tiêu đề vẫn là h2', page.locator('.fold details').count() >= 1 and page.locator('.fold summary h2').count() >= 1 and not page.evaluate("document.querySelector('.fold details').open"))
     page.click('.qr-fold summary'); page.wait_for_timeout(100)
     check('Đợt 3 trang chi tiết có mã QR SVG mở được', page.locator('.qr-fold[open] svg').count() == 1)
+    # Nút "Về đầu trang ↑": id="top" đặt ở <body> (không trên header sticky) + handler cuộn mượt lên y=0
+    y_before = page.evaluate('window.scrollY')
+    page.locator('a.to-top').click()
+    wait_until(page, '() => window.scrollY <= 2', ms=4000)
+    check('nút Về đầu trang cuộn mượt lên đầu trang (scrollY = 0)', y_before > 300 and page.evaluate('window.scrollY') <= 2 and page.evaluate('location.hash') == '', f'before={y_before} after={page.evaluate("window.scrollY")} hash={page.evaluate("location.hash")}')
     nxt = page.locator('a[rel="next"]').get_attribute('href')
     page.locator('body').click(position={'x': 2, 'y': 300}); page.keyboard.press('ArrowRight')
     try: page.wait_for_url(nxt, timeout=5000)
@@ -410,6 +415,11 @@ def run_slow_and_nojs(browser):
     page.click('#thumb-1'); check('tắt JS: lightbox mở bằng :target', page.locator('#anh-1').is_visible())
     page.click('#anh-1 .lb-close'); check('tắt JS: đóng lightbox', not page.locator('#anh-1').is_visible())
     check('tắt JS: video là link tới nguồn', page.locator('a.video-poster').get_attribute('href').startswith('https://www.youtube.com/watch?v='))
+    page.evaluate("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })")
+    y_nojs = page.evaluate('window.scrollY')
+    page.locator('a.to-top').click()
+    wait_until(page, '() => window.scrollY <= 5', ms=4000)
+    check('tắt JS: nút Về đầu trang vẫn cuộn về đầu trang', y_nojs > 200 and page.evaluate('window.scrollY') <= 5, f'before={y_nojs} after={page.evaluate("window.scrollY")}')
     ctx.close()
 
 ADMIN_TABS = ['overview', 'kanban', 'roadmap', 'agents', 'repos', 'quality', 'docs', 'studio', 'releases', 'profile', 'insights', 'activity', 'settings']

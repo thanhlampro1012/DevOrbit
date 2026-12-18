@@ -215,6 +215,15 @@
   window.addEventListener('load', syncMaxScroll, { once: true });
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
+  // Nút "Về đầu trang ↑": cuộn mượt lên top=0, không giữ #top trên URL (khi tắt JS, <body id="top"> + href="#top" tự xử lý)
+  document.addEventListener('click', function (e) {
+    var topBtn = e.target.closest && e.target.closest('a.to-top');
+    if (!topBtn) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+    if (location.hash === '#top') history.replaceState(history.state, '', location.pathname + location.search);
+  });
+
   if (!still) {
     root.classList.add('js');
     // Hiện dần khi cuộn tới; so le theo vị trí trong lưới

@@ -716,6 +716,8 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
       assert.equal(idxEn.json[0].name, 'Bench Tool');
 
       const detVi = await app.api('GET', '/p/du-an-cs/');
+      assert.match(detVi.text, /<body id="top"/);
+      assert.doesNotMatch(detVi.text, /<header class="site" id="top"/);
       assert.match(detVi.text, /id="bai-toan"/);
       assert.match(detVi.text, /Giảm 80% RAM/);
       assert.match(detVi.text, /class="qr-fold"[\s\S]*<svg[^>]*role="img"/);

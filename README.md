@@ -10,17 +10,18 @@ Trạng thái chi tiết theo từng mốc nằm ở `planning/STATUS.md`. Cách
 
 ## Hai phần của DevOrbit
 
-| Phần | Chạy ở đâu | Trạng thái (2026-12-18) |
+| Phần | Chạy ở đâu | Trạng thái (2026-12-19) |
 |---|---|---|
-| **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live). Xem chi tiết bên dưới. |
-| **(b) Admin + API** — "Developer Workbench" (tổng quan, Kanban, lộ trình, agent & report, repo, chất lượng, tài liệu, Studio, thống kê, cài đặt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Chưa đưa lên mạng. Điều kiện nếu muốn đưa lên: xem "Giới hạn production". |
+| **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live) với **13 sản phẩm**, đã tối ưu giảm 87–97.8% CPU nhàn rỗi. |
+| **(b) Admin + API** — "Developer Workbench" (13 tab: tổng quan, Kanban, lộ trình, agent, repo, chất lượng, tài liệu, Studio, phát hành, hồ sơ, thống kê, nhật ký, cài đặt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Chưa đưa lên mạng. Điều kiện nếu muốn đưa lên: xem "Giới hạn production". |
 
 Chi tiết phần (a):
 
-- Có 11 sản phẩm thật, tiếng Việt ở gốc và tiếng Anh dưới `/en/`.
-- Hai giao diện: tối "Deep Space" và sáng "Bản đồ sao".
+- Có **13 sản phẩm thật** (bao gồm **Voice Studio** và **Motion Control Studio** mới nhất), tiếng Việt ở gốc và tiếng Anh dưới `/en/`.
+- Có `/changelog/`, `/uses/`, tìm nhanh `Ctrl+K`, lọc đa chiều + Bento, Case Study 3 thẻ, mã QR SVG nội tuyến và RSS `/feed.xml`.
+- Hai giao diện: tối "Deep Space" và sáng "Bản đồ sao", tự ngủ hiệu ứng khi cuộn hoặc nhàn rỗi >15 giây.
 - Đếm lượt xem bằng GoatCounter.
-- Trang chỉ chứa bản đã duyệt. Tắt JS vẫn đọc được.
+- Trang chỉ chứa bản đã duyệt. Tắt JS vẫn đọc và dùng được.
 
 Website công khai chỉ chứa bản sao đã duyệt. Lệnh `npm run artifact` dựng bản tĩnh từ DB cục bộ, và `npm run pages -- --push` đẩy bản đó lên nhánh `gh-pages`. Lệnh đẩy chỉ chạy khi chủ dự án đồng ý.
 
@@ -64,31 +65,30 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 | `node scripts/link-check.mjs --base <URL>` | Kiểm HTTP trang live, `sitemap.xml` và link ngoài công khai (CI chạy hằng tuần) |
 | `node scripts/scan-secrets.mjs` | Quét bí mật trong mọi tệp git theo dõi |
 
-## Kết quả kiểm thử thực tế (2026-12-18, Windows 11, Node v26.14.0, sau Pha 7 + dọn dẹp)
+## Kết quả kiểm thử thực tế (2026-12-19, Windows 11, Node v26.14.0)
 
 Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](planning/QA-PHA7.md). **Chưa production-ready** (Admin/API chưa lên hạ tầng thật — R2; thiết bị thật chưa kiểm).
 
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | 373/373 đạt (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6; RSS, `/uses/`, Mission Log, `Ctrl+K`, biểu đồ SVG) |
-| `python scripts/media_variants.py --check` | `variants OK` |
-| `npm run ci` | ĐẠT. Gồm lint 70 tệp, quét bí mật repo, media --check, unit 373/373, trình duyệt Edge 872/872, artifact, quét |
-| `PW_BROWSER=firefox npm run test:browser` | 869/869 |
-| `PW_BROWSER=webkit npm run test:browser` | 869/869 trên Windows |
+| `npm test` | **375/375 đạt** (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6; Đợt 2–3 RSS, `/uses/`, `/changelog/`, `/search-index.json`, Case Study, QR, 3 tab Admin mới) |
+| `python scripts/media_variants.py --check` | `variants OK` (71 ảnh JPG, 208 bản WebP) |
+| `npm run ci` | ĐẠT. Gồm lint 73 tệp, quét bí mật repo (393 tệp sạch), media --check, unit **375/375**, trình duyệt Edge **953/953**, artifact, quét |
+| `PW_BROWSER=firefox npm run test:browser` | **948/948** + **23/23** hồi quy nút Về đầu trang (có JS & tắt JS) |
+| `PW_BROWSER=webkit npm run test:browser` | **948/948** + **23/23** hồi quy nút Về đầu trang trên Windows |
 | `npm run drill` | ĐẠT: 11 kịch bản (thêm release chạy thử, status, backup-copy, retention, khôi phục sau mất ổ) (`dist/drill/<thời điểm>/drill.log`) |
-| GitHub Actions (Linux) | **XANH** trên `87eab9d` & `8142f84` (2026-12-18): ci node 24 + 26, Firefox, WebKit; workflow `link-check` success |
 
 ## Tích hợp thật
 
 | Dịch vụ | Trạng thái |
 |---|---|
-| GitHub (token, chỉ đọc) | PASS (2026-12-18): `npm run ops -- sync` 10/10 repo thật (issue, check-run, commit, PR, release, asset). Token còn thiếu quyền Dependabot alerts (R10) |
+| GitHub (token, chỉ đọc) | PASS (2026-12-19): `npm run ops -- sync` **13/13 repo thật** (issue, check-run, commit, PR, release, asset). Token còn thiếu quyền Dependabot alerts và quyền đọc 2 repo private (R10) |
 | GitHub App | NOT RUN: chỉ test luồng JWT bằng khóa tự sinh |
 | Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Từ Pha 1 kiểm chữ ký bằng JWKS: chưa thử lại với Google thật (R8). Chưa thử trên domain công khai |
-| GitHub Pages | PASS: live với 11 sản phẩm VI/EN + `/uses/` + RSS `/feed.xml`; bản mới nhất gh-pages `d7377e6` (2026-12-18, đợt 2 `56fa75b`, 288 tệp, `smoke --check-external` 594/594) |
+| GitHub Pages | PASS: live với **13 sản phẩm** VI/EN + `/changelog/` + `/uses/` + RSS `/feed.xml` + `Ctrl+K` + tối ưu hiệu năng (`smoke --check-external` **682/682**) |
 | GoatCounter | Mã đã gắn trên trang live (site `thanhlam`). NOT RUN: chưa đối chiếu số liệu trên bảng GoatCounter (cần chủ dự án đăng nhập) |
-| Bản tải thử (GitHub Releases) | PASS: 3 prerelease, tải lại khớp SHA-256. File chưa ký số |
+| Bản tải thử (GitHub Releases) | PASS: 5 prerelease (`Voice Studio`, `Motion Control Studio`, `Eclipse Ascension`, `HORIZON`, `Desktop Pet`), kiểm khớp SHA-256. File chưa ký số |
 
 ## Chưa kiểm trên thiết bị thật (NOT RUN)
 

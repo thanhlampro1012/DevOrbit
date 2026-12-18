@@ -117,7 +117,7 @@ describe('Q15 đo lường BẬT', () => {
 
   test('trang công khai có mã gửi + connect-src self; nút hành động gắn loại sự kiện', async () => {
     const page = await app.api('GET', '/p/happy/');
-    assert.match(page.text, /<body(?: class="tone-[a-z]+")? data-analytics="\/api\/public\/events" data-slug="happy">/);
+    assert.match(page.text, /<body[^>]* data-analytics="\/api\/public\/events" data-slug="happy">/);
     assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
     assert.match(page.text, /class="btn primary" data-ev="demo_click"/);
     assert.match(page.text, /class="share-btn" data-ev="share"/);

@@ -1,6 +1,6 @@
 # Trạng thái
 
-Cập nhật: 2026-12-18 (nâng cấp đợt 2 Public + Admin: main `56fa75b`, Pages gh-pages `d7377e6`; trước đó đợt 1 UI/UX `8142f84` → `5c38cd6`, Pha 7 + dọn dẹp `5264c07`, tách module Admin `d68e119`). **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (CSV: `templates/qa.csv`). Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), Python 3.13, Playwright 1.66, 0 dependency.
+Cập nhật: 2026-12-19 (đợt 3 Public + Admin 13 tab & tối ưu hiệu năng Public `2d7cede`, thêm **Voice Studio** & **Motion Control Studio** + cập nhật **Remote & Intern Finder v1.1** `4ae3a8e`, sửa nút Về đầu trang `#top` chuyển lên `<body id="top">`; trước đó đợt 2 `56fa75b` → `d7377e6`, đợt 1 `8142f84` → `5c38cd6`, Pha 7 `5264c07`). **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (CSV: `templates/qa.csv`). Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), Python 3.13, Playwright 1.66, 0 dependency.
 Test tự động chạy trên **dữ liệu giả lập + GitHub mock + SQLite cục bộ**. Tích hợp thật được ghi riêng ở mục "Tích hợp thật" bên dưới.
 Chủ dự án đã xác nhận đăng các mốc M10–M10.6 ("Đăng luôn"). Các mốc M0–M9 chưa được duyệt chính thức.
 
@@ -8,17 +8,18 @@ DevOrbit gồm hai phần: **(a)** website công khai tĩnh trên GitHub Pages (
 
 ## Lệnh chạy lại
 
-| Việc | Lệnh | Kết quả 2026-12-18 (sau dọn dẹp) |
+| Việc | Lệnh | Kết quả mới nhất (2026-12-19) |
 |---|---|---|
-| Unit + integration | `npm test` | 373/373 đạt (đợt 2: +1 test RSS `/feed.xml`, `/uses/`, Mission Log, Poster Credits, `site-profile.uses`; tách module Admin: +1; dọn dẹp: +2; Pha 1–7 đầy đủ) |
-| Ảnh WebP | `python scripts/media_variants.py --check` | `variants OK` (exit 0) |
-| Pipeline | `npm run ci` | lint 70 tệp → types (n/a, JS thuần) → quét bí mật repo (sạch, 356 tệp git theo dõi) → media variants OK → unit 373/373 → browser Edge 872/872 → build artifact (17 tệp) → quét: **CI ĐẠT** (`dist/ci/2026-12-18T09-14-06-530Z/ci.log`) |
-| Trình duyệt Firefox | `PW_BROWSER=firefox npm run test:browser` | 869/869 (sau nâng cấp đợt 2 `56fa75b`; Edge 872 — thêm 3 kiểm tra chỉ Chromium: clipboard, forced-colors) |
-| Trình duyệt WebKit (Windows) | `PW_BROWSER=webkit npm run test:browser` | 869/869 (sau nâng cấp đợt 2 `56fa75b`) |
+| Unit + integration | `npm test` | **375/375 đạt** (Pha 1–7, Đợt 2 RSS/`/uses/`, Đợt 3 `/changelog/`, `/search-index.json`, Case Study, QR nội tuyến, 3 tab Admin mới, sửa `<body id="top">`) |
+| Ảnh WebP | `python scripts/media_variants.py --check` | `variants OK` (71 ảnh JPG, 208 bản WebP) |
+| Pipeline | `npm run ci` | lint 73 tệp → types (n/a, JS thuần) → quét bí mật repo sạch (393 tệp) → media variants OK → unit **375/375** → browser Edge **953/953** → build artifact → quét: **CI ĐẠT** |
+| Trình duyệt Firefox | `PW_BROWSER=firefox npm run test:browser` | **948/948** (Đợt 3 + tối ưu hiệu năng Public) + **23/23** kiểm tra hồi quy nút Về đầu trang (có JS & tắt JS) |
+| Trình duyệt WebKit (Windows) | `PW_BROWSER=webkit npm run test:browser` | **948/948** (Đợt 3 + tối ưu hiệu năng Public) + **23/23** kiểm tra hồi quy nút Về đầu trang (có JS & tắt JS) |
+| Hiệu năng Public (CDP, DPR=2) | `perf_bench.py` (scratch) | Giảm **87.2%–97.8%** CPU nhàn rỗi (`taskMs` Mobile 866ms → 19.4ms, Desktop 790–1032ms → 84–101ms), `layouts` nhàn rỗi **0**, giảm **73–80% VRAM canvas**, tự ngủ sau 15s idle |
 | Diễn tập vận hành | `npm run drill` | **ĐẠT** (Pha 6): 11 kịch bản. Thêm: `release` chạy thử đủ 6 bước + `pushed:false`, `release --push` bị từ chối, `status` không cảnh báo backup/smoke, `backup-copy` SHA khớp + chạy lại không chép trùng + đích trong repo bị chặn, `prune --keep 2` (dry-run không xóa; giữ bản pre-restore/pre-migrate), mất ổ: xóa DB + `backups/` rồi khôi phục từ bản ngoài máy vào thư mục chưa tồn tại — a còn công khai, b vẫn gỡ, sổ gỡ có lại. Trước Pha 6: 6 kịch bản, 22 lệnh CLI thật (backup, migrate ↓↑, artifact, duyệt, deploy, smoke, gỡ, rollback bị chặn, rollback hợp lệ, restore không hồi sinh bản đã gỡ). Tạo 4 tệp backup. Pha 2: đạt với migration v8 ↓↑ |
-| CI GitHub Actions (Linux) | workflow `ci` | **XANH** trên `87eab9d` & `8142f84` (run `50259928721`, `50259594788`, 2026-12-18); đang chạy trên `56fa75b` (`50266459408`). Workflow `link-check` run 50150443665 success |
-| Kiểm link trang live | `node scripts/link-check.mjs --base https://thanhlampro1012.github.io/DevOrbit/` | **LINK ĐẠT** (chạy thật 2026-12-18): 30 trang trong sitemap, 16 link ngoài, hỏng 0, bị chặn 0. Workflow `link-check` trên GitHub: run 50150443665 **success** (2026-12-18) |
-| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> | gh-pages `d7377e6` (2026-12-18; nâng cấp đợt 2 `56fa75b`, 288 tệp): 11 sản phẩm VI/EN, Mission Log 2 cột, thẻ mobile gọn, Poster Credits, `/uses/`, RSS `/feed.xml` (VI/EN); `smoke --check-external` 594/594 |
+| Đồng bộ GitHub thật | `npm run ops -- sync` | **13/13 repo** thành công (`Voice_Studio`, `Motion_Control_Studio`, `remote-intern-finder` đã kết nối). Còn thiếu quyền `dependabot_alerts` và quyền đọc 2 repo private (R10) |
+| Kiểm link trang live | `node scripts/link-check.mjs --base https://thanhlampro1012.github.io/DevOrbit/` | `smoke --check-external` đạt **682/682** (0 link hỏng, 2026-12-19) |
+| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> | **13 sản phẩm** VI/EN (thêm Voice Studio `v0.9.8-rc.3`, Motion Control Studio `v1.1.0-rc.1`; cập nhật Remote & Intern Finder `v1.1`/`v1.0`), `/changelog/` (31 mục), `/uses/` 3 cột, `Ctrl+K`, Case Study, QR SVG nội tuyến, Lightbox strip + zoom 1:1, tối ưu hiệu năng Public |
 
 ## Bảng mốc
 
