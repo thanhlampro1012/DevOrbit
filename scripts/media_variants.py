@@ -32,7 +32,7 @@ def sources():
 
 def build():
     from PIL import Image
-    images = {}
+    images, heights = {}, {}
     for rel in sources():
         src = MEDIA / rel
         im = Image.open(src).convert('RGB')
@@ -45,7 +45,8 @@ def build():
             v = im if w == full else im.resize((w, round(im.height * w / full)), Image.LANCZOS)
             v.save(out, 'WEBP', quality=QUALITY, method=6)
         images[rel] = ws
-    manifest = {'base': BASE, 'quality': QUALITY, 'images': images}
+        heights[rel] = im.height
+    manifest = {'base': BASE, 'quality': QUALITY, 'images': images, 'heights': heights}
     (MEDIA / 'variants.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     return manifest
 
@@ -58,6 +59,9 @@ def check():
         if rel not in listed:
             errors.append(f'thiếu trong manifest: {rel}')
     for rel, ws in m['images'].items():
+        height = m.get('heights', {}).get(rel)
+        if type(height) is not int or height <= 0:
+            errors.append(f'thiếu chiều cao: {rel}')
         if not (MEDIA / rel).exists():
             errors.append(f'ảnh gốc không còn: {rel}')
         for w in ws:

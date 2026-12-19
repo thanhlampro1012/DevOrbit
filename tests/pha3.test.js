@@ -27,7 +27,8 @@ async function boot(dir, extra = {}) {
   const { server, close } = await start({ env: { ...ENV, ...extra }, dbFile, seed: true });
   const base = 'http://127.0.0.1:' + server.address().port;
   const api = async (method, path, { body, token, headers = {} } = {}) => {
-    const res = await fetch(base + path, { method, redirect: 'manual', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+    // Các bước build đồng bộ có thể vượt thời gian chờ của socket cũ khi CI chạy song song.
+    const res = await fetch(base + path, { method, redirect: 'manual', headers: { connection: 'close', 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
     const text = await res.text();
     let json = null; try { json = JSON.parse(text); } catch { /* html */ }
     return { status: res.status, json, text, headers: res.headers };
@@ -108,7 +109,8 @@ describe('Pha 3 · artifact đóng gói ảnh đã duyệt', () => {
   });
 
   test('gỡ sản phẩm B => artifact mới không còn ảnh nào của B', async () => {
-    await app.api('POST', `/api/admin/revisions/${(await app.published(b)).id}/withdraw`, { token: app.token });
+    const result = await app.api('POST', `/api/admin/revisions/${(await app.published(b)).id}/withdraw`, { token: app.token });
+    assert.equal(result.status, 200, result.text);
     const { dir: art } = buildArtifact({ dbFile: app.dbFile, env: env(), outDir: join(dir, 'arts') });
     const files = walk(join(art, 'site'));
     assert.ok(!files.includes('assets/covers/b.jpg'), 'không sót ảnh của sản phẩm đã gỡ');

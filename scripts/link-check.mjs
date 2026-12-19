@@ -16,7 +16,7 @@ export function extractLocs(xml) {
 }
 
 // Link ngoài công khai trên một trang HTML (href của thẻ <a data-ev=…> + data-video).
-export function extractExternal(html, pageUrl) {
+export function extractExternal(html, pageUrl, root = pageUrl) {
   const out = [];
   for (const m of String(html).matchAll(/<a\b[^>]*>/gi)) {
     const tag = m[0];
@@ -26,8 +26,9 @@ export function extractExternal(html, pageUrl) {
     if (ev && EXT_EV.test(ev) && href) out.push({ url: decode(href), kind: ev.replace(/_(click|start)$/, '') });
     if (video) out.push({ url: decode(video), kind: 'video' });
   }
-  const host = new URL(pageUrl).host;
-  return out.filter(l => { try { const u = new URL(l.url, pageUrl); l.url = u.href; return /^https?:$/.test(u.protocol) && u.host !== host; } catch { return false; } });
+  // Hai dự án Pages cùng hostname vẫn là hai site khác nhau.
+  const site = new URL(root);
+  return out.filter(l => { try { const u = new URL(l.url, pageUrl); l.url = u.href; return /^https?:$/.test(u.protocol) && (u.origin !== site.origin || !u.pathname.startsWith(site.pathname)); } catch { return false; } });
 }
 
 export function classify(status, error) {
@@ -69,7 +70,7 @@ export async function linkCheck({ base, fetchFn = globalThis.fetch, concurrency 
   if (sm.body && !locs.length) results.push({ url: root + 'sitemap.xml', kind: 'sitemap', status: sm.status, state: 'broken', error: 'sitemap không có <loc> nào' });
   const pages = await pool(locs.filter(u => u !== root), concurrency, async u => ({ u, r: await probe(fetchFn, u, { timeoutMs, wantBody: true }) }));
   const ext = new Map();
-  const collect = (html, from) => { for (const l of extractExternal(html || '', from)) if (!ext.has(l.url)) ext.set(l.url, { ...l, from }); };
+  const collect = (html, from) => { for (const l of extractExternal(html || '', from, root)) if (!ext.has(l.url)) ext.set(l.url, { ...l, from }); };
   collect(home.body, root);
   for (const { u, r } of pages) { add(u, 'page', r); collect(r.body, u); }
   const extList = [...ext.values()];

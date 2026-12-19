@@ -1,0 +1,92 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import subprocess
+import sys
+
+def finish_clip(source, target, ffmpeg):
+    # Locate the first frame whose title matches the settled demo. Skip startup and page navigation.
+    small = subprocess.check_output([ffmpeg, '-v', 'error', '-i', str(source), '-vf',
+        'fps=10,crop=310:170:0:160,scale=62:34', '-pix_fmt', 'gray', '-f', 'rawvideo', '-'])
+    frame_size = 62 * 34
+    frames = [small[i:i+frame_size] for i in range(0, len(small), frame_size)]
+    sample = frames[50]
+    def difference(frame):
+        return sum(abs(a-b) for a,b in zip(frame, sample)) / frame_size
+    start = next(i for i, frame in enumerate(frames) if difference(frame) < 5.0) / 10 + .16
+    print(target, start, flush=True)
+    subprocess.run([ffmpeg, '-v','error','-y','-ss',str(start),'-i',str(source),'-an','-c:v','libvpx-vp9',
+        '-row-mt','1','-threads','3','-speed','4','-crf','28','-b:v','0','-pix_fmt','yuv420p',str(target)],check=True)
+
+from urllib.parse import urlparse
+root=Path(sys.argv[1])
+base='https://thanhlampro1012.github.io/DevOrbit/'
+out=Path('apps/public/clips')
+out.mkdir(parents=True,exist_ok=True)
+guides={
+ 'night-bus-express':['80 km qua màn sương đêm','Đèo Bão Tuyết và cầu gãy','Biểu tượng Night Bus Express'],
+ 'voice-studio':['Chọn preset cho giọng nói','Hát cùng lời nhạc đồng bộ','Đổi giao diện sáng'],
+ 'desktop-pet':['Theo dõi tâm trạng thú cưng','Bắt đầu một phiên tập trung','Chọn trang phục và chủ đề'],
+ 'motion-control-studio':['Thử thao tác trong sân tập','Xem khung tay khi tập cử chỉ','Đổi bộ cử chỉ theo ngữ cảnh']
+}
+def serve(r):
+    if not r.request.url.startswith(base): return r.abort()
+    f=root/urlparse(r.request.url).path.removeprefix('/DevOrbit/')
+    if f.is_dir(): f=f/'index.html'
+    if f.is_file(): r.fulfill(path=f)
+    else: r.abort()
+
+with sync_playwright() as pw:
+    b=pw.chromium.launch(channel='msedge')
+    for slug in sys.argv[3:] or ['piewheel','happy-meal','studyos',*guides]:
+        ctx=b.new_context(viewport={'width':960,'height':540},color_scheme='dark',record_video_dir='dist/capture',record_video_size={'width':960,'height':540})
+        p=ctx.new_page()
+        p.route('**/*',serve)
+        p.set_default_timeout(5000)
+        p.goto(base+('p/'+slug+'/' if slug in guides else 'labs/'))
+        p.evaluate("""slug=>{
+          const lab=document.getElementById(slug), main=document.createElement('main');
+          const title=document.createElement('div'), caption=document.createElement('h2');
+          const brand=document.createElement('p');brand.className='eyebrow';
+          brand.textContent=lab?'DEVORBIT    /    MÔ PHỎNG':slug==='night-bus-express'?'DEVORBIT    /    ẢNH BÌA':'DEVORBIT    /    ẢNH GIAO DIỆN';
+          const name=document.createElement('h1');name.textContent=(lab?.querySelector('h2') || document.querySelector('h1')).textContent;
+          caption.id='caption';title.append(brand,name,caption);
+          const stage=lab?.querySelector('.lab-stage') || document.createElement('img');
+          stage.id='stage';
+          main.append(title,stage);document.body.replaceChildren(main);
+
+          // CSSOM dùng cho khung quay cục bộ.
+          const sheet=new CSSStyleSheet();
+          sheet.replaceSync('body{padding:0!important;background:#181f2d!important}body:after,body:before,html:before,html:after,h2:after{display:none!important}main{display:grid!important;grid-template-columns:310px 1fr;align-items:center;gap:24px;padding:0 32px!important;height:540px;margin:0!important;background:radial-gradient(ellipse at 90% 10%,#273e63,transparent 70%)}h1{font-size:43px;line-height:1.08;margin:15px 0 24px;color:#eef4ff}#caption{font-size:24px;line-height:1.4;color:#bddaff;opacity:1;transform:none}#stage{width:100%;height:470px;object-fit:contain;margin:0;border-radius:24px}button:focus{outline:3px solid #83befb}');
+          document.adoptedStyleSheets=[sheet];
+        }""",slug)
+        def say(s): p.locator('#caption').evaluate('(el,text)=>el.textContent=text',s)
+        def pause(ms=1200): p.wait_for_timeout(ms)
+        if slug in guides:
+            for i,s in enumerate(guides[slug],1):
+                say(s)
+                p.locator('#stage').evaluate('(el,url)=>{el.src=url;return el.decode()}',base+f'assets/screens/{slug}/{i:02}.jpg')
+                pause(3550)
+        elif slug=='piewheel':
+            say('Giữ ở tâm vòng để bắt đầu');pause()
+            for idx,label in [(0,'Kéo lên để viết hoa'),(1,'Sang phải để viết thường'),(2,'Kéo xuống để đảo chữ')]:
+                say(label)
+                p.hover('.pie-hub');p.mouse.down();pause(500)
+                pos=p.locator(f'[data-command="{idx}"]').bounding_box()
+                p.mouse.move(pos['x']+pos['width']/2,pos['y']+pos['height']/2,steps=14)
+                pause(850);p.mouse.up();pause(1500)
+        elif slug=='happy-meal':
+            say('Chọn món trong tầm 35.000 đồng');pause(1400)
+            p.click('#spin-meal');pause(3000)
+            say('Thử đổi ngân sách lên 50.000 đồng');p.select_option('#meal-budget','50');pause(1800)
+            say('Quay lại với nhiều lựa chọn hơn');p.click('#spin-meal');pause(4000)
+        else:
+            say('Bấm vào thẻ để lật');pause(1300)
+            for i in range(3):
+                p.click('#flashcard');say('Kiểm tra nghĩa của từ');pause(1650)
+                say('Đã nhớ? Chuyển sang thẻ kế' if i<2 else 'Hoàn thành bộ thẻ')
+                p.click('[data-rate="1"]');pause(1600)
+        video=p.video
+        ctx.close()
+        finish_clip(video.path(),out/(slug+'.webm'),sys.argv[2] if len(sys.argv)>2 else 'ffmpeg')
+        print(slug,(out/(slug+'.webm')).stat().st_size)
+    b.close()

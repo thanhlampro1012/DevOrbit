@@ -388,6 +388,8 @@ describe('CI: quét bí mật repo, link-check, workflow', () => {
     assert.equal(down.ok, false);
     assert.equal(classify(503), 'broken'); assert.equal(classify(301), 'ok'); assert.equal(classify(0, 'timeout'), 'broken');
     assert.deepEqual(extractExternal('<a data-ev="demo_click" href="/DevOrbit/noi-bo">x</a>', base), [], 'link nội bộ không tính là link ngoài');
+    const demo = '<a data-ev="demo_click" href="/MyDemo/">Mở</a><a data-ev="video_start" href="/DevOrbit/assets/clips/a.webm">Xem</a>';
+    assert.deepEqual(extractExternal(demo, base + 'p/a/', base), [{ kind: 'demo', url: 'https://owner.example.io/MyDemo/' }]);
   });
 
   test('workflow: ci.yml có quét bí mật, media --check, upload bằng chứng cho cả cross-browser; không deploy/push', () => {

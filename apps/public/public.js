@@ -101,7 +101,7 @@
       el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
       el.allowFullscreen = true;
       el.className = 'video-frame';
-    } else if (/^https:\/\//.test(src)) {
+    } else if (/^https:\/\//.test(src) || (src.startsWith(location.origin + '/') && src.includes('/assets/clips/'))) {
       el = document.createElement('video');
       el.src = src; el.controls = true; el.autoplay = true; el.preload = 'metadata';
       el.playsInline = true; // iPhone: phát ngay trong khung, không bật toàn màn hình
@@ -472,7 +472,8 @@
     quick.addEventListener('cancel', function (e) { e.preventDefault(); closeQuick(); });
     quick.addEventListener('close', function () {
       stopClip(quick.querySelector('video'));
-      if (quickTrigger) quickTrigger.focus({ preventScroll: true });
+      if (document.querySelector('.universe[open]')) document.querySelector('#star-pick').focus();
+      else if (quickTrigger) quickTrigger.focus({ preventScroll: true });
     });
     document.querySelectorAll('.quick-open').forEach(function (button) {
       var card = button.closest('.card'), link = card.querySelector('h3 a');
@@ -987,7 +988,7 @@
   // ---- Phím tắt: Ctrl+K mở tìm nhanh; "/" tới ô tìm danh mục (hoặc tìm nhanh trên trang khác); ←/→ sang sản phẩm kế ----
   root.classList.add('kbd-js');
   document.addEventListener('keydown', function (e) {
-    if (document.querySelector('.universe[open], .preview-dialog[open]')) return;
+    if (document.querySelector('.library[open], .universe[open], .preview-dialog[open]')) return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k' && openQuickSearch) {
       e.preventDefault(); openQuickSearch(); return;
     }

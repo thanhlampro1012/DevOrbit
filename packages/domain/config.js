@@ -15,10 +15,13 @@ export function loadMediaVariants(file) {
   const m = JSON.parse(readFileSync(file, 'utf8'));
   if (typeof m.base !== 'string' || !/^https:\/\/[^\s"'<>]+\/$/.test(m.base)) throw new Error('media/variants.json: base phải là URL https kết thúc bằng /');
   const images = new Map();
+  images.heights = new Map();
   for (const [rel, ws] of Object.entries(m.images || {})) {
     if (!/^[a-z0-9/_-]+\.jpg$/.test(rel) || !Array.isArray(ws) || !ws.length || ws.some((w, i) => !Number.isInteger(w) || w <= 0 || (i && w <= ws[i - 1])))
       throw new Error('media/variants.json: mục không hợp lệ ' + rel.slice(0, 60));
     images.set(m.base + rel, ws);
+    const height = m.heights?.[rel];
+    if (Number.isInteger(height) && height > 0) images.heights.set(m.base + rel, height);
   }
   images.base = m.base; // gốc URL media (Pha 3: ảnh dưới gốc này được đóng gói vào artifact)
   return images;

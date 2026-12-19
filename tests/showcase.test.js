@@ -671,7 +671,8 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
     const app = await boot();
     try {
       const a = (await app.create('du-an-a', { name: 'Dự án A', featured: true, platform: 'web', status: 'released', category: 'Công cụ', stack: ['TypeScript', 'React'],
-        changelog: [{ version: '1.2.0', date: '2026-12-18', notes: 'Bản cập nhật lớn.' }],
+        changelog: [{ version: '1.2.0', date: '2026-12-18', notes: 'Bản cập nhật lớn.' },
+          { version: '1.1.0', date: '2026-12-18', notes: 'Ra mắt & cải tiến.' }],
         en: { name: 'Project A', summary: 'English summary', changelog: ['Major update.'] } })).json.id;
       await app.create('nhap-rieng', { name: 'Bản nháp bí mật', platform: 'web' });
       assert.equal((await app.approve(a)).status, 201);
@@ -688,6 +689,19 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
       const feedEn = await app.api('GET', '/en/feed.xml');
       assert.equal(feedEn.status, 200);
       assert.match(feedEn.text, /Project A v1\.2\.0/);
+      const ids = xml => Array.from(xml.matchAll(/<guid [^>]+>([^<]+)<\/guid>/g), m => m[1]);
+      for (const prefix of ['', '/en']) {
+        const rss = await app.api('GET', prefix + '/p/du-an-a/feed.xml');
+        assert.equal(rss.status, 200);
+        assert.equal(new Set(ids(rss.text)).size, 2);
+        assert.deepEqual(ids(rss.text), ids(prefix ? feedEn.text : feedVi.text));
+        assert.equal((await app.api('GET', prefix + '/p/nhap-rieng/feed.xml')).status, 404);
+        for (const path of ['/labs/', '/devlog/']) {
+          const page = await app.api('GET', prefix + path);
+          assert.equal(page.status, 200);
+          assert.doesNotMatch(page.text, /Bản nháp bí mật|nhap-rieng/);
+        }
+      }
       assert.match(feedEn.text, /\/en\/p\/du-an-a\/#thay-doi/);
       const usesVi = await app.api('GET', '/uses/');
       assert.equal(usesVi.status, 200);

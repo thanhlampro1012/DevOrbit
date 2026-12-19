@@ -604,7 +604,7 @@ footer.site a { color:var(--fg); }
 
 /* Dòng giải thích cạnh logo: chỉ khi thanh trên đủ rộng (điện thoại giữ gọn logo + menu, không tràn) */
 .brand-sub { display:none; font-weight:500; font-size:.9rem; letter-spacing:0; color:var(--muted); }
-@media (min-width:760px) { .brand-sub { display:inline; margin-left:-4px; } }
+@media (min-width:1040px) { .brand-sub { display:inline; margin-left:-4px; } }
 /* Nổi bật có 2 sản phẩm ghim: cách nhau một nhịp, banner thứ hai đảo bên (ảnh trái, chữ phải) */
 .feature .card.poster + .card.poster { margin-top:clamp(28px,6vw,72px); }
 @media (min-width:860px) {

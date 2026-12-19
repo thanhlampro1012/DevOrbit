@@ -131,6 +131,8 @@ export function packStaticMedia(files, { base, mediaBase, mediaDir, resolver }) 
     const html = String(files.get(p));
     for (const mm of html.matchAll(/https:\/\/[^\s"'<>]+?\.(?:mp4|webm)(?=["'\s<>?#])/gi)) {
       const u = mm[0];
+      const prefix = base.replace(/\/+$/, '') + '/';
+      if (u.startsWith(prefix + 'assets/clips/') && files.has(u.slice(prefix.length))) continue;
       if (seen.has(u)) continue;
       seen.add(u);
       if (!isPinnedVideoUrl(u)) fail('video không ghim phiên bản (cần @<commit> hoặc GitHub Releases): ' + u);

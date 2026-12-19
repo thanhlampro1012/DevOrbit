@@ -16,10 +16,11 @@ import {
   projectPublic, releaseGate, scopeProgress, findCycle, normalize, esc as h, scanSecrets, cleanUrl, videoSourceOk, safeMarkdown
 } from '../../packages/domain/rules.js';
 import { packStaticMedia, gitMediaResolver } from '../../packages/domain/media-pack.js';
+import { hasClip } from './discovery.js';
 import { minifyAsset } from '../../packages/domain/minify.js';
 import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, relatedProducts, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
+import { renderCatalog, renderDiscovery, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, relatedProducts, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -35,7 +36,7 @@ const ADMIN_DIR = fileURLToPath(new URL('../admin/', import.meta.url));
 // Module của Admin (apps/admin/js/*.js) phục vụ tại /admin-js/<tên>.js — danh sách cố định lúc khởi động, không nhận đường dẫn tùy ý.
 const ADMIN_MODULES = Object.fromEntries(readdirSync(join(ADMIN_DIR, 'js')).filter(f => /^[a-z-]+\.js$/.test(f)).map(f => ['/admin-js/' + f, [join(ADMIN_DIR, 'js'), f]]));
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
-const PUBLIC_ASSETS = ['public.css', 'public.js', 'theme.js'];
+const PUBLIC_ASSETS = ['discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
 
 export function createApp(config, { dbFile, seed = true, adapter, linkChecker, mediaResolver } = {}) {
   setMediaVariants(config.mediaVariants); // ảnh WebP nhiều cỡ (null => chỉ ảnh gốc)
@@ -149,7 +150,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   const platformsWithItems = (pubs) => PLATFORM_KEYS.filter(k => pubs.some(p => p.platform === k));
   function sitemapXml(items) {
     const pubs = items.map(x => x.pub), base = config.publicBaseUrl;
-    const paths = ['/', '/changelog/', '/uses/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => pPath(p.slug))];
+    const paths = ['/', '/changelog/', '/uses/', '/labs/', '/devlog/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => pPath(p.slug))];
     const urls = LANGS.flatMap(l => paths.map(x => abs(base, langPath(l, x))));
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + urls.map(u => `<url><loc>${h(u)}</loc></url>`).join('\n') + '\n</urlset>\n';
@@ -184,6 +185,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       files.set(dir + 'uses/index.html', renderUses({ items: pubs, author: author(), base, profile: config.siteProfile, lang }));
       files.set(dir + 'search-index.json', renderSearchIndex({ items: pubs, base, lang, normalize }));
       files.set(dir + 'feed.xml', renderFeed({ items: pubs, author: author(), base, lang }));
+      for (const page of ['labs', 'devlog']) files.set(dir + page + '/index.html', renderDiscovery({ page, items: pubs, author: author(), base, profile: config.siteProfile, lang }));
+      for (const p of pubs) files.set(dir + 'p/' + p.slug + '/feed.xml', renderFeed({ product: p.slug, items: [p], author: author(), base, lang }));
       for (const k of platformsWithItems(pubs)) files.set(`${dir}c/${k}/index.html`, renderCatalog({ items: pubs, author: author(), base, cat: k, normalize, staticSite: true, profile: config.siteProfile, lang }));
       for (const x of items) files.set(`${dir}p/${x.pub.slug}/index.html`, detailPage(x, items, { staticSite: true, lang }));
       // Slug cũ đã duyệt: trang chuyển hướng (meta refresh + canonical), chỉ khi sản phẩm còn công khai.
@@ -196,6 +199,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     for (const f of PUBLIC_ASSETS) files.set(f, built[f]);
     files.set('sitemap.xml', sitemapXml(items));
     files.set('robots.txt', robotsTxt());
+    for (const p of pubs.filter(hasClip)) {
+      const name = p.slug + '.webm';
+      files.set('assets/clips/' + name, readFileSync(join(PUBLIC_DIR, 'clips', name)));
+    }
     const media = finishStatic(files);
     const manifest = {
       generatedAt: nowIso(), base, media,
@@ -1567,6 +1574,15 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     }
     publicHtml(res, 200, detailPage(live, items, { lang }));
   };
+  route('GET', '/assets/clips/:file', (req, res, ctx) => {
+    const file = ctx.params.file;
+    const item = publishedItems().find(x => file === x.pub.slug + '.webm' && hasClip(x.pub));
+    if (!item) { res.writeHead(404); return res.end(); }
+    const clip = staticFile(join(PUBLIC_DIR, 'clips', file));
+    if (!clip) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'video/webm', 'Content-Length': clip.body.length, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+    res.end(clip.body);
+  });
   const usesPage = lang => (req, res) => {
     const items = publishedItems().map(x => x.pub);
     publicHtml(res, 200, renderUses({ items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
@@ -1580,10 +1596,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' });
     res.end(renderSearchIndex({ items, base: config.publicBaseUrl, lang, normalize }));
   };
-  const feedPage = lang => (req, res) => {
+  const feedPage = lang => (req, res, ctx) => {
+    const product = ctx.params?.slug;
     const items = publishedItems().map(x => x.pub);
+    if (product && !items.some(p => p.slug === product)) return publicHtml(res, 404, render404(config.publicBaseUrl, lang));
     res.writeHead(200, { 'Content-Type': 'application/rss+xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' });
-    res.end(renderFeed({ items, author: author(), base: config.publicBaseUrl, lang }));
+    res.end(renderFeed({ product, items, author: author(), base: config.publicBaseUrl, lang }));
   };
   for (const lang of LANGS) {
     const pre = langPath(lang, '');
@@ -1595,6 +1613,11 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     route('GET', pre + '/uses', (req, res) => { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/uses/')), 'Cache-Control': 'public, max-age=300' }); res.end(); });
     route('GET', pre + '/search-index.json', searchIndexPage(lang));
     route('GET', pre + '/feed.xml', feedPage(lang));
+    route('GET', pre + '/p/:slug/feed.xml', feedPage(lang));
+    for (const page of ['labs', 'devlog']) route('GET', pre + '/' + page + '/', (req, res) => {
+      const items = publishedItems().map(x => x.pub);
+      publicHtml(res, 200, renderDiscovery({ page, items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
+    });
     route('GET', pre + '/c/:cat', categoryPage(lang));
     route('GET', pre + '/c/:cat/', categoryPage(lang));
     route('GET', pre + '/p/:slug/', productPage(lang));
@@ -1714,6 +1737,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
         const STATIC = {
           '/admin': [ADMIN_DIR, 'index.html'], '/admin/': [ADMIN_DIR, 'index.html'],
           '/app.js': [ADMIN_DIR, 'app.js'], '/app.css': [ADMIN_DIR, 'app.css'], '/admin-theme.js': [ADMIN_DIR, 'theme.js'], ...ADMIN_MODULES,
+          '/discovery.css': [PUBLIC_DIR, 'discovery.css'], '/discovery.js': [PUBLIC_DIR, 'discovery.js'],
           '/public.js': [PUBLIC_DIR, 'public.js'], '/theme.js': [PUBLIC_DIR, 'theme.js'], '/public.css': [PUBLIC_DIR, 'public.css']
         };
         if (method === 'GET' && STATIC[path]) {

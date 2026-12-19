@@ -215,6 +215,113 @@ def run_lightbox_video(browser):
     check('GPC bật => không gửi sự kiện', not sent)
     ctx.close()
 
+def run_discovery(browser):
+    ctx = new_ctx(browser, viewport={'width': 390, 'height': 844}, reduced_motion='reduce', color_scheme='dark')
+    page = ctx.new_page()
+    page.set_default_timeout(6500)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(BASE + '/')
+    check('Lần đầu không hiện tin cũ', page.locator('.news-open').count() == 0)
+    # Trang có thể không tràn ngang nhưng nút trong header vẫn bị cắt.
+    header_hits = """() => [...document.querySelectorAll('header.site .bar :is(a, button)')].filter(el => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || getComputedStyle(el).visibility === 'hidden') return false;
+        return r.left < 0 || r.right > innerWidth ||
+            !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }).map(el => el.className || el.textContent)"""
+    for width in (760, 768, 800, 820, 850, 900, 901, 920, 960, 1024, 1040):
+        page.set_viewport_size({'width': width, 'height': 844})
+        missing = page.evaluate(header_hits)
+        check(f'Header @{width} bấm được mọi nút', not missing, str(missing))
+    page.set_viewport_size({'width': 320, 'height': 720})
+    page.evaluate('window.scrollTo(0, 600)')
+    page.wait_for_selector('header.site.scrolled')
+    check('Thư viện 320px không bị cắt sau cuộn', not page.evaluate(header_hits) and
+          page.locator('.site-nav').evaluate('e => e.scrollWidth <= e.clientWidth + 1'))
+    page.get_by_role('button', name='Đã lưu', exact=True).click()
+    check('Nút sao mở thư viện ở 320px', page.is_visible('.library'))
+    page.keyboard.press('Escape')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.evaluate('window.scrollTo(0,0)')
+    page.click('.hero-go')
+    page.click('.lib-open')
+    check('Mở Đã lưu sau khi cuộn', page.locator('.library').is_visible())
+    page.keyboard.press('Escape')
+    page.click('.catalog-links button')
+    check('Chọn ngẫu nhiên mở xem nhanh', page.locator('.preview-dialog').is_visible())
+    page.keyboard.press('Escape')
+    page.click('.poster .save-star')
+    page.goto(BASE + '/en/p/happy-meal/')
+    check('Đã lưu đồng bộ VI và EN', page.locator('.p-hero .save-star').get_attribute('aria-pressed') == 'true')
+    page.click('.lib-open')
+    check('Có mục đã lưu', 'Happy Meal' in page.inner_text('.lib-results'))
+    page.click('[data-list="recent"]')
+    check('Gần đây có trang đã xem', 'Happy Meal' in page.inner_text('.lib-results'))
+    page.keyboard.press('Escape')
+    page.evaluate("""() => {
+        const key = 'devorbit.library.v1', s = JSON.parse(localStorage.getItem(key));
+        s.read = []; localStorage.setItem(key, JSON.stringify(s));
+    }""")
+    page.goto(BASE + '/')
+    page.click('.news-open')
+    check('Có bản mới chưa đọc', page.locator('.lib-row').count() > 0)
+    page.click('.lib-row .st-pill')
+    page.reload()
+    check('Xác nhận đã đọc còn hiệu lực', page.locator('.news-open').count() == 0)
+    page.goto(BASE + '/labs/')
+    page.select_option('#meal-budget', '35')
+    page.click('#spin-meal')
+    check('Quay chọn món đúng ngân sách', page.inner_text('#dish-out').endswith(('20.000 ₫', '30.000 ₫', '35.000 ₫')))
+    page.click('#signal-start')
+    page.click('#signal-start')
+    check('Labs nhận diện bấm sớm', 'sớm' in page.inner_text('#signal-out'))
+    page_checks(page, '/labs/', 'dark')
+    page.goto(BASE + '/changelog/#vote')
+    page.check('input[name="idea"][value="signal"]')
+    page.reload()
+    check('Phiếu lưu trên máy', page.is_checked('input[name="idea"][value="signal"]'))
+    page.check('input[name="idea"][value="happy-meal"]')
+    check('Đã thông báo ghi nhận lựa chọn', bool(page.inner_text('.feedback [role=status]')))
+    page.click('.lib-open')
+    page.click('.library summary')
+    page.click('[data-clear-library]')
+    page.keyboard.press('Escape')
+    check('Xóa phiếu cũng xóa thông báo', not page.locator('.feedback input:checked').count()
+          and not page.inner_text('.feedback [role=status]'))
+    page.goto(BASE + '/')
+    page.click('.lib-open')
+    page.click('.library summary')
+    page.click('[data-clear-library]')
+    page.keyboard.press('Escape')
+    page.click('.poster .save-star')
+    page.click('.lib-open')
+    check('Không báo đã xóa khi vừa lưu lại', not page.inner_text('.lib-status') and page.locator('.lib-row').count() == 1)
+    page.keyboard.press('Escape')
+    page.goto(BASE + '/devlog/')
+    page_checks(page, '/devlog/', 'dark')
+    check('Devlog không lộ nháp', 'Bí mật chưa duyệt' not in page.content())
+    page.click('.lib-open')
+    page.click('.library summary')
+    page.click('[data-clear-library]')
+    check('Xóa dữ liệu lưu', not page.locator('.lib-row').count())
+    check('Discovery không lỗi JS', not errors, str(errors))
+    # Mô phỏng script demo chưa tải. Vẫn dành chỗ, không cho tương tác sớm.
+    page.route('**/discovery.js*', lambda r: r.abort())
+    page.goto(BASE + '/labs/')
+    check('Labs giữ chỗ khi chờ script', page.locator('.lab-stage').first.evaluate(
+        "e => e.hidden && e.offsetHeight >= 300 && getComputedStyle(e).visibility === 'hidden'"))
+    nojs = new_ctx(browser, java_script_enabled=False)
+    fallback = nojs.new_page()
+    fallback.goto(BASE + '/changelog/')
+    fallback.click('.feedback summary')
+    check('Tắt JS có hướng dẫn thay cho ô nhập', not fallback.is_visible('.feedback textarea')
+          and 'JavaScript' in fallback.inner_text('.feedback'))
+    fallback.goto(BASE + '/labs/')
+    check('Tắt JS không để lại vùng trống demo', not fallback.locator('.lab-stage:visible').count())
+    nojs.close()
+    ctx.close()
+
 def run_showcase_ux(browser):
     # M9.5: tìm tức thì, phím tắt, mục lục dính, nút chính dính đáy, trước/tiếp theo
     VIS = "[...document.querySelectorAll('.grid:not(.one) > .card')].filter(c => !c.hidden).length"
@@ -923,7 +1030,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_studio_race, run_two_sessions, run_google_login]:
+            for step in [run_public, run_discovery, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_studio_race, run_two_sessions, run_google_login]:
                 if os.environ.get('PW_ONLY') and step.__name__ not in os.environ['PW_ONLY'].split(','): continue  # chạy riêng bước khi sửa lỗi; CI luôn chạy đủ
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])

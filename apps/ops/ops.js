@@ -15,7 +15,8 @@ import { migrations, migrate } from '../../packages/domain/schema.js';
 import { scanSecrets } from '../../packages/domain/rules.js';
 import { createApp, dbLockPath, withdrawLedgerPath } from '../api/server.js';
 import { loadConfig } from '../../packages/domain/config.js';
-import { IMAGE_MIME, sniffImage } from '../../packages/domain/media-pack.js';
+import { IMAGE_MIME, sniffImage, sniffVideo } from '../../packages/domain/media-pack.js';
+import { clipSlugs } from '../api/discovery.js';
 import { createHttpLinkChecker } from '../../packages/domain/adapters.js';
 import { fileURLToPath } from 'node:url';
 import { logEvent } from '../../packages/domain/logger.js';
@@ -258,6 +259,12 @@ export function scanArtifactFiles(files) {
     if (/\.map$/.test(path)) problems.push(`${path}: source map`);
     if (!TEXT_FILE.test(path)) {
       const e = (path.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+      if (clipSlugs.some(slug => path === 'assets/clips/' + slug + '.webm')) {
+        const source = new URL('../public/' + path.slice('assets/'.length), import.meta.url);
+        if (sniffVideo(Buffer.from(content)) !== 'video/webm' || !Buffer.from(content).equals(readFileSync(source)))
+          problems.push(path + ': video không khớp bản ghi public');
+        continue;
+      }
       if (!path.startsWith('assets/') || !IMAGE_MIME[e]) problems.push(`${path}: loại tệp không được phép trong artifact`);
       else if (sniffImage(Buffer.from(content)) !== IMAGE_MIME[e]) problems.push(`${path}: nội dung không phải ảnh ${e}`);
       continue;
@@ -277,15 +284,21 @@ export function buildArtifact({ dbFile, env = {}, outDir = 'dist/artifacts' }) {
   const problems = scanArtifactFiles(out.files);
   if (problems.length) fail('Quét artifact thất bại: ' + problems.slice(0, 5).join('; '));
   const id = `site-${stamp()}-${rid()}`;
-  const dir = join(outDir, id), tmp = dir + '.tmp';
+  // Windows có thể khóa thư mục khi quét media. Dùng ID độc quyền và ghi manifest cuối cùng.
+  const dir = join(outDir, id), tmp = process.platform === 'win32' ? dir : dir + '.tmp';
+  mkdirSync(outDir, { recursive: true });
+  mkdirSync(tmp);
   try {
     for (const [p, c] of out.files) { const full = join(tmp, 'site', p); mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, c); }
     const meta = { kind: 'devorbit-artifact', id, createdAt: new Date().toISOString(), base: out.manifest.base, products: out.manifest.products,
       media: out.manifest.media,
       files: out.manifest.files.concat([{ path: 'manifest.json', bytes: Buffer.byteLength(out.files.get('manifest.json')), sha256: sha256(out.files.get('manifest.json')) }]),
       scan: { ok: true, rules: ['secrets/bait', 'source map', 'preview', 'admin API'] }, approved: false };
+    for (const file of meta.files) {
+      if (sha256(readFileSync(join(tmp, 'site', file.path))) !== file.sha256) fail('Ghi artifact sai checksum: ' + file.path);
+    }
     writeFileSync(join(tmp, 'artifact.json'), JSON.stringify(meta, null, 1) + '\n');
-    renameSync(tmp, dir);
+    if (tmp !== dir) renameSync(tmp, dir);
   } catch (e) { rmSync(tmp, { recursive: true, force: true }); throw e; }
   log(join(outDir, 'artifact-log.jsonl'), { action: 'build', id, products: out.manifest.products.map(p => p.slug), files: out.manifest.files.length + 1 });
   return { id, dir };
