@@ -457,6 +457,123 @@
   // Ảnh bìa của ĐÚNG thẻ được bấm mang tên "cover" => bay/phóng thành ảnh bìa trang chi tiết.
   // Tên phải duy nhất trên trang (thẻ nổi bật và thẻ trong lưới cùng sản phẩm), nên chỉ gán lúc bấm.
   function coverOf(card) { return card && card.querySelector('.media img'); }
+  // Xem nhanh dùng chung một hộp thoại. Chỉ tải clip sau khi người xem dừng chuột.
+  var quick = document.querySelector('.preview-dialog');
+  if (quick && quick.showModal) {
+    var stopClip = function (video) {
+      if (!video) return;
+      video.pause(); video.removeAttribute('src'); video.load(); video.remove();
+    };
+    var closeQuick = function () { quick.close(); };
+    quick.querySelector('.preview-close').addEventListener('click', closeQuick);
+    quick.addEventListener('click', function (e) { if (e.target === quick) closeQuick(); });
+    quick.addEventListener('close', function () { stopClip(quick.querySelector('video')); });
+    document.querySelectorAll('.quick-open').forEach(function (button) {
+      var card = button.closest('.card'), link = card.querySelector('h3 a');
+      var clip = button.dataset.clip, hoverTimer, playing;
+      var stop = function () { clearTimeout(hoverTimer); stopClip(playing); playing = null; };
+      button.hidden = false;
+      if (clip && !still && !(navigator.connection && navigator.connection.saveData) && matchMedia('(hover:hover) and (pointer:fine)').matches) {
+        card.addEventListener('pointerenter', function (e) {
+          if (e.pointerType === 'touch' || quick.open) return;
+          stop();
+          hoverTimer = setTimeout(function () {
+            var v = document.createElement('video');
+            v.muted = true; v.playsInline = true; v.src = clip;
+            v.setAttribute('aria-hidden', 'true');
+            v.addEventListener('playing', function () { v.classList.add('playing'); });
+            v.addEventListener('ended', stop);
+            playing = v; card.querySelector('.media').appendChild(v);
+            v.play().catch(function () { if (playing === v) stop(); });
+            hoverTimer = setTimeout(stop, 10000);
+          }, 400);
+        });
+        card.addEventListener('pointerleave', stop);
+        document.addEventListener('visibilitychange', stop);
+      }
+      button.addEventListener('click', function () {
+        stop();
+        var art = quick.querySelector('.preview-art'), cover = coverOf(card);
+        art.replaceChildren();
+        if (cover) art.appendChild(cover.closest('picture') ? cover.closest('picture').cloneNode(true) : cover.cloneNode(true));
+        if (clip) {
+          var v = document.createElement('video');
+          v.preload = 'none'; v.playsInline = true; v.controls = true;
+          v.setAttribute('aria-label', link.textContent);
+          if (cover) v.poster = cover.currentSrc || cover.src;
+          v.src = clip; art.appendChild(v);
+          v.addEventListener('error', function () { v.remove(); });
+        }
+        quick.querySelector('h2').textContent = link.textContent;
+        quick.querySelector('.eyebrow').textContent = button.dataset.info;
+        quick.querySelector('.preview-summary').textContent = card.querySelector('.card-sum, .poster-sum').textContent;
+        quick.querySelector('a').href = link.href;
+        var list = quick.querySelector('ul'); list.replaceChildren();
+        JSON.parse(button.dataset.highlights).forEach(function (text) {
+          var li = document.createElement('li'); li.textContent = text; list.appendChild(li);
+        });
+        quick.showModal(); quick.scrollTop = 0;
+      });
+    });
+  }
+
+  // Bản đồ có cả bộ chọn tên để dùng trên màn hình nhỏ và bằng bàn phím.
+  var universe = document.querySelector('.universe');
+  if (universe && universe.showModal) {
+    var launch = document.querySelector('.universe-open'), pick = universe.querySelector('select');
+    var map = universe.querySelector('.star-map'), nodes = [], ownsScreen = false;
+    var selectPlanet = function () {
+      var opt = pick.options[pick.selectedIndex], img = universe.querySelector('img');
+      nodes.forEach(function (node, i) { node.setAttribute('aria-pressed', String(i === pick.selectedIndex)); });
+      universe.querySelector('h2').textContent = opt.text;
+      universe.querySelector('.eyebrow').textContent = opt.dataset.info;
+      universe.querySelector('.preview-summary').textContent = opt.dataset.summary;
+      universe.querySelector('a').href = opt.value;
+      img.hidden = !opt.dataset.cover;
+      if (opt.dataset.cover) img.src = opt.dataset.cover;
+    };
+    var layoutMap = function () {
+      if (nodes.length) return;
+      [0, 1, 2].forEach(function (r) {
+        var ring = document.createElement('div'); ring.className = 'star-ring';
+        map.appendChild(ring);
+        var options = pick.querySelectorAll('[data-ring="' + r + '"]');
+        options.forEach(function (opt, i) {
+          var node = document.createElement('button');
+          node.type = 'button'; node.className = 'star-node pf-' + opt.dataset.platform;
+          node.title = opt.text; node.setAttribute('aria-label', opt.text);
+          var angle = 2 * Math.PI * i / options.length + r * .57;
+          node.style.left = (50 + 50 * Math.cos(angle)) + '%';
+          node.style.top = (50 + 50 * Math.sin(angle)) + '%';
+          node.addEventListener('click', function () { pick.selectedIndex = opt.index; selectPlanet(); });
+          ring.appendChild(node); nodes.push(node);
+        });
+      });
+    };
+    pick.addEventListener('change', selectPlanet);
+    launch.hidden = false;
+    launch.addEventListener('click', function () {
+      layoutMap(); selectPlanet();
+      universe.showModal(); universe.scrollTop = 0;
+      // Hộp thoại vẫn phủ màn hình khi trình duyệt từ chối fullscreen.
+      if (!document.fullscreenElement && document.fullscreenEnabled && root.requestFullscreen) {
+        root.requestFullscreen().then(function () {
+          ownsScreen = true;
+          if (!universe.open) leaveScreen();
+        }).catch(function () {});
+      }
+    });
+    var leaveScreen = function () {
+      if (ownsScreen && document.fullscreenElement === root) document.exitFullscreen().catch(function () {});
+      ownsScreen = false;
+    };
+    universe.querySelector('.preview-close').addEventListener('click', function () { universe.close(); });
+    universe.addEventListener('close', leaveScreen);
+    document.addEventListener('fullscreenchange', function () {
+      if (ownsScreen && !document.fullscreenElement && universe.open) universe.close();
+    });
+  }
+
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('.card h3 a');
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -488,6 +605,7 @@
     var tools = document.querySelector('.catalog-tools');
     var stBtns = tools ? Array.prototype.slice.call(tools.querySelectorAll('.st-pill[data-st]')) : [];
     var sortSel = document.getElementById('cat-sort');
+    var needSel = document.getElementById('cat-need');
     var activeStatus = '';
     var cardMeta = function (c) { var a = c.querySelector('h3 > a'); return a ? a.dataset : {}; };
     var update = function () {
@@ -506,20 +624,23 @@
         var m = cardMeta(c);
         var matchQ = !q || c.getAttribute('data-k').indexOf(q) >= 0;
         var matchSt = !activeStatus || m.st === activeStatus;
-        var on = matchQ && matchSt;
+        var on = matchQ && matchSt && (!needSel || !needSel.value || m.need === needSel.value);
         c.hidden = !on;
         if (on) n++;
       });
-      if (gridEl) gridEl.classList.toggle('flat', n < cards.length || sortMode !== 'default'); // đang lọc/sắp xếp => lưới đều, mặc định => bento
+      if (gridEl) gridEl.classList.toggle('flat', !!(q || activeStatus || (needSel && needSel.value)) || sortMode !== 'default');
       if (count) count.textContent = n + ' / ' + count.getAttribute('data-total') + ' ' + (count.getAttribute('data-unit') || 'sản phẩm');
       if (empty) empty.hidden = n > 0;
       syncMaxScroll();
       var u = new URL(location.href);
       if (raw) u.searchParams.set('q', raw); else u.searchParams.delete('q');
+      if (needSel && needSel.value) u.searchParams.set('need', needSel.value); else u.searchParams.delete('need');
       if (u.href !== location.href) history.replaceState(history.state, '', u);
       // Chuyển nền tảng vẫn giữ từ khóa đang tìm
       Array.prototype.forEach.call(filterLinks, function (a) {
-        var l = new URL(a.href); if (raw) l.searchParams.set('q', raw); else l.searchParams.delete('q'); a.href = l.href;
+        var l = new URL(a.href); if (raw) l.searchParams.set('q', raw); else l.searchParams.delete('q');
+        if (needSel && needSel.value) l.searchParams.set('need', needSel.value); else l.searchParams.delete('need');
+        a.href = l.href;
       });
     };
     // Thẻ trượt về chỗ mới thay vì nhảy cóc (View Transition trong trang; không hỗ trợ / giảm chuyển động => đổi ngay)
@@ -563,6 +684,7 @@
       e.preventDefault(); input.value = ''; activeStatus = '';
       stBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-st') === '')); });
       if (sortSel) sortSel.value = 'default';
+      if (needSel) needSel.value = '';
       now(); input.focus();
     });
     if (tools) {
@@ -575,6 +697,7 @@
         });
       });
       if (sortSel) sortSel.addEventListener('change', function () { now(); });
+      if (needSel) needSel.addEventListener('change', function () { now(); });
     }
     // Chip "Công nghệ đã dùng" => nút lọc (chỉ khi có JS; tắt JS chip là chữ thường, không thành nút vô tác dụng)
     Array.prototype.forEach.call(document.querySelectorAll('.about .chips li[data-q]'), function (li) {
@@ -595,7 +718,11 @@
     if (hint && chips.length) hint.hidden = false;
     var q0 = new URLSearchParams(location.search).get('q');
     if (q0 && !input.value) input.value = q0.slice(0, 80);
-    if (input.value) update();
+    if (needSel) {
+      needSel.value = new URLSearchParams(location.search).get('need') || '';
+      if (needSel.selectedIndex < 0) needSel.value = '';
+    }
+    if (input.value || (needSel && needSel.value)) update();
     sync();
   }
 
@@ -727,6 +854,7 @@
   // ---- Phím tắt: Ctrl+K mở tìm nhanh; "/" tới ô tìm danh mục (hoặc tìm nhanh trên trang khác); ←/→ sang sản phẩm kế ----
   root.classList.add('kbd-js');
   document.addEventListener('keydown', function (e) {
+    if (document.querySelector('.universe[open], .preview-dialog[open]')) return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k' && openQuickSearch) {
       e.preventDefault(); openQuickSearch(); return;
     }
@@ -758,16 +886,22 @@
   if (clTools) {
     clTools.hidden = false;
     var clPf = '', clSel = document.getElementById('cl-prod');
+    var versions = document.getElementById('cl-versions'), result = document.querySelector('.cl-result');
     var clBtns = Array.prototype.slice.call(clTools.querySelectorAll('.st-pill[data-pf]'));
     var clItems = Array.prototype.slice.call(document.querySelectorAll('.cl-item'));
     var clGroups = Array.prototype.slice.call(document.querySelectorAll('.cl-group'));
     var applyCl = function () {
       var prod = clSel ? clSel.value : '';
+      var total = 0;
       clItems.forEach(function (li) {
         var ok = (!clPf || li.getAttribute('data-pf') === clPf) && (!prod || li.getAttribute('data-slug') === prod);
-        li.hidden = !ok;
+        li.hidden = !ok || (versions && versions.checked && !li.hasAttribute('data-versioned'));
+        if (!li.hidden) total++;
       });
       clGroups.forEach(function (g) { g.hidden = !g.querySelector('.cl-item:not([hidden])'); });
+      result.hidden = total === clItems.length;
+      result.textContent = total ? total + ' / ' + clItems.length : result.dataset.empty;
+      syncMaxScroll();
     };
     clBtns.forEach(function (b) {
       b.addEventListener('click', function () {
@@ -777,6 +911,8 @@
       });
     });
     if (clSel) clSel.addEventListener('change', applyCl);
+    if (versions) versions.addEventListener('change', applyCl);
+    applyCl();
   }
 
   // ---- Trang chi tiết: tự nhận diện hệ điều hành cho Launch Console khi sản phẩm có nhiều nền tảng ----

@@ -384,6 +384,32 @@ test('mục phụ (yêu cầu máy, thay đổi phiên bản) gập trong detail
   assert.doesNotMatch(t, /class="toc"/); // chỉ 1 mục chính (Giới thiệu) => không cần mục lục
 });
 
+test('khám phá sản phẩm: clip trực tiếp, lộ trình và timeline chỉ dùng bản công khai', async () => {
+  const { renderCatalog, renderChangelog, relatedProducts } = await import('../apps/api/public-site.js');
+  const { normalize } = await import('../packages/domain/rules.js');
+  const base = 'https://me.github.io/DevOrbit/';
+  const row = (slug, extra = {}) => ({ slug, name: slug, category: 'Game', summary: 'Game', body: 'B',
+    platform: 'game', state: 'published', approved: true, sample: false, ...extra });
+  const items = projectPublic([
+    row('alpha', { status: 'beta', video: 'https://cdn.example.org/demo.mp4', features: ['A & "B"'],
+      changelog: [{ version: '1.0', date: '2026-12-01', notes: 'First' }] }),
+    row('beta', { video: 'abcdefghijk', changelog: [{ date: '2026-12-02', notes: 'Second' }] }),
+    row('gamma'), row('delta'), row('studyos', { platform: 'web' }), row('private', { approved: false })
+  ], ['cdn.example.org']);
+  const options = { base, items, normalize, lang: 'en', staticSite: true };
+  const home = renderCatalog(options), log = renderChangelog(options);
+  assert.match(home, /data-clip="https:\/\/cdn\.example\.org\/demo\.mp4"/);
+  assert.doesNotMatch(home, /<video|data-clip="youtube:|\/p\/private\//);
+  assert.match(home, /id="cat-need".*value="learn">Learning/);
+  assert.match(home, /\/DevOrbit\/en\/changelog\/#roadmap/);
+  assert.equal((home.match(/data-ring="/g) || []).length, 5);
+  assert.match(log, /id="timeline"[\s\S]*Second[\s\S]*First[\s\S]*id="roadmap"/);
+  assert.equal((log.match(/data-versioned/g) || []).length, 1);
+  assert.doesNotMatch(log, /\/p\/private\//);
+  const [a, b, c, d] = items;
+  assert.deepEqual(relatedProducts(a, items, b, c), [d]);
+});
+
 test('bento lấp kín hàng (6 cột: lớn = 3, nhỏ = 2); banner Nổi bật kiểu poster vẫn là thẻ bấm được', async () => {
   const { bentoSizes, renderCatalog } = await import('../apps/api/public-site.js');
   const { normalize } = await import('../packages/domain/rules.js');

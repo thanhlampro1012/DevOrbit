@@ -19,7 +19,7 @@ import { packStaticMedia, gitMediaResolver } from '../../packages/domain/media-p
 import { minifyAsset } from '../../packages/domain/minify.js';
 import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
+import { renderCatalog, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, relatedProducts, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -160,10 +160,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   const analyticsEndpoint = (staticSite) => !config.analyticsEnabled ? null
     : config.analyticsEndpoint || (staticSite ? null : '/api/public/events');
   function detailPage(x, items, { staticSite = false, lang = 'vi' } = {}) {
-    const related = items.map(i => i.pub).filter(p => p.slug !== x.pub.slug && p.platform === x.pub.platform && p.status === 'released').slice(0, 3);
     // Trước / tiếp theo theo đúng thứ tự trang chủ, quay vòng (chỉ khi có từ 2 sản phẩm).
     const order = catalogOrder(items.map(i => i.pub)), i = order.findIndex(p => p.slug === x.pub.slug), n = order.length;
     const nav = n > 1 && i >= 0 ? { prev: order[(i - 1 + n) % n], next: order[(i + 1) % n] } : {};
+    const related = relatedProducts(x.pub, order, nav.prev, nav.next);
     return renderDetail({ pub: x.pub, downloads: x.downloads, related, ...nav, base: config.publicBaseUrl, author: author(), rev: x.rev, analyticsEndpoint: analyticsEndpoint(staticSite), lang, profile: config.siteProfile, allItems: items.map(i => i.pub) });
   }
   function buildStaticSite() {
