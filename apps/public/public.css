@@ -603,7 +603,7 @@ footer.site a { color:var(--fg); }
 }
 
 /* Dòng giải thích cạnh logo: chỉ khi thanh trên đủ rộng (điện thoại giữ gọn logo + menu, không tràn) */
-.brand-sub { display:none; font-weight:500; font-size:.9rem; letter-spacing:0; color:var(--muted); }
+.brand-sub { display:none; min-width:0; overflow:hidden; text-overflow:ellipsis; font-weight:500; font-size:.9rem; letter-spacing:0; color:var(--muted); }
 @media (min-width:1040px) { .brand-sub { display:inline; margin-left:-4px; } }
 /* Nổi bật có 2 sản phẩm ghim: cách nhau một nhịp, banner thứ hai đảo bên (ảnh trái, chữ phải) */
 .feature .card.poster + .card.poster { margin-top:clamp(28px,6vw,72px); }
@@ -619,6 +619,11 @@ footer.site a { color:var(--fg); }
 /* Thanh trên điện thoại: logo + Sản phẩm + GitHub + VI/EN trên một hàng, chữ không bị ngắt */
 .brand, .site-nav a { white-space:nowrap; }
 .brand { flex:none; }
+/* Font hệ thống có độ rộng khác nhau. Nhường chỗ cho các nút trước khi cắt dòng giới thiệu. */
+@media (min-width:1040px) {
+  .bar .brand { flex:0 1 auto; min-width:0; }
+  .bar .site-nav, .brand > :not(.brand-sub) { flex-shrink:0; }
+}
 @media (max-width:479px) {
   .bar { gap:6px; padding:6px 10px; }
   .site-nav { gap:0; }
