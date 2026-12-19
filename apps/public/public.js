@@ -464,10 +464,14 @@
       if (!video) return;
       video.pause(); video.removeAttribute('src'); video.load(); video.remove();
     };
+    var quickTrigger;
     var closeQuick = function () { quick.close(); };
     quick.querySelector('.preview-close').addEventListener('click', closeQuick);
     quick.addEventListener('click', function (e) { if (e.target === quick) closeQuick(); });
-    quick.addEventListener('close', function () { stopClip(quick.querySelector('video')); });
+    quick.addEventListener('close', function () {
+      stopClip(quick.querySelector('video'));
+      if (quickTrigger) quickTrigger.focus({ preventScroll: true });
+    });
     document.querySelectorAll('.quick-open').forEach(function (button) {
       var card = button.closest('.card'), link = card.querySelector('h3 a');
       var clip = button.dataset.clip, hoverTimer, playing;
@@ -512,6 +516,7 @@
         JSON.parse(button.dataset.highlights).forEach(function (text) {
           var li = document.createElement('li'); li.textContent = text; list.appendChild(li);
         });
+        quickTrigger = button;
         quick.showModal(); quick.scrollTop = 0;
       });
     });
@@ -552,23 +557,27 @@
     };
     pick.addEventListener('change', selectPlanet);
     launch.hidden = false;
+    var openMap = function () {
+      universe.showModal(); universe.scrollTop = 0;
+    };
     launch.addEventListener('click', function () {
       layoutMap(); selectPlanet();
-      universe.showModal(); universe.scrollTop = 0;
-      // Hộp thoại vẫn phủ màn hình khi trình duyệt từ chối fullscreen.
+      // Mở dialog sau fullscreen để WebKit không đặt trang nền lên trên bản đồ.
       if (!document.fullscreenElement && document.fullscreenEnabled && root.requestFullscreen) {
         root.requestFullscreen().then(function () {
-          ownsScreen = true;
-          if (!universe.open) leaveScreen();
-        }).catch(function () {});
-      }
+          ownsScreen = document.fullscreenElement === root;
+          openMap();
+        }, openMap);
+      } else openMap();
     });
     var leaveScreen = function () {
       if (ownsScreen && document.fullscreenElement === root) document.exitFullscreen().catch(function () {});
       ownsScreen = false;
     };
     universe.querySelector('.preview-close').addEventListener('click', function () { universe.close(); });
-    universe.addEventListener('close', leaveScreen);
+    universe.addEventListener('close', function () {
+      leaveScreen(); launch.focus({ preventScroll: true });
+    });
     document.addEventListener('fullscreenchange', function () {
       if (ownsScreen && !document.fullscreenElement && universe.open) universe.close();
     });
