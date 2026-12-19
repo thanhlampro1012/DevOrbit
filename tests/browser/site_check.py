@@ -233,6 +233,8 @@ def run_showcase_ux(browser):
     page.locator('#q').fill(''); wait_until(page, "() => !document.querySelector('.grid > .card[data-k][hidden]') && !location.search.includes('q=')")
     check('xóa từ khóa => đủ thẻ, URL sạch', page.evaluate(VIS) == total and 'q=' not in page.url)
     page.click('.universe-open')
+    # requestFullscreen hoàn tất bất đồng bộ trước khi bản đồ mở.
+    page.wait_for_selector('.universe[open]')
     check('bản đồ có đủ sản phẩm', page.locator('.universe[open] .star-node').count() == total)
     page.locator('.star-node').last.click()
     check('chọn hành tinh cập nhật sản phẩm', page.locator('.star-node[aria-pressed="true"]').get_attribute('title') == page.inner_text('.star-panel h2'))
