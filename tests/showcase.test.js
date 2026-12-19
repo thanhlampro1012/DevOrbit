@@ -433,6 +433,18 @@ test('bento lấp kín hàng (6 cột: lớn = 3, nhỏ = 2); banner Nổi bật
   assert.match(feat, /<div class="media"><img src="https:\/\/cdn\.example\.org\/a\.png" alt=""/);
   assert.equal((feat.match(/<a /g) || []).length, 1, 'banner chỉ có một link');
   // Ghim 2 sản phẩm => 2 banner ngang hàng (banner 2 đảo bên); ghim thứ 3 không lên banner; cả hai ẩn khỏi lưới bento (không lặp)
+  const universe = row('our-little-universe', { featured: true, order: 99 });
+  const wheel = row('piewheel', { featured: true, order: 1 });
+  function pinned(product, lang) {
+    const html = renderCatalog({ items: projectPublic([wheel, product]), base: 'https://me.github.io/DevOrbit/', normalize, staticSite: true, lang });
+    const section = html.slice(html.indexOf('<section class="feature"'), html.indexOf('<section aria-labelledby="danh-muc"'));
+    return [...section.matchAll(/<h3><a href="[^"]*\/p\/([^/]+)\/"/g)].map(m => m[1]);
+  }
+  for (const lang of ['vi', 'en']) {
+    assert.deepEqual(pinned(universe, lang), ['our-little-universe', 'piewheel']);
+    assert.deepEqual(pinned({ ...universe, featured: false }, lang), ['piewheel']);
+    assert.deepEqual(pinned({ ...universe, state: 'draft' }, lang), ['piewheel']);
+  }
   const many = projectPublic([row('a', { featured: true, order: 1 }), row('b', { featured: true, order: 2 }), row('c', { featured: true, order: 3 }), row('d'), row('e')]);
   const t2 = renderCatalog({ items: many, base: 'https://me.github.io/DevOrbit/', normalize, staticSite: true });
   const f2 = t2.slice(t2.indexOf('<section class="feature"'), t2.indexOf('<section aria-labelledby="danh-muc"'));

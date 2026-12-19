@@ -17,8 +17,10 @@ STEPS = (480, 960)
 QUALITY = 86
 
 
-def widths(full):
-    return [w for w in STEPS if w < full * 0.9] + [full]
+def widths(full, rel):
+    # Ảnh bìa còn dùng trong danh sách nhỏ và thẻ xem trước.
+    steps = (160,) + STEPS if rel.startswith('covers/') else STEPS
+    return [w for w in steps if w < full * 0.9] + [full]
 
 
 def variant_name(rel, w, full):
@@ -37,7 +39,7 @@ def build():
         src = MEDIA / rel
         im = Image.open(src).convert('RGB')
         full = im.width
-        ws = widths(full)
+        ws = widths(full, rel)
         for w in ws:
             out = MEDIA / variant_name(rel, w, full)
             if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
@@ -59,6 +61,8 @@ def check():
         if rel not in listed:
             errors.append(f'thiếu trong manifest: {rel}')
     for rel, ws in m['images'].items():
+        if not ws or ws != widths(ws[-1], rel):
+            errors.append(f'sai bộ kích thước: {rel}')
         height = m.get('heights', {}).get(rel)
         if type(height) is not int or height <= 0:
             errors.append(f'thiếu chiều cao: {rel}')

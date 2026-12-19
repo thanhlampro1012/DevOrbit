@@ -755,9 +755,17 @@ html[data-theme="light"]::before, html[data-theme="light"]::after { background:v
 .theme-swap *, .theme-swap *::before, .theme-swap *::after { transition:none !important; }
 
 /* ---------- Pha 4 · tìm kiếm, chip công nghệ, breadcrumb, chép SHA-256, dự phòng ảnh lỗi, máy yếu ---------- */
-/* Máy yếu / Tiết kiệm dữ liệu (public.js gắn html.lite): nền đứng yên — không hạt phim chạy, không cực quang trôi */
-html.lite body::after, html.lite .aurora { animation:none; }
-html.lite .aurora { will-change:auto; }
+/* Máy yếu và chế độ giảm chuyển động dùng nền tĩnh, không cần canvas toàn màn hình. */
+html.lite { --blur:none; scroll-behavior:auto; }
+html.lite .cosmos::after {
+  content:""; position:absolute; inset:0; opacity:.34;
+  background:radial-gradient(circle at 17px 23px,var(--muted) 1px,transparent 1.4px) 0 0 / 113px 97px,
+             radial-gradient(circle at 72px 48px,var(--muted) .8px,transparent 1.2px) 0 0 / 179px 139px;
+}
+html.lite :is(.aurora,.amb,.poster-bg,.backdrop), html.lite body::after { display:none; }
+html.lite :is(.bar,.toc-frame,.dock,.lightbox) { -webkit-backdrop-filter:none; backdrop-filter:none; }
+html.lite .hero > *, html.lite .hero .orbits span, html.lite .hero .orbits .sat { animation:none; }
+html.lite .card { will-change:auto; }
 /* Ô tìm có nút × bên trong (nút chỉ hiện khi có chữ); ẩn nút xóa gốc của trình duyệt để không thành hai nút */
 .q-wrap { position:relative; display:flex; flex:1 1 200px; max-width:100%; }
 .search .q-wrap input { flex:1 1 auto; min-width:0; padding-right:52px; }
@@ -946,8 +954,6 @@ html.live-search .search button[type="submit"] { display:none; }
 .card .spec { display:flex; flex-wrap:wrap; align-items:center; gap:5px 7px; margin:2px 0 6px; }
 .ver-pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:.78rem; font-weight:700;
   background-color:rgba(34,39,46,.92); color:#8fbcf9; border:1px solid rgba(143,188,249,.35); }
-.stack-item { color:var(--fg); font-size:.8rem; }
-.stack-sep { color:var(--muted); }
 [data-theme="light"] .ver-pill { background-color:#e4dccb; color:#1d4f91; border-color:rgba(29,79,145,.32); }
 /* Poster: tăng lớp phủ bảo vệ chữ ở phía tiêu đề (đặc biệt ảnh sáng/hồng) và đảo hướng cho poster .alt */
 .poster-bg::after { background:radial-gradient(60% 70% at 72% 50%, rgba(var(--tone),.24), transparent 70%),
@@ -1129,7 +1135,6 @@ p.smartscreen small { display:block; font-size:.92rem; line-height:1.55; color:v
   .grid.bento > .card:not(.poster) .card-sum { margin:2px 0 0; font-size:.86rem; line-height:1.4; color:var(--fg);
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .grid.bento > .card:not(.poster) .spec { display:none; }
-  .grid.bento > .card:not(.poster) .badge.st-new { display:none; }
   .grid.bento > .card:not(.poster) .card-tags { grid-column:1 / -1; margin:6px 0 0; padding-top:8px; gap:6px;
     border-top:1px solid rgba(205,217,229,.08); }
   [data-theme="light"] .grid.bento > .card:not(.poster) .card-tags { border-top-color:rgba(60,48,30,.08); }
@@ -1277,7 +1282,7 @@ dialog.pub-cmd::backdrop { background:rgba(12,16,22,.66); -webkit-backdrop-filte
 .pc-empty { margin:18px 14px; text-align:center; color:var(--muted); }
 .pc-foot { padding:8px 16px; border-top:1px solid var(--line); font-size:.8rem; color:var(--muted); display:flex; justify-content:space-between; }
 
-/* Danh mục: lọc trạng thái, sắp xếp, huy hiệu Mới cập nhật và phân cấp Bento C3 */
+/* Danh mục: lọc trạng thái, sắp xếp và phân cấp Bento C3 */
 .catalog-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin:12px 0 6px; padding-top:10px;
   border-top:1px dashed rgba(205,217,229,.14); }
 [data-theme="light"] .catalog-tools { border-top-color:rgba(60,48,30,.15); }
@@ -1294,8 +1299,6 @@ dialog.pub-cmd::backdrop { background:rgba(12,16,22,.66); -webkit-backdrop-filte
 .sort-wrap select { min-height:44px; padding:0 12px; border-radius:12px; background-color:#2d333b; color:var(--fg-strong);
   border:1px solid var(--line); font:600 .88rem/1.2 inherit; cursor:pointer; }
 [data-theme="light"] .sort-wrap select { background-color:#f4efe4; border-color:rgba(60,48,30,.24); color:var(--fg-strong); }
-.badge.st-new { background-color:#1c4732; color:#c1f7d5; border-color:rgba(107,196,109,.48); }
-[data-theme="light"] .badge.st-new { background-color:#daeede; color:#184f26; border-color:rgba(47,107,47,.4); }
 /* Phân cấp Bento C3: đường viền sáng mảnh theo --tone ở mép trên ảnh bìa + nhấn nhẹ thẻ đầu */
 .card .media { border-top:2px solid rgba(var(--tone, 83,155,245),.55); }
 .grid.bento:not(.flat) > .card:has(> h3 > a[data-spot]) { border-color:rgba(var(--tone, 83,155,245),.34);
@@ -1388,7 +1391,7 @@ html:has(.preview-dialog[open], .universe[open]) { overflow:hidden; }
   position:sticky; top:0; z-index:3; background:var(--bg); border-bottom:1px solid var(--line); color:var(--fg-strong); }
 .preview-content { padding:18px; }
 .preview-art img, .preview-art video, .star-panel img { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:contain; border-radius:14px; margin-bottom:18px; }
-.preview-art:has(video) img, .preview-content ul:empty { display:none; }
+.preview-content ul:empty { display:none; }
 .preview-dialog h2, .star-panel h2 { font-size:clamp(1.4rem,4vw,2rem); margin:6px 0; line-height:1.15; }
 .preview-summary { margin:10px 0 16px; }
 .preview-content ul { padding-left:20px; }
@@ -1471,10 +1474,8 @@ html:has(.preview-dialog[open], .universe[open]) { overflow:hidden; }
 
 /* Product Card desktop: tinh gọn nhãn, đưa bớt stack/huy hiệu thừa vào Quick View để nội dung chính thoáng hơn */
 .card:not(.poster) .spec { margin:2px 0 4px; }
-.card:not(.poster) .spec .stack-item, .card:not(.poster) .spec .stack-sep { display:none; }
 .card:not(.poster) .spec:not(:has(.ver-pill)) { display:none; }
 .card:not(.poster) .card-sum { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; color:var(--fg); }
-.card:not(.poster) .badge.st-new { display:none; }
 .rel-reason { margin:10px 0 -4px; font-size:.8rem; font-weight:600; color:var(--link); }
 
 /* Quick View: hiển thị stack kỹ thuật + 2 nút hành động (Xem chi tiết + Dùng thử trực tiếp) */

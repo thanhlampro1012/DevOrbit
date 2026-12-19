@@ -98,7 +98,7 @@ export function playground(items, url, lang) {
     </section>`).join('')}</div>`;
 }
 
-export function journal(items, url, lang, author) {
+export function journal(items, url, lang, author, renderCover) {
   const w = words(lang);
   const stories = [
     ['piewheel', w('Một cú hất chuột thay cho chuyến đi tìm menu', 'A flick instead of a trip through menus'),
@@ -116,7 +116,7 @@ export function journal(items, url, lang, author) {
     <nav class="lab-buttons" aria-label="Devlog">${posts.map(([id]) => `<a href="#${id}">${h(items.find(p=>p.slug===id).name)}</a>`).join('')}</nav>
     <div class="stories">${posts.map(([id,title,intro,detail]) => {
       const p = items.find(x => x.slug === id);
-      return `<article id="${id}">${p.cover ? `<img loading="lazy" src="${h(p.cover)}" alt="" width="640" height="360">` : ''}
+      return `<article id="${id}">${p.cover ? renderCover(p.cover) : ''}
         <p class="eyebrow">${h(p.name)}</p><h2>${title}</h2><p>${intro}</p><p>${detail}</p>
         <a href="${h(url('labs/#'+id))}">${w('Thử tương tác','Try it')} →</a> · <a href="${h(url('p/'+id+'/'))}">${h(p.name)}</a></article>`;
     }).join('')}</div>

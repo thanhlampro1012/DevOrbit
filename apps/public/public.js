@@ -34,8 +34,7 @@
     themeBtn.addEventListener('click', function () {
       var t = isLight() ? 'dark' : 'light';
       try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* chế độ riêng tư: chỉ đổi cho trang này */ }
-      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!reduce && document.startViewTransition) {
+      if (!still && document.startViewTransition) {
         var r = themeBtn.getBoundingClientRect();
         var tx = r.left + r.width / 2, ty = r.top + r.height / 2;
         var tr = Math.hypot(Math.max(tx, innerWidth - tx), Math.max(ty, innerHeight - ty));
@@ -170,11 +169,24 @@
 
   // ---- Hiệu ứng điện ảnh (chỉ trang trí; tắt hết khi người dùng xin giảm chuyển động) ----
   var root = document.documentElement;
-  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var connection = navigator.connection;
+  var lite = (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
+    (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2) ||
+    !!(connection && (connection.saveData || /^(slow-)?2g$/.test(connection.effectiveType)));
+  var still = lite || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches);
   var finePointer = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
-  // Máy yếu (≤ 4 luồng) hoặc khách bật Tiết kiệm dữ liệu: nền tĩnh — trời sao vẽ 1 khung, không hạt phim, không parallax.
-  var lite = (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) || !!(navigator.connection && navigator.connection.saveData);
-  if (lite) root.classList.add('lite');
+  if (still) root.classList.add('lite');
+  // Giới hạn bộ đệm trang trí ở khoảng 2 triệu pixel kể cả trên màn hình 4K.
+  function onSkyResize(redraw) {
+    var timer;
+    window.addEventListener('resize', function () {
+      clearTimeout(timer);
+      timer = setTimeout(redraw, 120);
+    }, { passive: true });
+  }
+  function skyScale() {
+    return Math.min(window.devicePixelRatio || 1, 1.25, Math.sqrt(2073600 / Math.max(1, innerWidth * innerHeight)));
+  }
 
   // Thanh tiến độ cuộn + thu gọn header + tạm dừng canvas/hover khi đang cuộn nhanh (không đọc scrollHeight mỗi khung)
   var bar = document.querySelector('.progress'), siteHead = document.querySelector('header.site');
@@ -182,6 +194,7 @@
   var lastUserAct = Date.now(), IDLE_SLEEP_MS = 15000, idleT = 0;
   var syncMaxScroll = function () { maxScroll = Math.max(0, root.scrollHeight - root.clientHeight); };
   var armIdle = function () {
+    if (still) return;
     clearTimeout(idleT);
     root.classList.remove('idle');
     idleT = setTimeout(function () { root.classList.add('idle'); }, IDLE_SLEEP_MS);
@@ -257,7 +270,7 @@
       var flushPointer = function () {
         pmRaf = 0;
         if (isScrolling) return;
-        if (hero && heroInView && !lite) {
+        if (hero && heroInView) {
           hero.style.setProperty('--hx', (pmX / innerWidth - 0.5).toFixed(3));
           hero.style.setProperty('--hy', (pmY / innerHeight - 0.5).toFixed(3));
         }
@@ -285,7 +298,7 @@
       document.addEventListener('pointermove', function (e) {
         pmX = e.clientX; pmY = e.clientY;
         if (Date.now() - lastUserAct > 2000) wakeActiveCanvas();
-        if (!pmRaf && (hotCard || (hero && heroInView && !lite))) pmRaf = requestAnimationFrame(flushPointer);
+        if (!pmRaf && (hotCard || (hero && heroInView))) pmRaf = requestAnimationFrame(flushPointer);
       }, { passive: true });
     }
     document.addEventListener('keydown', wakeActiveCanvas, { passive: true });
@@ -354,7 +367,7 @@
       };
       var resize = function () {
         if (!cv) return;
-        dpr = Math.min(window.devicePixelRatio || 1, 1.25); W = innerWidth; H = innerHeight;
+        dpr = skyScale(); W = innerWidth; H = innerHeight;
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
         var n = Math.min(240, Math.round(W * H / 5800)); stars = [];
         for (var i = 0; i < n; i++) {
@@ -416,7 +429,6 @@
         if (document.hidden || isLight() || isScrolling || (!warp && Date.now() - lastUserAct > IDLE_SLEEP_MS)) { looping = false; return; }
         var dt = Math.min(90, now - (last || now)); last = now;
         drawFrame(dt, now);
-        if (lite) { looping = false; return; }
         scheduleNext();
       };
       var on = function () {
@@ -424,21 +436,22 @@
         if (!cv) {
           cv = document.createElement('canvas'); g = cv.getContext('2d');
           sky = document.createElement('canvas'); sg = sky.getContext('2d');
+          if (!g || !sg) { cv = sky = null; return; }
           buildSprites();
           cosmos.insertBefore(cv, cosmos.firstChild);
           resize();
-          window.addEventListener('resize', function () { if (cv && !isLight()) { resize(); drawFrame(0, performance.now()); } }, { passive: true });
+          onSkyResize(function () { if (!isLight()) { resize(); drawFrame(0, performance.now()); } });
           document.addEventListener('visibilitychange', function () { if (!document.hidden && !isLight()) wake(); });
         } else if (!cv.width || cv.width < 4) resize();
         if (!warped) {
           warped = true;
-          try { if (hero && !lite && innerWidth >= 760 && !sessionStorage.getItem('warped')) { warp = 1; sessionStorage.setItem('warped', '1'); } } catch (e) { /* riêng tư */ }
+          try { if (hero && innerWidth >= 760 && !sessionStorage.getItem('warped')) { warp = 1; sessionStorage.setItem('warped', '1'); } } catch (e) { /* riêng tư */ }
         }
         drawFrame(0, performance.now());
-        if (!lite && !looping) { looping = true; last = 0; scheduleNext(); }
+        if (!looping) { looping = true; last = 0; scheduleNext(); }
       };
       var wake = function () {
-        if (!cv || isLight() || document.hidden || isScrolling || lite) return;
+        if (!cv || isLight() || document.hidden || isScrolling) return;
         if (!looping) { looping = true; last = 0; scheduleNext(); }
       };
       var sleep = function (release) {
@@ -465,7 +478,10 @@
       if (!video) return;
       video.pause(); video.removeAttribute('src'); video.load(); video.remove();
     };
-    var quickTrigger;
+    var quickTrigger, stopHover;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && stopHover) stopHover();
+    });
     var closeQuick = function () { quick.close(); };
     quick.querySelector('.preview-close').addEventListener('click', closeQuick);
     quick.addEventListener('click', function (e) { if (e.target === quick) closeQuick(); });
@@ -478,12 +494,17 @@
     document.querySelectorAll('.quick-open').forEach(function (button) {
       var card = button.closest('.card'), link = card.querySelector('h3 a');
       var clip = button.dataset.clip, hoverTimer, playing;
-      var stop = function () { clearTimeout(hoverTimer); stopClip(playing); playing = null; };
+      var stop = function () {
+        clearTimeout(hoverTimer);
+        stopClip(playing); playing = null;
+        if (stopHover === stop) stopHover = null;
+      };
       button.hidden = false;
-      if (clip && !still && !(navigator.connection && navigator.connection.saveData) && matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      if (clip && !still && finePointer) {
         card.addEventListener('pointerenter', function (e) {
           if (e.pointerType === 'touch' || quick.open) return;
-          stop();
+          if (stopHover) stopHover();
+          stopHover = stop;
           hoverTimer = setTimeout(function () {
             var v = document.createElement('video');
             v.muted = true; v.playsInline = true; v.src = clip;
@@ -496,13 +517,17 @@
           }, 400);
         });
         card.addEventListener('pointerleave', stop);
-        document.addEventListener('visibilitychange', stop);
       }
       button.addEventListener('click', function () {
         stop();
         var art = quick.querySelector('.preview-art'), cover = coverOf(card);
         art.replaceChildren();
-        if (cover) art.appendChild(cover.closest('picture') ? cover.closest('picture').cloneNode(true) : cover.cloneNode(true));
+        if (cover && !clip) {
+          var preview = (cover.closest('picture') || cover).cloneNode(true);
+          var source = preview.querySelector('source');
+          if (source) source.sizes = '(min-width:575px) 502px, calc(94vw - 38px)';
+          art.appendChild(preview);
+        }
         if (clip) {
           var v = document.createElement('video');
           v.preload = 'none'; v.playsInline = true; v.controls = true;
@@ -910,7 +935,7 @@
   var searchDataEl = document.getElementById('pub-search');
   if (searchBtn && searchDataEl) {
     var searchItems = [];
-    try { searchItems = JSON.parse(searchDataEl.textContent || '[]'); } catch (e) { searchItems = []; }
+    try { searchItems = searchDataEl.products || JSON.parse(searchDataEl.textContent || '[]'); } catch (e) { searchItems = []; }
     if (searchItems.length) {
       searchBtn.hidden = false;
       var dlg = null, pcIn = null, pcList = null, pcEmpty = null, activeIdx = 0, visibleItems = [], returnFocus = null;
@@ -1083,13 +1108,13 @@
 
   // ---- Bản đồ sao (giao diện sáng): bầu trời vẽ bằng mực trên giấy — lưới tọa độ quanh thiên cực (ngoài khung, trên-phải),
   // sao theo cấp sáng (chấm / chấm có vòng / chữ thập), vài chòm sao nối nét mảnh. Cả trời quay rất chậm quanh thiên cực;
-  // giảm chuyển động => vẽ tĩnh một lần. Chỉ chạy khi đang ở giao diện sáng và tab đang hiện.
-  atlasCtl = (function () {
+  // Chỉ chạy khi giao diện sáng đang hiện và máy không ở chế độ nhẹ.
+  if (!still) atlasCtl = (function () {
     var cosmos = document.querySelector('.cosmos');
     if (!cosmos || !document.createElement('canvas').getContext) return null;
     var INK = '29,45,82', cv = null, g = null, W = 0, H = 0, P = null, A0 = 0, SPAN = 0, stars = [], links = [], rot = 0, last = 0, looping = false, tickT = 0, rafId = 0;
     var build = function () {
-      var dpr = Math.min(window.devicePixelRatio || 1, 1.25); W = innerWidth; H = innerHeight;
+      var dpr = skyScale(); W = innerWidth; H = innerHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       P = { x: W * 0.86, y: -H * 0.45 };
       // Vùng quạt quanh thiên cực phủ kín khung hình (+ lề) => sao trôi ra mép này thì vòng lại ở mép kia, ngoài tầm nhìn
@@ -1156,16 +1181,16 @@
       if (!isLight()) return;
       if (!cv) {
         cv = document.createElement('canvas'); cv.className = 'atlas'; g = cv.getContext('2d');
+        if (!g) { cv = null; return; }
         cosmos.insertBefore(cv, cosmos.firstChild); build();
-        window.addEventListener('resize', function () { if (cv && isLight()) { build(); draw(); } }, { passive: true });
+        onSkyResize(function () { if (isLight()) { build(); draw(); } });
         document.addEventListener('visibilitychange', function () { if (!document.hidden && isLight()) on(); });
       } else if (!cv.width || cv.width < 4) build();
       draw();
-      if (still || lite) return;
       if (!looping && isLight()) { looping = true; last = 0; scheduleNext(); }
     };
     var wake = function () {
-      if (!cv || !isLight() || document.hidden || isScrolling || still || lite) return;
+      if (!cv || !isLight() || document.hidden || isScrolling) return;
       if (!looping) { looping = true; last = 0; scheduleNext(); }
     };
     var sleep = function (release) {
@@ -1211,21 +1236,13 @@
     b.addEventListener('click', function () { copy(b, b.getAttribute('data-sha'), code); });
   });
 
-  // ---- B4 · Thẻ bento: tách số phiên bản (v1.x) thành pill riêng và từng công nghệ thành .stack-item (SSR vẫn giữ chuỗi gọn) ----
-  Array.prototype.forEach.call(document.querySelectorAll('.card .spec'), function (el) {
-    var parts = (el.textContent || '').split(' · ').map(function (s) { return s.trim(); }).filter(Boolean);
-    if (!parts.length) return;
-    var hasVer = /^v\d/i.test(parts[0]);
-    el.textContent = '';
-    if (hasVer) {
-      var ver = document.createElement('span'); ver.className = 'ver-pill'; ver.textContent = parts[0];
-      el.appendChild(ver);
-    }
-    var start = hasVer ? 1 : 0;
-    for (var i = start; i < parts.length; i++) {
-      if (i > start) { var sep = document.createElement('span'); sep.className = 'stack-sep'; sep.setAttribute('aria-hidden', 'true'); sep.textContent = '·'; el.appendChild(sep); }
-      var st = document.createElement('span'); st.className = 'stack-item'; st.textContent = parts[i]; el.appendChild(st);
-    }
+  // Chỉ phiên bản được hiển thị trên thẻ. Stack chi tiết đã có trong Xem nhanh.
+  document.querySelectorAll('.card .spec').forEach(function (el) {
+    var version = el.textContent.split(' · ', 1)[0];
+    if (!/^v\d/i.test(version)) return;
+    var pill = document.createElement('span');
+    pill.className = 'ver-pill'; pill.textContent = version;
+    el.replaceChildren(pill);
   });
 
   // ---- C1 · Quỹ đạo tương tác: Desktop hiện thẻ xem trước (thumbnail + tên + tóm tắt) và cuộn tới thẻ khi bấm;

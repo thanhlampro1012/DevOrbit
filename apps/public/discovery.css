@@ -18,19 +18,14 @@
 .save-star { font-size:1.38rem; position:relative; z-index:2; border-radius:50%; }
 .save-star[aria-pressed=true] { color:var(--warn); }
 .card-tags .save-star { order:-1; }
-.hero-actions .contact a:not([href^="mailto:"]):not([href*="github.com"]):not([href*="facebook.com"]) { width:auto; font-size:.85rem; padding-inline:10px; }
 .card .quick-open { margin-left:0; }
 .poster .save-star { vertical-align:middle; margin-top:12px; }
 .hero .return-slot { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:12px; }
 .hero .latest-link, .hero .news-open { pointer-events:auto; display:inline-flex; align-items:center; gap:8px; min-height:46px; color:var(--link); font-size:.9rem; text-decoration:none; }
 .latest-link strong { color:var(--fg); }
 .hero-actions .universe-open { min-height:48px; padding-inline:18px; }
-.hero-actions .contact .btn { padding:0; width:46px; height:46px; font-size:0; }
-.hero-actions .contact .btn::after { font:700 .86rem system-ui; content:"↗"; position:static; display:inline; mask:none; -webkit-mask:none; background:none; padding:0; color:var(--fg-strong); opacity:1; }
-.hero-actions .contact a[href^="mailto:"]::after { content:"@"; font-size:1.25rem; }
-.hero-actions .contact a[href*="github.com"]::after { content:"GH"; }
-.hero-actions .contact a[href*="facebook.com"]::after { content:"f"; font-size:1.25rem; }
-.hero-actions .contact { gap:4px; }
+.hero-actions .contact { flex-basis:100%; gap:8px; }
+.hero-actions .contact .btn { min-height:44px; padding:8px 16px; }
 .hero .stats { margin-top:16px; }
 .hero .orbit-strip { margin-top:6px; }
 html:has(.library[open]) { overflow:hidden; }
@@ -138,7 +133,8 @@ html:has(.library[open]) { overflow:hidden; }
 @media(max-width:900px) {
   .site-nav a, .lib-open { font-size:.82rem; padding:0 6px; }
   .site-nav { gap:0; }
-  .hero-actions .contact { display:none; }
+  .hero-actions .contact { gap:6px; }
+  .hero-actions .contact .btn { padding:7px 12px; font-size:.875rem; }
   .hero-actions > .btn, .hero-actions > .universe-open { padding-inline:12px; font-size:.87rem; }
   .hero-actions { gap:6px; margin-top:16px; }
   .hero .return-slot { margin-top:4px; }
@@ -149,6 +145,7 @@ html:has(.library[open]) { overflow:hidden; }
 }
 @media(max-width:380px) {
   .pie-pad [data-command] { max-width:76px; }
+  .hero-actions .contact .btn { padding-inline:9px; }
   header.site.scrolled .lib-open { width:46px; }
   header.site.scrolled .lib-open > [aria-hidden] { display:inline; color:var(--link); font-size:1.16rem; }
   header.site.scrolled .lib-open > span:last-child { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }

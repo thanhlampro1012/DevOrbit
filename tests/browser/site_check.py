@@ -216,6 +216,17 @@ def run_lightbox_video(browser):
     ctx.close()
 
 def run_discovery(browser):
+    ctx = new_ctx(browser, viewport={'width': 320, 'height': 800}, color_scheme='dark', reduced_motion='no-preference')
+    ctx.add_init_script("Object.defineProperty(navigator, 'hardwareConcurrency', {get: () => 2})")
+    page = ctx.new_page()
+    page.set_default_timeout(6500)
+    page.goto(BASE + '/')
+    for scheme in ['dark', 'light']:
+        wait_until(page, f"() => document.documentElement.dataset.theme === '{scheme}'")
+        check(f'Máy 2 luồng [{scheme}] dùng nền tĩnh', page.locator('html.lite').count() == 1 and page.locator('.cosmos canvas').count() == 0)
+        if scheme == 'dark': page.locator('.theme').click()
+    ctx.close()
+
     ctx = new_ctx(browser, viewport={'width': 390, 'height': 844}, reduced_motion='reduce', color_scheme='dark')
     page = ctx.new_page()
     page.set_default_timeout(6500)

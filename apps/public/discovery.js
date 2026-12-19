@@ -17,19 +17,25 @@
     return b;
   };
   const pageDay = () => Math.floor(Date.now() / 86400000);
-  const products = JSON.parse(one('#pub-search')?.textContent || '[]');
+  const index = one('#pub-search');
+  const products = index ? JSON.parse(index.textContent) : [];
+  if (index) index.products = products; // public.js dùng lại cho Ctrl+K
   const ids = new Map(products.map(p => [p.id, p]));
-  const find = url => products.find(p => p.u === url);
+  const byUrl = new Map(products.map(p => [p.u, p]));
+  const find = url => byUrl.get(url);
   const releases = products.flatMap(p => p.updates.map(([key, label]) => ({ p, key, label })));
   const keys = releases.map(r => r.key);
-  const current = products.find(p => new URL(p.u).pathname === location.pathname);
+  const current = location.pathname.includes('/p/') && products.find(p => new URL(p.u).pathname === location.pathname);
   const storageKey = 'devorbit.library.v1';
 
   const initial = () => ({ read: [...keys], saved: [], recent: [], history: true, vote: '', stats: false });
-  let durable = true;
+  let durable = true, snapshot = null;
   function load() {
     let data;
-    try { data = JSON.parse(localStorage.getItem(storageKey)); } catch { durable = false; }
+    try {
+      snapshot = localStorage.getItem(storageKey);
+      data = JSON.parse(snapshot);
+    } catch { durable = false; }
     if (!data || !['saved','recent','read'].every(k => Array.isArray(data[k]))) return initial();
     const valid = list => [...new Set(list.filter(id => ids.has(id)))];
     return { saved: valid(data.saved), recent: valid(data.recent).slice(0, 8), history: data.history !== false,
@@ -39,7 +45,9 @@
   let state = load();
   function persist() {
     if (!products.length) return;
-    try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { durable = false; }
+    const next = JSON.stringify(state);
+    if (next === snapshot) return;
+    try { localStorage.setItem(storageKey, next); snapshot = next; } catch { durable = false; }
   }
   const blocked = navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1';
   function metric(name) {
@@ -76,7 +84,10 @@
   });
 
   const lib = one('.library');
-  const unread = () => releases.filter(r => !state.read.includes(r.key));
+  function unread() {
+    const read = new Set(state.read);
+    return releases.filter(r => !read.has(r.key));
+  }
   const isSaved = p => state.saved.includes(p.id);
   function toggle(p) {
     if (!p) return;
@@ -102,6 +113,8 @@
     const panel = one('.lib-results', lib);
     const news = unread().sort((a, b) => Number(isSaved(b.p)) - Number(isSaved(a.p)) || b.key.split('/')[1].localeCompare(a.key.split('/')[1]));
     const rows = list === 'new' ? news : state[list].map(id => ({ p: ids.get(id) }));
+    const counts = new Map();
+    for (const { p } of news) counts.set(p, (counts.get(p) || 0) + 1);
     panel.replaceChildren();
     all('[data-list]', lib).forEach(b => {
       b.setAttribute('aria-pressed', String(b.dataset.list === list));
@@ -113,7 +126,7 @@
     for (const { p, key, label } of rows) {
       const row = make('div', 'lib-row');
       const a = make('a', '', p.n);
-      const pending = news.filter(r => r.p === p).length;
+      const pending = counts.get(p) || 0;
       const info = label || (pending ? pending + w(' cập nhật mới',' updates') : p.pf);
       a.append(make('small', '', info));
       a.href = p.u + (key ? '#thay-doi' : '');
@@ -385,22 +398,27 @@
     universe.addEventListener('close', () => { endTour(); changeZoom(-2); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) endTour(); });
     const panel = one('.star-panel');
+    const triggers = new Map();
+    for (const b of all('.card .quick-open')) {
+      const href = one('h3 a', b.closest('.card'))?.href;
+      if (href && !triggers.has(href)) triggers.set(href, b);
+    }
     const show = button(w('Xem nhanh','Quick view'), () => {
-      const trigger = all('.quick-open').find(b => one('h3 a', b.closest('.card'))?.href === pick.value);
+      const trigger = triggers.get(pick.value);
       if (trigger) { endTour(); trigger.click(); }
     });
     panel.append(show);
     const decorateMap = () => {
-      const recent = unread();
+      const recent = new Set(unread().map(r => r.p));
       all('.star-node', map).forEach((node,i) => {
         const p = find(pick.options[i].value);
         if (!p) return;
         node.classList.toggle('visited', state.recent.includes(p.id));
         const age = pageDay() - Date.parse(p.updates[0]?.[0].split('/')[1]) / 86400000;
-        node.classList.toggle('fresh', (age >= 0 && age < 14) || recent.some(r => r.p === p));
+        node.classList.toggle('fresh', (age >= 0 && age < 14) || recent.has(p));
         node.classList.toggle('ringed', i % 3 === 1);
       });
-      show.hidden = !all('.quick-open').some(b => one('h3 a', b.closest('.card'))?.href === pick.value);
+      show.hidden = !triggers.has(pick.value);
     };
     one('.universe-open').addEventListener('click', () => requestAnimationFrame(decorateMap));
     pick.addEventListener('change', decorateMap);

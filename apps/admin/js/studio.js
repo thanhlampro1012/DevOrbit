@@ -66,7 +66,7 @@ export async function openDraft() {
       ${fld('eStatus', 'Trạng thái', { type: 'select', value: c.status || 'released', options: [['released', 'Đã phát hành'], ['beta', 'Thử nghiệm'], ['in-development', 'Đang phát triển']] })}
       ${fld('eTone', 'Tông màu trang', { type: 'select', value: c.tone || 'blue', options: [['blue', 'Xanh dương'], ['green', 'Xanh lá'], ['gold', 'Vàng cam'], ['purple', 'Tím'], ['rose', 'Hồng'], ['teal', 'Xanh ngọc']] })}
       ${fld('eOrder', 'Thứ tự trong danh mục', { type: 'number', value: c.order ?? '', min: 0, hint: 'Số nhỏ đứng trước; trống = cuối' })}
-      <div class="field"><span class="label-like note">Nổi bật</span><label class="check"><input type="checkbox" id="eFeatured" data-f${c.featured === true ? ' checked' : ''}> Ưu tiên trong danh mục</label><p class="note">Trang chủ ưu tiên PieWheel, StudyOS và Night Bus Express nếu cả ba đang công khai. Nếu thiếu một, trang hiển thị tối đa hai sản phẩm đã đánh dấu theo thứ tự danh mục, trừ our little universe.</p></div>
+      <div class="field"><span class="label-like note">Nổi bật</span><label class="check"><input type="checkbox" id="eFeatured" data-f${c.featured === true ? ' checked' : ''}> Ưu tiên trong danh mục</label><p class="note">Trang chủ hiển thị tối đa hai sản phẩm nổi bật. Khi được ghim, our little universe đứng đầu. Các sản phẩm còn lại theo thứ tự danh mục.</p></div>
       ${fld('eSource', 'Mã nguồn (https)', { type: 'url', value: c.source })}
       ${fld('eDemo', 'Link dùng thử (https, host cho phép)', { type: 'url', value: c.demo })}
       ${fld('eDownload', 'Link tải chính (https, host cho phép)', { type: 'url', value: c.download })}
