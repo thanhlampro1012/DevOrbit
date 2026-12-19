@@ -790,11 +790,13 @@ html.lite .card { will-change:auto; }
 .about .chips li:has(> .chip-q) { padding:0; background:none; box-shadow:none; }
 .chip-q { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:6px 14px; border-radius:10px; cursor:pointer;
   font:500 .85rem/1.4 ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace; color:var(--fg-strong);
-  background:rgba(var(--tone, 83,155,245),.12); border:0; box-shadow:inset 0 0 0 1px rgba(var(--tone, 83,155,245),.35); transition:background-color .2s, box-shadow .2s; }
+  background:rgba(var(--tone, 83,155,245),.12); border:0; box-shadow:inset 0 0 0 1px rgba(var(--tone, 83,155,245),.35);
+  /* Chữ và nền phải đổi cùng lúc để giữ tương phản khi chọn và bỏ chọn. */
+  transition:box-shadow .2s; }
 .chip-q:hover { background:rgba(var(--tone, 83,155,245),.22); box-shadow:inset 0 0 0 1px rgba(var(--tone, 83,155,245),.6); }
 .chip-q[aria-pressed="true"] { background:var(--accent-strong); color:var(--accent-fg); box-shadow:inset 0 0 0 1px rgba(255,255,255,.35), 0 6px 18px -8px rgba(83,155,245,.8); }
 .chip-q[aria-pressed="true"]::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
-.chip-q[aria-pressed="true"] .n { color:inherit; opacity:.9; }
+
 /* Breadcrumb: một dòng gọn trên hero; chữ dài xuống dòng, không tràn ngang */
 .crumb { position:relative; z-index:1; margin:4px 0 14px; font-size:.88rem; }
 .crumb ol { display:flex; flex-wrap:wrap; align-items:center; gap:2px 0; margin:0; padding:0; list-style:none; }
@@ -834,7 +836,7 @@ a.video-poster.failed .play { white-space:normal; text-align:center; }
 /* A7 · Nhãn eyebrow dùng font sans rõ dấu tiếng Việt thay vì mono giãn ký tự; nâng cỡ chữ chú thích & số đếm chip */
 .eyebrow, .hero .eyebrow { font:650 .88rem/1.4 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif; letter-spacing:.02em; text-transform:none; }
 .about .chips .n { font-size:.84rem; color:var(--fg); }
-.about .chips .chip-q[aria-pressed="true"] .n { color:inherit; opacity:.92; }
+.about .chips .chip-q[aria-pressed="true"] .n { color:inherit; }
 
 /* B1 · Hero có CTA chính rõ ràng bên cạnh nhóm liên hệ; 3 chỉ số hiển thị dạng dải telemetry thay vì khung nút */
 .hero-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:24px 0 0; }
