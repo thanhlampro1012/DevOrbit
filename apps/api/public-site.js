@@ -2,7 +2,7 @@
 // Đầu vào CHỈ là nội dung đã qua projectPublic (đã duyệt, đã lọc trường) + bản tải đã kiểm link.
 // HTML đọc được khi tắt JavaScript; /public.js chỉ tăng cường (video bấm mới tải, lightbox phím/vuốt).
 import { esc as h, primaryCta, normalize as defaultNormalize } from '../../packages/domain/rules.js';
-import { demos, withClip, releases, latestLink, library, homeLinks, playground, journal, plans } from './discovery.js';
+import { demos, withClip, releases, latestLink, library, scene, homeLinks, playground, journal, plans } from './discovery.js';
 import { qrSvg } from '../../packages/domain/qr.js';
 
 export const PLATFORM_LABEL = { web: 'Web', windows: 'Windows', game: 'Game', other: 'Khác' };
@@ -273,9 +273,9 @@ function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'i
   return `<!doctype html><html lang="${L(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${meta}
 ${FAVICON}
-<link rel="stylesheet" href="${h(assetUrl(base, 'public.css'))}">${!preview ? `<link rel="stylesheet" href="${h(assetUrl(base, 'discovery.css'))}"><script defer src="${h(assetUrl(base, 'discovery.js'))}"></script>` : ''}<script src="${h(assetUrl(base, 'theme.js'))}"></script><script src="${h(assetUrl(base, 'public.js'))}" defer></script>${preview ? '' : prefetchRules(base)}</head>
+<link rel="stylesheet" href="${h(assetUrl(base, 'public.css'))}">${!preview ? `<link rel="stylesheet" href="${h(assetUrl(base, 'discovery.css'))}">${activeNav('/labs/') ? `<link rel="stylesheet" href="${h(assetUrl(base, 'labs.css'))}">` : ''}<script defer src="${h(assetUrl(base, 'discovery.js'))}"></script>` : ''}<script src="${h(assetUrl(base, 'theme.js'))}"></script><script src="${h(assetUrl(base, 'public.js'))}" defer></script>${preview ? '' : prefetchRules(base)}</head>
 <body id="top"${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}${COUNTER && !preview ? ` data-gc="${h(COUNTER + '/count')}"` : ''}><a class="skip" href="#main">${t.skip}</a>
-<div class="cosmos" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
+<div class="cosmos" aria-hidden="true" data-sky="${h(assetUrl(base, 'sky.js'))}"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
 ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
 <header class="site"><div class="bar"><a class="brand" href="${h(link(base, lang, '/'))}">${LOGO}<span>DevOrbit</span><span class="brand-sub">${t.brandSub}</span></a>
 <nav class="site-nav" aria-label="${t.mainNav}"><a href="${h(link(base, lang, '/'))}#danh-muc"${activeNav('/') ? ' aria-current="page"' : ''}>${t.products}</a>${!preview ? `<a href="${h(link(base, lang, '/changelog/'))}"${activeNav('/changelog/') ? ' aria-current="page"' : ''}>${t.changelogNav}</a><a href="${h(link(base, lang, '/uses/'))}"${activeNav('/uses/') ? ' aria-current="page"' : ''}>${t.usesShort}</a>` : ''}<a href="${h(link(base, lang, '/labs/'))}"${activeNav('/labs/') ? ' aria-current="page"' : ''}>Labs</a><button type="button" class="lib-open" aria-haspopup="dialog" hidden><span aria-hidden="true">★</span><span>${L(lang) === 'en' ? 'Saved' : 'Đã lưu'}</span></button></nav><div class="nav-tools">${!preview && searchItems?.length ? SEARCH_BTN(t) : ''}${alt && !preview ? `<a class="lang" href="${h(other)}" hreflang="${t.switchTo}" lang="${t.switchTo}" aria-label="${t.switchLabel}"><span>${t.switchShort}</span></a>` : ''}${THEME_BTN(t)}</div></div></header>
@@ -462,16 +462,17 @@ function card(p, base, extra = '', linkAttr = '', cls = '', lang = 'vi', reason 
 // tỉ lệ 16:9 (bìa có chữ — không cắt). Vẫn là .card: dùng chung link phủ cả khối, viền focus, ảnh bìa bay khi chuyển trang.
 // "Xem chi tiết" chỉ là hình dáng nút (aria-hidden) nằm dưới link phủ => bấm vào đâu cũng mở trang sản phẩm.
 function poster(p, base, cls = '', lang = 'vi', first = false) {
+  const sizes = first ? SZ.poster : '(max-width:719px) 31vw, ' + SZ.poster;
   const v = (p.changelog || []).find(c => c.version)?.version;
   const credits = [v ? 'v' + v.replace(/^v/i, '') : '', ...(p.stack || []).slice(0, 2)].filter(Boolean);
-  return `<div class="card poster tone-${h(p.tone || 'blue')}${cls}">${p.cover ? `<div class="poster-bg" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" decoding="async" width="400" height="225"', SZ.poster)}</div>` : ''}
+  return `<div class="card poster tone-${h(p.tone || 'blue')}${cls}">${p.cover ? `<div class="poster-bg" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" decoding="async" width="400" height="225"', sizes)}</div>` : ''}
     <div class="poster-body">${p.category ? `<p class="eyebrow">${h(p.category)}</p>` : ''}
     <h3><a href="${h(link(base, lang, pPath(p.slug)))}">${h(p.name)}</a></h3>
     ${credits.length ? `<p class="poster-credits" aria-label="${T[L(lang)].specs}">${credits.map(x => `<span>${h(x)}</span>`).join('')}</p>` : ''}
     <p class="poster-sum">${h(p.summary)}</p>
     <p>${badge(platformLabel(p.platform, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)}</p>
     <span class="btn primary" aria-hidden="true">${T[L(lang)].viewDetails}</span> ${quickButton(p, lang)}</div>
-    <div class="media">${p.cover ? pic(p.cover, first ? ' alt="" fetchpriority="high" width="1600" height="900"' : ' alt="" loading="lazy" decoding="async" width="1600" height="900"', SZ.poster) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div></div>`;
+    <div class="media">${p.cover ? pic(p.cover, first ? ' alt="" fetchpriority="high" width="1600" height="900"' : ' alt="" loading="lazy" decoding="async" width="1600" height="900"', sizes) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div></div>`;
 }
 // Lưới bento (màn rộng, 6 cột): hàng 2 thẻ lớn (3+3) xen hàng 3 thẻ nhỏ (2+2+2), luôn lấp kín hàng cuối.
 // Kích thước tính theo đủ danh sách; khi đang lọc (một số thẻ ẩn) lưới mang .flat => trở về cột đều.
@@ -804,7 +805,7 @@ export function renderUses({ items: raw, author, base, profile = null, lang = 'v
   const nowHtml = recent.length ? `<section aria-labelledby="uses-now"><h2 id="uses-now">${t.usesNow}</h2><ul class="uses-now">${recent.map(({ p, c }) =>
     `<li class="tone-${h(p.tone || 'blue')}"><time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time><div class="uses-now-body"><a href="${h(link(base, lang, pPath(p.slug)))}#thay-doi">${h(p.name)}</a>${c.version ? ` <span class="ver-pill">v${h(c.version.replace(/^v/i, ''))}</span>` : ''}<p>${h(clip(c.notes, 180))}</p></div></li>`).join('')}</ul></section>` : '';
   const body = `<article class="uses-page">${crumbNav}
-    <header class="uses-head"><p class="eyebrow">${h(author || 'DevOrbit')}</p><h1 class="glow-title">${t.usesTitle}</h1>
+    <header class="uses-head sky-head">${scene('chart')}<p class="eyebrow">${h(author || 'DevOrbit')}</p><h1 class="glow-title">${t.usesTitle}</h1>
     <p class="lead">${h((L(lang) === 'en' && profile?.en?.tagline) || profile?.tagline || t.usesDesc)}</p></header>
     ${about.length ? `<section class="about" aria-labelledby="uses-bio"><h2 id="uses-bio">${t.aboutMe}</h2>${bio(about)}</section>` : ''}
     ${toolsHtml}${stackHtml}${nowHtml}</article>`;
@@ -837,7 +838,7 @@ export function renderDiscovery({ page, items: raw, author, base, profile, lang 
     : (en ? 'Design decisions and milestones from my projects.' : 'Những lựa chọn thiết kế và dấu mốc trong các dự án của mình.');
   const path = '/' + page + '/', url = tail => link(base, lang, '/' + tail);
   const items = raw.map(p => localize(p, lang));
-  const body = `<article class="discovery-page"><header><p class="eyebrow">${labs ? 'Playground' : 'Devlog'}</p><h1 class="glow-title">${title}</h1><p class="lead">${desc}</p></header>
+  const body = `<article class="discovery-page"><header class="sky-head">${scene(labs ? 'signal' : 'orbit')}<p class="eyebrow">${labs ? 'Playground' : 'Devlog'}</p><h1 class="glow-title">${title}</h1><p class="lead">${desc}</p></header>
     ${labs ? playground(items, url, lang) : journal(items, url, lang, author, cover => pic(cover, ' alt="" loading="lazy" decoding="async" width="640" height="360"', '(min-width:800px) 340px, 92vw'))}</article>`;
   return shell({ title: labs ? title + (en ? ' · Interactive demos' : ' · Dùng thử trực tuyến') : title, desc, path, body, base, lang, author, profile, searchItems: raw, image: items.find(p => p.cover)?.cover,
     jsonLd: { '@context': 'https://schema.org', '@type': labs ? 'CollectionPage' : 'Blog', name: title, url: link(base, lang, path) } });
@@ -883,7 +884,7 @@ export function renderChangelog({ items: raw, author, base, profile = null, lang
     return `<li class="cl-item tone-${h(p.tone || 'blue')}" data-pf="${h(p.platform)}" data-slug="${h(p.slug)}"${ver ? ' data-versioned' : ''}>${thumb}<div class="cl-body"><p class="cl-meta"><a class="cl-name" href="${h(href)}">${h(p.name)}</a>${ver ? ` <span class="ver-pill">${h(ver)}</span>` : ''} ${badge(platformLabel(p.platform, lang))}${c.date ? ` <time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''}</p><p class="cl-note">${h(c.notes)}</p></div></li>`;
   }).join('')}</ol></section>`).join('');
   const body = `<article class="cl-page">${crumbNav}
-    <header class="uses-head"><p class="eyebrow">${h(author || 'DevOrbit')}</p><h1 class="glow-title">${t.changelogTitle}</h1>
+    <header class="uses-head sky-head">${scene('orbit')}<p class="eyebrow">${h(author || 'DevOrbit')}</p><h1 class="glow-title">${t.changelogTitle}</h1>
     <p class="lead">${t.changelogDesc}</p>
     <div class="cl-head-actions"><span class="badge">${h(t.changelogCount(entries.length))}</span><a class="btn ghost" href="${h(link(base, lang, '/feed.xml'))}">${t.rssSub}</a>${items.length ? `<a class="btn ghost" href="#roadmap">${t.roadmap}</a>` : ''}<a class="btn ghost" href="${h(link(base, lang, '/devlog/'))}">Devlog</a></div></header>
     <h2 id="timeline">${t.timeline}</h2>

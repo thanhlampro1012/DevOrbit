@@ -43,19 +43,41 @@ export function latestLink(items, url, lang) {
   return `<a class="latest-link" href="${h(url('p/' + p.slug + '/#thay-doi'))}"><strong>${w('Mới nhất', 'Latest')}</strong> ${h(p.name)} ${h(version(c))} <span aria-hidden="true">→</span></a>`;
 }
 
+// Motifs vectoriels décoratifs, sans canvas ni boucle JS.
+export function scene(kind) {
+  const path = {
+    signal: 'M8 70H60L68 60L76 80L85 44L94 98L102 66L110 70H130L141 53L151 86L164 12L178 128L191 33L202 103L212 65L222 70H249L260 51L272 92L282 66L293 70H332',
+    orbit: 'M8 108C97 119 170 106 233 70S304 6 265 16S109 77 148 106S272 115 332 46',
+    chart: 'M38 64L106 97L159 43L204 80L280 45L308 67M106 97L196 116L204 80M159 43L132 21',
+    saved: 'M23 88L82 52L147 88L207 35L262 70L314 50M207 35L224 108L262 70'
+  }[kind];
+  const dots = {
+    signal: [[35,70],[94,98],[164,12],[272,92],[314,70]],
+    orbit: [[44,110],[100,106],[233,70],[265,16],[148,106],[308,70]],
+    chart: [[38,64],[106,97],[159,43],[204,80],[280,45],[308,67],[196,116],[132,21]],
+    saved: [[23,88],[82,52],[147,88],[207,35],[262,70],[314,50],[224,108]]
+  }[kind];
+  return `<svg class="sky-art sky-${kind}" aria-hidden="true" viewBox="0 0 340 140" fill="none" stroke="currentColor">
+    ${kind === 'chart' ? '<g opacity=".4"><circle cx="170" cy="70" r="62"/><circle cx="170" cy="70" r="43"/><path d="M170 3V137M77 70H263" stroke-dasharray="2 5"/></g>' : ''}
+    ${kind === 'orbit' ? '<g transform="rotate(-18 194 55)"><circle cx="194" cy="55" r="27" fill="currentColor" opacity=".25"/><ellipse cx="194" cy="55" rx="43" ry="6"/></g>' : ''}
+    <path d="${path}" pathLength="1" stroke-linejoin="round" stroke-width="1.8"/>
+    ${dots.map(([x,y],i) => `<g transform="translate(${x} ${y})"><circle r="9" fill="currentColor" stroke="none" opacity=".15"/>${i % 3 === 1 ? '<path class="spark" d="M0 -12Q1 -1 10 0Q1 1 0 12Q-1 1 -10 0Q-1 -1 0 -12" fill="currentColor"/>' : '<circle r="3" fill="currentColor"/>'}</g>`).join('')}
+  </svg>`;
+}
+
 export function library(lang) {
   const w = words(lang);
   return `<dialog class="library" aria-labelledby="library-title">
-    <div class="preview-head"><strong id="library-title">${w('Góc của bạn', 'Your library')}</strong><form method="dialog"><button class="preview-close" autofocus>${w('Đóng', 'Close')}</button></form></div>
+    <div class="preview-head"><strong id="library-title">${w('Dự án đã lưu', 'Saved projects')}</strong>${scene('saved')}<form method="dialog"><button class="preview-close" autofocus>${w('Đóng', 'Close')}</button></form></div>
     <div class="library-body">
-      <p class="device-note">${w('Lưu trên trình duyệt này. Đánh dấu sao để theo dõi bản mới.', 'Stored in this browser. Star products to follow updates.')}</p>
-      <div class="lib-tabs">${[['new',w('Có gì mới', 'New')],['saved',w('Đã lưu','Saved')],['recent',w('Gần đây','Recent')]].map(([k, label]) => `<button class="st-pill" data-list="${k}" type="button">${label}</button>`).join('')}</div>
+      <p class="device-note">${w('Danh sách chỉ lưu trên trình duyệt này.', 'This list stays in this browser.')}</p>
+      <div class="lib-tabs">${[['saved',w('Đã lưu','Saved')],['recent',w('Đã xem','Viewed')],['new',w('Tin mới', 'Updates')]].map(([k, label]) => `<button class="st-pill" data-list="${k}" type="button">${label}</button>`).join('')}</div>
       <div class="lib-results"></div>
       <details><summary>${w('Dữ liệu trên thiết bị', 'Device data')}</summary>
       <label class="pref"><input type="checkbox" id="history-pref"> ${w('Ghi nhớ các sản phẩm đã xem', 'Remember recently viewed products')}</label>
       <label class="pref"><input type="checkbox" id="stats-pref"> ${w('Chia sẻ số lần tương tác ẩn danh với tác giả', 'Share anonymous interaction counts with the author')}</label>
       <p>${w('Không gửi nội dung góp ý, danh sách đã lưu hoặc mã định danh. DNT/GPC luôn được ưu tiên.', 'No feedback text, saved list or identifiers are sent. DNT/GPC takes precedence.')}</p>
-      <button class="st-pill" type="button" data-clear-library>${w('Xóa dữ liệu của góc này', 'Clear library data')}</button></details>
+      <button class="st-pill" type="button" data-clear-library>${w('Xóa danh sách, lịch sử và tùy chọn', 'Clear library data')}</button></details>
       <p class="lib-status" role="status"></p>
     </div></dialog>`;
 }
@@ -74,25 +96,25 @@ export function homeLinks(items, url, lang) {
 export function playground(items, url, lang) {
   const w = words(lang);
   const panels = [
-    ['piewheel', 'PieWheel', w('Giữ tâm vòng, kéo tới lệnh rồi thả. Bạn cũng có thể bấm từng lệnh.', 'Drag from the centre to a command and release, or click any command.'),
+    ['piewheel', 'PieWheel', w('Điều khiển nhanh','Shortcuts'), w('Giữ tâm vòng, kéo tới lệnh rồi thả. Bạn cũng có thể bấm từng lệnh.', 'Drag from the centre to a command and release, or click any command.'),
       `<div class="pie-pad"><button class="pie-hub" type="button">${w('Giữ', 'Hold')}</button>
         ${[w('Viết hoa','Uppercase'),w('Viết thường','Lowercase'),w('Đảo chữ','Reverse'),w('Đặt lại','Reset')].map((s,i)=>`<button type="button" data-command="${i}">${s}</button>`).join('')}</div>
       <output id="pie-out">Hello DevOrbit</output>`],
-    ['happy-meal', 'Happy Meal', w('Chọn ngân sách rồi quay để gợi ý một món. Giá chỉ dùng minh họa.', 'Choose a budget and spin. Prices are illustrative.'),
+    ['happy-meal', 'Happy Meal', w('Thực đơn','Menu'), w('Chọn ngân sách rồi quay để gợi ý một món. Giá chỉ dùng minh họa.', 'Choose a budget and spin. Prices are illustrative.'),
       `<label class="budget">${w('Tối đa', 'Up to')} <select id="meal-budget"><option value="35">35.000 ₫</option><option value="50">50.000 ₫</option><option value="80">80.000 ₫</option></select></label>
-       <div class="dish-wheel" aria-hidden="true"></div><output id="dish-out">${w('Hôm nay ăn gì?', 'What’s for lunch?')}</output>
+       <div class="dish-pointer" aria-hidden="true"><div class="dish-wheel"></div></div><output id="dish-out">${w('Hôm nay ăn gì?', 'What’s for lunch?')}</output>
        <button type="button" class="btn primary" id="spin-meal">${w('Quay chọn món','Spin the wheel')}</button>`],
-    ['studyos', 'StudyOS', w('Ôn ba từ tiếng Anh. Lật thẻ, rồi tự đánh giá mức độ ghi nhớ.', 'Review three Vietnamese words. Flip a card and rate your recall.'),
-      `<span id="deck-count"></span><button type="button" id="flashcard"></button><div class="lab-buttons"><button type="button" data-rate="0">${w('Ôn lại','Review again')}</button>
+    ['studyos', 'StudyOS', w('Thẻ ghi nhớ','Flashcards'), w('Ôn ba từ tiếng Anh. Lật thẻ, rồi tự đánh giá mức độ ghi nhớ.', 'Review three Vietnamese words. Flip a card and rate your recall.'),
+      `<div class="deck-status"><span id="deck-count"></span><progress max="3" value="0" aria-labelledby="deck-count"></progress></div><button type="button" id="flashcard"></button><div class="lab-buttons"><button type="button" data-rate="0">${w('Ôn lại','Review again')}</button>
       <button type="button" data-rate="1">${w('Đã nhớ','Got it')}</button><button type="button" id="restart-deck">${w('Bắt đầu lại','Restart')}</button></div><output id="deck-out"></output>`],
-    ['signal', w('Bắt tín hiệu', 'Signal test'), w('Thử nghiệm phản xạ. Chờ chữ “Bấm ngay” rồi bấm nút hoặc nhấn Space.', 'A reaction experiment. Wait for “Go” and click or press Space.'),
+    ['signal', w('Bắt tín hiệu', 'Signal test'), w('Phản xạ','Reaction'), w('Chờ chữ “Bấm ngay” rồi bấm nút hoặc nhấn Space.', 'Wait for “Go” and click or press Space.'),
       `<button type="button" id="signal-start">${w('Bắt đầu', 'Start')}</button><output id="signal-out"></output>`]
   ];
   const available = panels.filter(([id]) => id === 'signal' || items.some(p => p.slug === id));
   return `<nav class="lab-buttons" aria-label="Playground">${available.map(([id, name])=>`<a href="#${id}">${name}</a>`).join('')}</nav>
     <noscript>${w('Bật JavaScript để trải nghiệm các bản mô phỏng.', 'Enable JavaScript to use the simulations.')}</noscript>
-    <div class="lab-grid">${available.map(([id, name, hint, body]) => `<section class="lab-panel" id="${id}">
-      <header><p class="eyebrow">${id === 'signal' ? 'DevOrbit Labs' : w('Mô phỏng', 'Simulation')}</p><h2>${name}</h2><p>${hint}</p></header>
+    <div class="lab-grid">${available.map(([id, name, category, hint, body],i) => `<section class="lab-panel" id="${id}">
+      <header><p class="eyebrow"><span>0${i + 1}</span> ${category}</p><h2>${name}</h2><p>${hint}</p></header>
       <div class="lab-stage" hidden>${body}</div>
       ${id !== 'signal' ? `<a href="${h(url('p/'+id+'/'))}">${w('Xem sản phẩm','View product')} →</a>` : `<a href="${h(url('changelog/#vote'))}">${w('Đề xuất thử nghiệm', 'Suggest an experiment')} →</a>`}
     </section>`).join('')}</div>`;

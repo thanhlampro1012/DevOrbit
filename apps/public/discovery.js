@@ -91,26 +91,34 @@
   const isSaved = p => state.saved.includes(p.id);
   function toggle(p) {
     if (!p) return;
-    if (isSaved(p)) state.saved = state.saved.filter(id => id !== p.id);
+    const removing = isSaved(p);
+    if (removing) state.saved = state.saved.filter(id => id !== p.id);
     else { state.saved.unshift(p.id); metric('save'); }
     persist(); refresh();
+    if (lib.open) {
+      const same = all('.save-star', lib).find(b => b.dataset.product === p.id);
+      (same || one('[aria-pressed=true]', one('.lib-tabs', lib))).focus();
+      if (durable) one('.lib-status', lib).textContent = (removing ? w('Đã bỏ lưu ', 'Removed ') : w('Đã lưu ', 'Saved ')) + p.n;
+    }
   }
   function decorate(el, p) {
     const saved = isSaved(p);
-    const title = (saved ? w('Bỏ lưu ', 'Unsave ') : w('Lưu và theo dõi ', 'Save and follow ')) + p.n;
+    const title = (saved ? w('Bỏ lưu ', 'Unsave ') : w('Lưu ', 'Save ')) + p.n;
     el.setAttribute('aria-pressed', String(saved));
     el.setAttribute('aria-label', title); el.title = title;
-    el.textContent = saved ? '★' : '☆';
+    el.textContent = saved ? '★ ' + (lib.contains(el) ? w('Bỏ lưu', 'Unsave') : w('Đã lưu', 'Saved')) : '☆ ' + w('Lưu', 'Save');
   }
   function addStar(el, p) {
     if (!el || !p) return;
     const star = button('', () => toggle(p), 'save-star');
     star.dataset.product = p.id;
-    decorate(star, p); el.append(star);
+    el.append(star); decorate(star, p);
   }
   let list = 'saved';
   function renderList() {
     const panel = one('.lib-results', lib);
+    one('#library-title', lib).textContent = list === 'saved' ? w('Dự án đã lưu', 'Saved projects')
+      : list === 'recent' ? w('Dự án đã xem', 'Recently viewed') : w('Cập nhật mới', 'New releases');
     const news = unread().sort((a, b) => Number(isSaved(b.p)) - Number(isSaved(a.p)) || b.key.split('/')[1].localeCompare(a.key.split('/')[1]));
     const rows = list === 'new' ? news : state[list].map(id => ({ p: ids.get(id) }));
     const counts = new Map();
@@ -121,8 +129,24 @@
       if (!b.dataset.label) b.dataset.label = b.textContent;
       b.textContent = b.dataset.label + ' (' + (b.dataset.list === 'new' ? news.length : state[b.dataset.list].length) + ')';
     });
-    if (!rows.length) panel.append(make('p','', list === 'new' ? w('Bạn đã xem hết cập nhật.', 'You’re up to date.')
-      : list === 'saved' ? w('Bấm ☆ trên sản phẩm để lưu vào đây.', 'Star a product to save it here.') : w('Chưa có lịch sử xem.', 'No recent views.')));
+    if (list === 'saved' && !rows.length) {
+      const empty = make('div', 'lib-empty');
+      empty.append(make('strong', '', w('Chưa có dự án nào ở đây', 'No saved projects yet')),
+        make('p', '', w('Bấm ☆ Lưu trên một dự án để xem lại ở đây. Thử ngay với dự án bên dưới.', 'Choose ☆ Save on a project to find it here later. Try it below.')));
+      const first = current || products[0];
+      if (first) {
+        const example = make('div', 'lib-example');
+        const link = make('a', '', first.n);
+        link.href = first.u; example.append(link); empty.append(example);
+        panel.append(empty);
+        addStar(example, first);
+      } else panel.append(make('p', '', w('Chưa có dự án để lưu.', 'No projects to save yet.')));
+    } else if (!rows.length) {
+      panel.append(make('p','', list === 'new' ? w('Bạn đã xem hết cập nhật.', 'You’re up to date.')
+        : state.history ? w('Mở một dự án để xem lại ở đây.', 'Open a project to see it here.')
+        : w('Bạn đang tắt lịch sử xem.', 'Your viewing history is off.')));
+    }
+    if (list === 'new' && rows.length) panel.append(make('p', 'device-note', w('Bản mới của tất cả dự án. Dự án bạn lưu hiện trước.', 'Updates from all projects, saved ones first.')));
     for (const { p, key, label } of rows) {
       const row = make('div', 'lib-row');
       const a = make('a', '', p.n);
@@ -134,7 +158,7 @@
       if (key) row.append(button(w('Đã đọc','Mark read'), () => {
         state.read.push(key); persist(); refresh(); one('[data-list="new"]', lib).focus();
       }));
-      addStar(row, p); panel.append(row);
+      panel.append(row); addStar(row, p);
     }
     if (list === 'new' && news.length) panel.append(button(w('Đánh dấu tất cả đã đọc','Mark all as read'), () => {
       state.read = [...keys]; persist(); refresh(); one('[data-list="new"]', lib).focus();
@@ -147,7 +171,10 @@
   function refresh() {
     if (!lib) return;
     one('.lib-status', lib).textContent = '';
-    all('.save-star').forEach(el => decorate(el, ids.get(el.dataset.product)));
+    all('.save-star').forEach(el => {
+      const p = ids.get(el.dataset.product);
+      if (p && !lib.contains(el) && el.getAttribute('aria-pressed') !== String(isSaved(p))) decorate(el, p);
+    });
     const n = unread().length;
     one('.lib-open').classList.toggle('has-news', n > 0);
     const slot = one('.return-slot');
@@ -166,9 +193,9 @@
   if (lib && lib.showModal) {
     const trigger = one('.lib-open');
     trigger.hidden = false;
-    trigger.addEventListener('click', () => openLibrary(unread().length ? 'new' : 'saved'));
+    trigger.addEventListener('click', () => openLibrary('saved'));
     lib.addEventListener('close', () => trigger.focus({ preventScroll: true }));
-    all('[data-list]', lib).forEach(el => el.addEventListener('click', () => { list = el.dataset.list; renderList(); }));
+    all('[data-list]', lib).forEach(el => el.addEventListener('click', () => { list = el.dataset.list; one('.lib-status', lib).textContent = ''; renderList(); }));
     one('#history-pref', lib).onchange = e => {
       state.history = e.target.checked; if (!state.history) state.recent = [];
       persist(); refresh();
@@ -295,6 +322,7 @@
       const options = () => food.filter(f => f[1] <= Number(budget.value));
       const refreshWheel = () => {
         disc.replaceChildren();
+        disc.style.transform = 'rotate(' + turns * 360 + 'deg)';
         const menu = options();
         menu.forEach(([name], i) => {
           const label = make('span', '', name);
@@ -318,7 +346,9 @@
       const deck = [['orbit','quỹ đạo'],['gravity','trọng lực'],['galaxy','thiên hà']];
       let queue, flipped;
       const render = () => {
-        one('#deck-count').textContent = (3 - queue.length) + ' / 3 ' + w('đã nhớ', 'mastered');
+        one('#deck-count').textContent = (deck.length - queue.length) + ' / ' + deck.length + w(' đã nhớ', ' mastered');
+        one('.deck-status progress').value = deck.length - queue.length;
+        flash.classList.toggle('flipped', flipped);
         flash.hidden = !queue.length;
         if (queue.length) flash.textContent = queue[0][Number(flipped) ^ Number(document.documentElement.lang === 'en')];
         all('[data-rate]').forEach(el => { el.disabled = !flipped; });
@@ -338,14 +368,15 @@
     let timer = 0, start = 0;
     function stopSignal(message) {
       clearTimeout(timer); timer = 0; start = 0; score.value = message;
-      signal.classList.remove('lit'); signal.textContent = w('Thử lại','Retry');
+      signal.classList.remove('lit', 'waiting'); signal.textContent = w('Thử lại','Retry');
     }
     signal.onclick = () => {
       if (start) return stopSignal(Math.round(performance.now() - start) + ' ms');
       if (timer) return stopSignal(w('Hơi sớm rồi!', 'Too soon!'));
       score.value = ''; signal.textContent = w('Đợi tín hiệu…','Wait…');
+      signal.classList.add('waiting');
       timer = setTimeout(() => {
-        signal.textContent = w('Bấm ngay!', 'Go!'); signal.classList.add('lit'); start = performance.now();
+        signal.textContent = w('Bấm ngay!', 'Go!'); signal.classList.replace('waiting', 'lit'); start = performance.now();
       }, 1300 + Math.random() * 2400);
     };
     document.addEventListener('visibilitychange', () => { if (document.hidden && timer) stopSignal(''); });

@@ -176,17 +176,6 @@
   var still = lite || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches);
   var finePointer = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (still) root.classList.add('lite');
-  // Giới hạn bộ đệm trang trí ở khoảng 2 triệu pixel kể cả trên màn hình 4K.
-  function onSkyResize(redraw) {
-    var timer;
-    window.addEventListener('resize', function () {
-      clearTimeout(timer);
-      timer = setTimeout(redraw, 120);
-    }, { passive: true });
-  }
-  function skyScale() {
-    return Math.min(window.devicePixelRatio || 1, 1.25, Math.sqrt(2073600 / Math.max(1, innerWidth * innerHeight)));
-  }
 
   // Thanh tiến độ cuộn + thu gọn header + tạm dừng canvas/hover khi đang cuộn nhanh (không đọc scrollHeight mỗi khung)
   var bar = document.querySelector('.progress'), siteHead = document.querySelector('header.site');
@@ -319,151 +308,19 @@
       document.addEventListener('focusout', function (e) { if (!e.relatedTarget) glow(null); });
     }
 
-    // Thiên hà tối: cấp phát LƯỜI (chỉ tạo khi ở Dark), giới hạn DPR <= 1.25 (giảm >60% VRAM), gom lô sao theo màu,
-    // vẽ sẵn sprite quầng sao sáng (0 cấp phát GC/khung), chạy ~18fps, tự tạm dừng khi cuộn hoặc nhàn rỗi > 15 giây.
-    starsCtl = (function () {
-      if (!cosmos || !document.createElement('canvas').getContext) return null;
-      var COL = ['205,217,229', '160,196,250', '185,155,240', '255,214,170'];
-      var cv = null, g = null, sky = null, sg = null, sprites = null;
-      var stars = [], W = 0, H = 0, dpr = 1, meteor = null, last = 0, looping = false, tickT = 0, rafId = 0, warped = false, warp = 0, warpFrom = 0;
-      var gauss = function () { return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; };
-      var buildSprites = function () {
-        if (sprites) return;
-        sprites = COL.map(function (c) {
-          var s = document.createElement('canvas'); s.width = 24; s.height = 24;
-          var x = s.getContext('2d');
-          var hg = x.createRadialGradient(12, 12, 0, 12, 12, 11);
-          hg.addColorStop(0, 'rgba(' + c + ',.85)'); hg.addColorStop(0.28, 'rgba(' + c + ',.32)'); hg.addColorStop(1, 'rgba(' + c + ',0)');
-          x.fillStyle = hg; x.fillRect(0, 0, 24, 24);
-          x.strokeStyle = 'rgba(' + c + ',.6)'; x.lineWidth = 0.8;
-          x.beginPath(); x.moveTo(2, 12); x.lineTo(22, 12); x.moveTo(12, 2); x.lineTo(12, 22); x.stroke();
-          return s;
+    if (cosmos && cosmos.dataset.sky) {
+      import(cosmos.dataset.sky).then(function (sky) {
+        var controls = sky.createSky({
+          cosmos, hero, isLight,
+          scrolling: () => isScrolling,
+          idle: () => Date.now() - lastUserAct > IDLE_SLEEP_MS,
+          scrollTop: () => cachedScrollY
         });
-      };
-      var paintSky = function () {
-        // Dải ngân hà nền mềm: vẽ ở tỉ lệ 0.75x (không khác bằng mắt thường nhưng tiết kiệm ~86% VRAM)
-        var sScale = 0.75;
-        sky.width = Math.max(1, Math.round(W * sScale)); sky.height = Math.max(1, Math.round(H * sScale));
-        sg.setTransform(sScale, 0, 0, sScale, 0, 0);
-        var ang = -0.42, len = Math.hypot(W, H), cx = W * 0.5, cy = H * 0.52, ux = Math.cos(ang), uy = Math.sin(ang), wd = Math.max(W, H) * 0.11;
-        sg.save(); sg.translate(cx, cy); sg.rotate(ang);
-        var band = sg.createLinearGradient(0, -wd * 2.2, 0, wd * 2.2);
-        band.addColorStop(0, 'rgba(83,155,245,0)'); band.addColorStop(0.42, 'rgba(120,150,230,.07)'); band.addColorStop(0.5, 'rgba(190,200,240,.11)');
-        band.addColorStop(0.58, 'rgba(152,110,226,.07)'); band.addColorStop(1, 'rgba(152,110,226,0)');
-        sg.fillStyle = band; sg.fillRect(-len / 2, -wd * 2.2, len, wd * 4.4); sg.restore();
-        var clouds = [['152,110,226', .2], ['83,155,245', .18], ['219,97,162', .11], ['87,171,190', .09], ['152,110,226', .14]];
-        for (var c = 0; c < clouds.length; c++) {
-          var t = (c / (clouds.length - 1) - 0.5) * 0.85 * len, off = gauss() * wd * 0.55, r = wd * (1.1 + Math.random() * 1.1);
-          var x = cx + ux * t - uy * off, y = cy + uy * t + ux * off, rg = sg.createRadialGradient(x, y, 0, x, y, r);
-          rg.addColorStop(0, 'rgba(' + clouds[c][0] + ',' + clouds[c][1] + ')'); rg.addColorStop(1, 'rgba(' + clouds[c][0] + ',0)');
-          sg.fillStyle = rg; sg.fillRect(x - r, y - r, r * 2, r * 2);
-        }
-        var n = Math.min(1400, Math.round(W * H / 850));
-        for (var i = 0; i < n; i++) {
-          var tt = (Math.random() - 0.5) * len, o = gauss() * wd * 1.05, px = cx + ux * tt - uy * o, py = cy + uy * tt + ux * o;
-          sg.fillStyle = 'rgba(' + COL[i % COL.length] + ',' + (0.14 + Math.random() * 0.36) * (1 - Math.min(1, Math.abs(o) / (wd * 2))) + ')';
-          sg.fillRect(px, py, Math.random() < 0.85 ? 0.9 : 1.5, Math.random() < 0.85 ? 0.9 : 1.5);
-        }
-      };
-      var resize = function () {
-        if (!cv) return;
-        dpr = skyScale(); W = innerWidth; H = innerHeight;
-        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        var n = Math.min(240, Math.round(W * H / 5800)); stars = [];
-        for (var i = 0; i < n; i++) {
-          var z = Math.random() * 0.8 + 0.2;
-          stars.push({ x: Math.random() * W, y: Math.random() * H, z: z, t: Math.random() * 6.28, s: Math.random() * 0.018 + 0.005,
-            ci: (Math.random() * COL.length) | 0, big: z > 0.96 });
-        }
-        paintSky();
-      };
-      var drawFrame = function (dt, now) {
-        g.clearRect(0, 0, W, H);
-        var w = 0;
-        if (warp) { if (!warpFrom) warpFrom = now; var p = Math.min(1, (now - warpFrom) / 1100); w = Math.pow(1 - p, 3); if (p >= 1) warp = 0; }
-        if (w < 0.99) { g.globalAlpha = 1 - w; g.drawImage(sky, 0, 0, W, H); g.globalAlpha = 1; }
-        var sy = cachedScrollY, cx = W / 2, cy = H * 0.45;
-        if (w > 0.01) {
-          for (var i = 0; i < stars.length; i++) {
-            var s = stars[i], y = ((s.y - sy * s.z * 0.14) % H + H) % H, dx = s.x - cx, dy = y - cy, k = 1 - w * 0.58;
-            var x2 = cx + dx * k, y2 = cy + dy * k;
-            g.strokeStyle = 'rgba(' + COL[s.ci] + ',.75)'; g.lineWidth = s.z * 1.3;
-            g.beginPath(); g.moveTo(x2 - dx * w * 0.32 * s.z, y2 - dy * w * 0.32 * s.z); g.lineTo(x2, y2); g.stroke();
-          }
-          return;
-        }
-        // Gom lô vẽ sao thường theo 4 màu bằng fillRect (nhanh hơn 5-8 lần so với hàng trăm arc+fill rời rạc)
-        for (var c = 0; c < COL.length; c++) {
-          g.fillStyle = 'rgba(' + COL[c] + ',.78)';
-          for (var j = 0; j < stars.length; j++) {
-            var st = stars[j];
-            if (st.ci !== c) continue;
-            st.x -= st.z * dt * 0.005; if (st.x < -2) st.x = W + 2;
-            st.t += st.s * dt * 0.05;
-            var sy2 = ((st.y - sy * st.z * 0.14) % H + H) % H;
-            if (st.big) {
-              var sz = 14 + 6 * Math.abs(Math.sin(st.t));
-              g.drawImage(sprites[c], st.x - sz / 2, sy2 - sz / 2, sz, sz);
-            } else {
-              var r = st.z * 2.1;
-              g.fillRect(st.x, sy2, r, r);
-            }
-          }
-        }
-        if (!meteor && Math.random() < 0.003) meteor = { x: Math.random() * W * 0.8 + W * 0.2, y: Math.random() * H * 0.45, l: 0 };
-        if (meteor) {
-          meteor.l += dt * 0.85; var mx = meteor.x - meteor.l, my = meteor.y + meteor.l * 0.45;
-          g.strokeStyle = 'rgba(180,210,255,.78)'; g.lineWidth = 1.6;
-          g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + 140, my - 63); g.stroke();
-          if (meteor.l > W * 0.65) meteor = null;
-        }
-      };
-      var scheduleNext = function () {
-        if (!looping) return;
-        if (warp) { rafId = requestAnimationFrame(frame); return; }
-        // Không giữ rAF ở 60–144Hz: chờ 65ms (~15fps) rồi mới gọi rAF => luồng chính ngủ hoàn toàn giữa các khung
-        tickT = setTimeout(function () { tickT = 0; if (looping) rafId = requestAnimationFrame(frame); }, 65);
-      };
-      var frame = function (now) {
-        rafId = 0;
-        if (document.hidden || isLight() || isScrolling || (!warp && Date.now() - lastUserAct > IDLE_SLEEP_MS)) { looping = false; return; }
-        var dt = Math.min(90, now - (last || now)); last = now;
-        drawFrame(dt, now);
-        scheduleNext();
-      };
-      var on = function () {
-        if (isLight()) return;
-        if (!cv) {
-          cv = document.createElement('canvas'); g = cv.getContext('2d');
-          sky = document.createElement('canvas'); sg = sky.getContext('2d');
-          if (!g || !sg) { cv = sky = null; return; }
-          buildSprites();
-          cosmos.insertBefore(cv, cosmos.firstChild);
-          resize();
-          onSkyResize(function () { if (!isLight()) { resize(); drawFrame(0, performance.now()); } });
-          document.addEventListener('visibilitychange', function () { if (!document.hidden && !isLight()) wake(); });
-        } else if (!cv.width || cv.width < 4) resize();
-        if (!warped) {
-          warped = true;
-          try { if (hero && innerWidth >= 760 && !sessionStorage.getItem('warped')) { warp = 1; sessionStorage.setItem('warped', '1'); } } catch (e) { /* riêng tư */ }
-        }
-        drawFrame(0, performance.now());
-        if (!looping) { looping = true; last = 0; scheduleNext(); }
-      };
-      var wake = function () {
-        if (!cv || isLight() || document.hidden || isScrolling) return;
-        if (!looping) { looping = true; last = 0; scheduleNext(); }
-      };
-      var sleep = function (release) {
-        looping = false; clearTimeout(tickT); tickT = 0; cancelAnimationFrame(rafId); rafId = 0;
-        if (release && cv) { cv.width = 0; cv.height = 0; if (sky) { sky.width = 0; sky.height = 0; } }
-      };
-      return { on: on, wake: wake, sleep: sleep };
-    })();
-    if (starsCtl && !isLight()) {
-      var idleStart = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 180); })(starsCtl.on, { timeout: 1200 }); };
-      if (hero) requestAnimationFrame(starsCtl.on);
-      else if (document.readyState === 'complete') idleStart(); else window.addEventListener('load', idleStart, { once: true });
+        starsCtl = controls.starsCtl;
+        atlasCtl = controls.atlasCtl;
+        if (isLight()) { if (atlasCtl) atlasCtl.on(); }
+        else if (starsCtl) requestAnimationFrame(starsCtl.on);
+      }).catch(function () { root.classList.add('lite'); });
     }
   }
 
@@ -1106,100 +963,6 @@
     }
   }
 
-  // ---- Bản đồ sao (giao diện sáng): bầu trời vẽ bằng mực trên giấy — lưới tọa độ quanh thiên cực (ngoài khung, trên-phải),
-  // sao theo cấp sáng (chấm / chấm có vòng / chữ thập), vài chòm sao nối nét mảnh. Cả trời quay rất chậm quanh thiên cực;
-  // Chỉ chạy khi giao diện sáng đang hiện và máy không ở chế độ nhẹ.
-  if (!still) atlasCtl = (function () {
-    var cosmos = document.querySelector('.cosmos');
-    if (!cosmos || !document.createElement('canvas').getContext) return null;
-    var INK = '29,45,82', cv = null, g = null, W = 0, H = 0, P = null, A0 = 0, SPAN = 0, stars = [], links = [], rot = 0, last = 0, looping = false, tickT = 0, rafId = 0;
-    var build = function () {
-      var dpr = skyScale(); W = innerWidth; H = innerHeight;
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      P = { x: W * 0.86, y: -H * 0.45 };
-      // Vùng quạt quanh thiên cực phủ kín khung hình (+ lề) => sao trôi ra mép này thì vòng lại ở mép kia, ngoài tầm nhìn
-      var cs = [[0, 0], [W, 0], [0, H], [W, H]].map(function (c) { return [Math.hypot(c[0] - P.x, c[1] - P.y), Math.atan2(c[1] - P.y, c[0] - P.x)]; });
-      var rMin = Math.max(0, Math.min.apply(null, cs.map(function (c) { return c[0]; })) - 40), rMax = Math.max.apply(null, cs.map(function (c) { return c[0]; })) + 40;
-      var aMin = Math.min.apply(null, cs.map(function (c) { return c[1]; })), aMax = Math.max.apply(null, cs.map(function (c) { return c[1]; }));
-      A0 = aMin - 0.5; SPAN = aMax - aMin + 1;
-      var n = Math.min(220, Math.round(W * H / 6200)); stars = [];
-      for (var i = 0; i < n; i++) {
-        var m = Math.pow(Math.random(), 3.2); // phần lớn sao mờ, ít sao sáng — như cấp sao thật
-        stars.push({ r: Math.sqrt(rMin * rMin + Math.random() * (rMax * rMax - rMin * rMin)), a: A0 + Math.random() * SPAN, m: m });
-      }
-      // Chòm sao: mỗi sao sáng nối tới 1–2 sao sáng gần nhất (khoảng cách không đổi khi quay)
-      var bright = stars.filter(function (s) { return s.m > 0.42; }), lim = Math.min(W, H) * 0.22; links = [];
-      bright.forEach(function (s, i) {
-        var near = bright.map(function (o, j) { return [j, Math.hypot(s.r * Math.cos(s.a) - o.r * Math.cos(o.a), s.r * Math.sin(s.a) - o.r * Math.sin(o.a))]; })
-          .filter(function (d) { return d[0] > i && d[1] < lim; }).sort(function (x, y) { return x[1] - y[1]; }).slice(0, i % 3 === 0 ? 2 : 1);
-        near.forEach(function (d) { links.push([s, bright[d[0]], d[1]]); });
-      });
-    };
-    var pos = function (s) {
-      var a = A0 + ((s.a - A0 + rot) % SPAN + SPAN) % SPAN;
-      return [P.x + s.r * Math.cos(a), P.y + s.r * Math.sin(a)];
-    };
-    var draw = function () {
-      g.clearRect(0, 0, W, H); g.lineCap = 'round';
-      // Lưới: vòng xích vĩ (nét đứt) + đường xích kinh mỗi 15° (quay cùng trời) — tăng nhẹ độ rõ để giữ chất bản đồ sao
-      g.strokeStyle = 'rgba(' + INK + ',.15)'; g.lineWidth = 1; g.setLineDash([2, 6]);
-      var step = Math.max(W, H) * 0.16;
-      for (var k = 1; k * step < Math.hypot(W, H) * 1.6; k++) { g.beginPath(); g.arc(P.x, P.y, k * step, 0, 6.2832); g.stroke(); }
-      g.setLineDash([]); g.strokeStyle = 'rgba(' + INK + ',.1)';
-      for (var q = 0; q < 24; q++) { var ang = q * 0.2618 + rot; g.beginPath(); g.moveTo(P.x, P.y); g.lineTo(P.x + Math.cos(ang) * 4000, P.y + Math.sin(ang) * 4000); g.stroke(); }
-      // Chòm sao
-      g.strokeStyle = 'rgba(' + INK + ',.3)'; g.lineWidth = 0.9;
-      links.forEach(function (l) {
-        var p1 = pos(l[0]), p2 = pos(l[1]);
-        if (Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) > l[2] + 2) return; // một đầu vừa vòng sang mép kia: bỏ nét
-        g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
-      });
-      // Sao: cấp mờ = chấm nhỏ; sáng = chấm + vòng; rất sáng = thêm chữ thập
-      stars.forEach(function (s) {
-        var p = pos(s), x = p[0], y = p[1];
-        if (x < -10 || y < -10 || x > W + 10 || y > H + 10) return;
-        g.fillStyle = 'rgba(' + INK + ',' + (0.28 + s.m * 0.6) + ')';
-        g.beginPath(); g.arc(x, y, 0.6 + s.m * 2.2, 0, 6.2832); g.fill();
-        if (s.m > 0.42) { g.strokeStyle = 'rgba(' + INK + ',.45)'; g.lineWidth = 0.7; g.beginPath(); g.arc(x, y, 3.2 + s.m * 2.6, 0, 6.2832); g.stroke(); }
-        if (s.m > 0.8) { g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.moveTo(x, y - 9); g.lineTo(x, y + 9); g.stroke(); }
-      });
-    };
-    var scheduleNext = function () {
-      if (!looping) return;
-      // Chờ 90ms (~11fps) trước khi gọi rAF: xoay cực chậm nên mắt không thấy khác, luồng chính hoàn toàn rảnh
-      tickT = setTimeout(function () { tickT = 0; if (looping) rafId = requestAnimationFrame(frame); }, 90);
-    };
-    var frame = function (now) {
-      rafId = 0;
-      if (!isLight() || document.hidden || isScrolling || Date.now() - lastUserAct > IDLE_SLEEP_MS) { looping = false; return; }
-      if (last) rot += Math.min(180, now - last) * 0.000006;
-      last = now;
-      draw();
-      scheduleNext();
-    };
-    var on = function () {
-      if (!isLight()) return;
-      if (!cv) {
-        cv = document.createElement('canvas'); cv.className = 'atlas'; g = cv.getContext('2d');
-        if (!g) { cv = null; return; }
-        cosmos.insertBefore(cv, cosmos.firstChild); build();
-        onSkyResize(function () { if (isLight()) { build(); draw(); } });
-        document.addEventListener('visibilitychange', function () { if (!document.hidden && isLight()) on(); });
-      } else if (!cv.width || cv.width < 4) build();
-      draw();
-      if (!looping && isLight()) { looping = true; last = 0; scheduleNext(); }
-    };
-    var wake = function () {
-      if (!cv || !isLight() || document.hidden || isScrolling) return;
-      if (!looping) { looping = true; last = 0; scheduleNext(); }
-    };
-    var sleep = function (release) {
-      looping = false; clearTimeout(tickT); tickT = 0; cancelAnimationFrame(rafId); rafId = 0;
-      if (release && cv) { cv.width = 0; cv.height = 0; }
-    };
-    return { on: on, wake: wake, sleep: sleep };
-  })();
-  if (atlasCtl && isLight()) atlasCtl.on();
 
   // ---- Sao chép: nút đổi nhãn ("Đã chép") rồi tự về nhãn gốc sau 2 giây. Clipboard API bị chặn/không có
   // (http, quyền, trình duyệt cũ) => bôi chọn sẵn chữ để khách tự nhấn Ctrl+C, và nói đúng như vậy (data-sel). ----

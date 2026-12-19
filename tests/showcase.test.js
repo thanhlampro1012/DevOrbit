@@ -454,7 +454,7 @@ test('bento lấp kín hàng (6 cột: lớn = 3, nhỏ = 2); banner Nổi bật
   assert.ok(t.includes('<ul class="grid bento">'));
   assert.deepEqual([...t.matchAll(/<li class="card tone-\w+ b-(\w)"/g)].map(m => m[1]), bentoSizes(4)); // thẻ của sản phẩm ở banner ẩn khỏi bento
   assert.equal((t.match(/ b-s dup"/g) || []).length, 1, 'đúng một thẻ trùng banner, chỉ hiện khi lọc');
-  assert.match(t, /<div class="cosmos" aria-hidden="true">.*<i class="amb"><\/i><\/div>/);
+  assert.match(t, /<div class="cosmos" aria-hidden="true" data-sky="https:\/\/me\.github\.io\/DevOrbit\/sky\.js(?:\?v=[a-f0-9]{8})?">.*<i class="amb"><\/i><\/div>/);
 });
 
 describe('M9.9 hồ sơ tác giả, thông số kỹ thuật, nhật ký phát triển', () => {

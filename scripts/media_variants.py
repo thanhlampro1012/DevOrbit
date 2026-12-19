@@ -1,11 +1,11 @@
 """DevOrbit · tạo bản WebP nhiều cỡ cho ảnh trong media/ (công cụ phát triển, cần Pillow).
 
 Chạy: python scripts/media_variants.py [--check]
-- Với mỗi media/{covers,screens,videos}/**/*.jpg: ghi <tên>-480.webp, <tên>-960.webp (khi nhỏ hơn ảnh gốc) và <tên>.webp (cỡ gốc).
+- Tạo WebP 480, 960 và cỡ gốc. Bìa có thêm ảnh nhỏ 160 và cỡ 640 cho thẻ lớn.
 - Ảnh gốc JPG giữ nguyên: trình duyệt không đọc WebP vẫn dùng JPG.
 - Ghi media/variants.json: danh sách ảnh có bản WebP + các bề rộng => trang chỉ dùng srcset cho ảnh đã liệt kê.
 - --check: không ghi gì, báo lỗi nếu manifest lệch với tệp trên đĩa (dùng trong test/CI).
-Chất lượng WebP 86: đo PSNR so với JPG gốc >= 38 dB (ảnh game) và >= 40 dB (ảnh giao diện, bìa).
+Giữ chất lượng cao cho ảnh chụp giao diện, nén mạnh hơn với bìa minh họa.
 """
 import json, os, sys
 from pathlib import Path
@@ -15,11 +15,12 @@ MEDIA = ROOT / 'media'
 BASE = 'https://raw.githubusercontent.com/thanhlampro1012/DevOrbit/main/media/'
 STEPS = (480, 960)
 QUALITY = 86
+COVER_QUALITY = 73
 
 
 def widths(full, rel):
     # Ảnh bìa còn dùng trong danh sách nhỏ và thẻ xem trước.
-    steps = (160,) + STEPS if rel.startswith('covers/') else STEPS
+    steps = (160, 480, 640, 960) if rel.startswith('covers/') else STEPS
     return [w for w in steps if w < full * 0.9] + [full]
 
 
@@ -45,10 +46,11 @@ def build():
             if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
                 continue
             v = im if w == full else im.resize((w, round(im.height * w / full)), Image.LANCZOS)
-            v.save(out, 'WEBP', quality=QUALITY, method=6)
+            quality = COVER_QUALITY if rel.startswith('covers/') else QUALITY
+            v.save(out, 'WEBP', quality=quality, method=6)
         images[rel] = ws
         heights[rel] = im.height
-    manifest = {'base': BASE, 'quality': QUALITY, 'images': images, 'heights': heights}
+    manifest = {'base': BASE, 'quality': QUALITY, 'coverQuality': COVER_QUALITY, 'images': images, 'heights': heights}
     (MEDIA / 'variants.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     return manifest
 
