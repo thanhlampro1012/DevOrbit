@@ -226,13 +226,14 @@
 
   if (!still) {
     root.classList.add('js');
-    // Hiện dần khi cuộn tới; so le theo vị trí trong lưới
+    // Hiện dần khi cuộn tới; so le theo vị trí trong lưới (loại trừ phần tử trong <dialog> để mở modal không bị tàng hình)
     var targets = document.querySelectorAll('main h2, .grid > .card, .features li, .thumbs li, .video-poster, details, .table-wrap, .share-url');
     if ('IntersectionObserver' in window) {
       var io = new IntersectionObserver(function (es) {
         es.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
-      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      }, { rootMargin: '0px 0px 40px 0px', threshold: 0.01 });
       Array.prototype.forEach.call(targets, function (el) {
+        if (el.closest && el.closest('dialog')) return;
         var sib = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
         el.style.setProperty('--i', Math.min(sib, 6));
         el.classList.add('rv'); io.observe(el);
@@ -431,7 +432,7 @@
         } else if (!cv.width || cv.width < 4) resize();
         if (!warped) {
           warped = true;
-          try { if (hero && !lite && !sessionStorage.getItem('warped')) { warp = 1; sessionStorage.setItem('warped', '1'); } } catch (e) { /* riêng tư */ }
+          try { if (hero && !lite && innerWidth >= 760 && !sessionStorage.getItem('warped')) { warp = 1; sessionStorage.setItem('warped', '1'); } } catch (e) { /* riêng tư */ }
         }
         drawFrame(0, performance.now());
         if (!lite && !looping) { looping = true; last = 0; scheduleNext(); }
@@ -468,6 +469,7 @@
     var closeQuick = function () { quick.close(); };
     quick.querySelector('.preview-close').addEventListener('click', closeQuick);
     quick.addEventListener('click', function (e) { if (e.target === quick) closeQuick(); });
+    quick.addEventListener('cancel', function (e) { e.preventDefault(); closeQuick(); });
     quick.addEventListener('close', function () {
       stopClip(quick.querySelector('video'));
       if (quickTrigger) quickTrigger.focus({ preventScroll: true });
@@ -511,7 +513,27 @@
         quick.querySelector('h2').textContent = link.textContent;
         quick.querySelector('.eyebrow').textContent = button.dataset.info;
         quick.querySelector('.preview-summary').textContent = card.querySelector('.card-sum, .poster-sum').textContent;
-        quick.querySelector('a').href = link.href;
+        var specsEl = quick.querySelector('.preview-specs');
+        if (specsEl) {
+          specsEl.replaceChildren();
+          var sp = [];
+          try { sp = JSON.parse(button.dataset.specs || '[]'); } catch (e) { sp = []; }
+          specsEl.hidden = !sp.length;
+          sp.forEach(function (txt, idx) {
+            var span = document.createElement('span');
+            span.className = idx === 0 && /^v\d/i.test(txt) ? 'ver-pill' : 'pv-chip';
+            span.textContent = txt;
+            specsEl.appendChild(span);
+          });
+        }
+        var goLink = quick.querySelector('a.preview-go') || quick.querySelector('a');
+        if (goLink) goLink.href = link.href;
+        var demoLink = quick.querySelector('a.preview-demo');
+        if (demoLink) {
+          var dUrl = button.dataset.demo || '';
+          demoLink.hidden = !dUrl;
+          if (dUrl) demoLink.href = dUrl;
+        }
         var list = quick.querySelector('ul'); list.replaceChildren();
         JSON.parse(button.dataset.highlights).forEach(function (text) {
           var li = document.createElement('li'); li.textContent = text; list.appendChild(li);
@@ -610,16 +632,64 @@
     var cards = Array.prototype.slice.call(document.querySelectorAll('.grid > .card[data-k]'));
     var gridEl = cards[0] && cards[0].parentElement;
     var count = document.querySelector('.count[data-total]'), empty = document.querySelector('.empty');
+    var pinnedNote = document.querySelector('.pinned-note');
     var filterLinks = document.querySelectorAll('.filters a');
     var tools = document.querySelector('.catalog-tools');
+    var filterBtn = form.querySelector('.filter-toggle');
+    var filterBadge = filterBtn && filterBtn.querySelector('.ft-badge');
+    var activeChipsEl = document.querySelector('.active-chips');
     var stBtns = tools ? Array.prototype.slice.call(tools.querySelectorAll('.st-pill[data-st]')) : [];
     var sortSel = document.getElementById('cat-sort');
     var needSel = document.getElementById('cat-need');
     var activeStatus = '';
+    var mobileDrawerMq = window.matchMedia && matchMedia('(max-width: 759px)');
+    var drawerOpen = false;
     var cardMeta = function (c) { var a = c.querySelector('h3 > a'); return a ? a.dataset : {}; };
+    var syncDrawer = function () {
+      if (!tools || !filterBtn) return;
+      var isMob = !!(mobileDrawerMq && mobileDrawerMq.matches);
+      var activeN = (activeStatus ? 1 : 0) + (needSel && needSel.value ? 1 : 0) + (sortSel && sortSel.value !== 'default' ? 1 : 0);
+      filterBtn.hidden = !isMob;
+      if (filterBadge) { filterBadge.textContent = String(activeN); filterBadge.hidden = activeN === 0; }
+      filterBtn.setAttribute('aria-expanded', String(isMob ? drawerOpen : true));
+      tools.hidden = isMob && !drawerOpen;
+    };
+    var renderActiveChips = function () {
+      if (!activeChipsEl) return;
+      activeChipsEl.replaceChildren();
+      var chipsOut = [];
+      if (needSel && needSel.value) {
+        var selOpt = needSel.options[needSel.selectedIndex];
+        var lbl = (selOpt && selOpt.dataset.lbl) || (selOpt && selOpt.textContent) || needSel.value;
+        chipsOut.push({ kind: 'need', text: lbl, aria: activeChipsEl.dataset.clearNeed || 'Xóa lọc' });
+      }
+      if (activeStatus) {
+        var sb = stBtns.find(function (b) { return b.getAttribute('data-st') === activeStatus; });
+        var sl = (sb && sb.getAttribute('data-lbl')) || activeStatus;
+        chipsOut.push({ kind: 'st', text: sl, aria: activeChipsEl.dataset.clearSt || 'Xóa lọc' });
+      }
+      activeChipsEl.hidden = !chipsOut.length;
+      chipsOut.forEach(function (ch) {
+        var btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'active-chip';
+        btn.setAttribute('aria-label', ch.aria + ': ' + ch.text);
+        btn.textContent = ch.text + ' ×';
+        btn.addEventListener('click', function () {
+          if (ch.kind === 'need' && needSel) needSel.value = '';
+          if (ch.kind === 'st') {
+            activeStatus = '';
+            stBtns.forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-st') === '')); });
+          }
+          now();
+        });
+        activeChipsEl.appendChild(btn);
+      });
+    };
     var update = function () {
       var raw = input.value.trim().slice(0, 80), q = norm(raw), n = 0;
       var sortMode = sortSel ? sortSel.value : 'default';
+      var needVal = needSel ? needSel.value : '';
+      var hasActiveFilter = !!(q || activeStatus || needVal || sortMode !== 'default');
       if (gridEl && cards.length > 1) {
         var ordered = cards.slice().sort(function (a, b) {
           var ma = cardMeta(a), mb = cardMeta(b);
@@ -629,27 +699,61 @@
         });
         ordered.forEach(function (c) { gridEl.appendChild(c); });
       }
+      var bySt = {}, byNeed = {};
       cards.forEach(function (c) {
         var m = cardMeta(c);
         var matchQ = !q || c.getAttribute('data-k').indexOf(q) >= 0;
         var matchSt = !activeStatus || m.st === activeStatus;
-        var on = matchQ && matchSt && (!needSel || !needSel.value || m.need === needSel.value);
+        var matchNeed = !needVal || m.need === needVal;
+        if (matchQ && matchNeed) { bySt[m.st] = (bySt[m.st] || 0) + 1; bySt[''] = (bySt[''] || 0) + 1; }
+        if (matchQ && matchSt) { byNeed[m.need] = (byNeed[m.need] || 0) + 1; byNeed[''] = (byNeed[''] || 0) + 1; }
+        var on = matchQ && matchSt && matchNeed;
         c.hidden = !on;
         if (on) n++;
       });
-      if (gridEl) gridEl.classList.toggle('flat', !!(q || activeStatus || (needSel && needSel.value)) || sortMode !== 'default');
+      // Cập nhật số lượng động trên từng lựa chọn trạng thái / nhu cầu để khách thấy ngay trước khi bấm
+      stBtns.forEach(function (b) {
+        var k = b.getAttribute('data-st') || '';
+        var cEl = b.querySelector('.f-cnt');
+        if (cEl) cEl.textContent = '(' + (bySt[k] || 0) + ')';
+      });
+      if (needSel) {
+        Array.prototype.forEach.call(needSel.options, function (opt) {
+          var k = opt.value;
+          var baseLbl = opt.dataset.lbl || opt.textContent.replace(/\s*\(\d+\)\s*$/, '');
+          if (!opt.dataset.lbl) opt.dataset.lbl = baseLbl;
+          opt.textContent = baseLbl + ' (' + (byNeed[k] || 0) + ')';
+        });
+      }
+      if (gridEl) gridEl.classList.toggle('flat', hasActiveFilter);
+      if (pinnedNote) pinnedNote.hidden = hasActiveFilter;
       if (count) count.textContent = n + ' / ' + count.getAttribute('data-total') + ' ' + (count.getAttribute('data-unit') || 'sản phẩm');
       if (empty) empty.hidden = n > 0;
+      renderActiveChips();
+      syncDrawer();
       syncMaxScroll();
       var u = new URL(location.href);
       if (raw) u.searchParams.set('q', raw); else u.searchParams.delete('q');
-      if (needSel && needSel.value) u.searchParams.set('need', needSel.value); else u.searchParams.delete('need');
+      if (needVal) u.searchParams.set('need', needVal); else u.searchParams.delete('need');
+      if (activeStatus) u.searchParams.set('st', activeStatus); else u.searchParams.delete('st');
       if (u.href !== location.href) history.replaceState(history.state, '', u);
-      // Chuyển nền tảng vẫn giữ từ khóa đang tìm
+      // Chuyển nền tảng giữ vị trí #danh-muc, hiển thị số kết quả khớp nhu cầu hiện tại và tránh kẹt 0 kết quả
       Array.prototype.forEach.call(filterLinks, function (a) {
-        var l = new URL(a.href); if (raw) l.searchParams.set('q', raw); else l.searchParams.delete('q');
-        if (needSel && needSel.value) l.searchParams.set('need', needSel.value); else l.searchParams.delete('need');
+        var l = new URL(a.href);
+        if (raw) l.searchParams.set('q', raw); else l.searchParams.delete('q');
+        var needsMap = null;
+        try { needsMap = JSON.parse(a.getAttribute('data-pf-needs') || 'null'); } catch (e) { needsMap = null; }
+        var pfCount = Number(a.getAttribute('data-pf-total') || 0);
+        if (needVal && needsMap) {
+          pfCount = Number(needsMap[needVal] || 0);
+          // Nếu nền tảng đích có sản phẩm khớp nhu cầu này thì giữ need; nếu = 0 thì vẫn báo (0) và không giữ filter xung đột để tránh trang trắng bất ngờ
+          if (pfCount > 0) l.searchParams.set('need', needVal); else l.searchParams.delete('need');
+        } else l.searchParams.delete('need');
+        l.hash = 'danh-muc';
         a.href = l.href;
+        var cntEl = a.querySelector('.f-cnt');
+        if (cntEl) cntEl.textContent = '(' + pfCount + ')';
+        a.classList.toggle('is-zero', !!(needVal && pfCount === 0));
       });
     };
     // Thẻ trượt về chỗ mới thay vì nhảy cóc (View Transition trong trang; không hỗ trợ / giảm chuyển động => đổi ngay)
@@ -697,7 +801,15 @@
       now(); input.focus();
     });
     if (tools) {
-      tools.hidden = false;
+      if (filterBtn) {
+        filterBtn.addEventListener('click', function () {
+          drawerOpen = !drawerOpen;
+          syncDrawer();
+          syncMaxScroll();
+        });
+      }
+      if (mobileDrawerMq && mobileDrawerMq.addEventListener) mobileDrawerMq.addEventListener('change', syncDrawer);
+      syncDrawer();
       stBtns.forEach(function (b) {
         b.addEventListener('click', function () {
           activeStatus = b.getAttribute('data-st') || '';
@@ -727,11 +839,23 @@
     if (hint && chips.length) hint.hidden = false;
     var q0 = new URLSearchParams(location.search).get('q');
     if (q0 && !input.value) input.value = q0.slice(0, 80);
+    var st0 = new URLSearchParams(location.search).get('st');
+    if (st0 && stBtns.some(function (b) { return b.getAttribute('data-st') === st0; })) {
+      activeStatus = st0;
+      stBtns.forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-st') === st0)); });
+    }
     if (needSel) {
       needSel.value = new URLSearchParams(location.search).get('need') || '';
       if (needSel.selectedIndex < 0) needSel.value = '';
     }
-    if (input.value || (needSel && needSel.value)) update();
+    if (input.value || activeStatus || (needSel && needSel.value)) update();
+    else {
+      // Đảm bảo link bộ lọc nền tảng luôn mang #danh-muc khi chuyển trang (giữ đúng vị trí cuộn, không đưa về đầu trang)
+      Array.prototype.forEach.call(filterLinks, function (a) {
+        var l = new URL(a.href); l.hash = 'danh-muc'; a.href = l.href;
+      });
+      syncDrawer();
+    }
     sync();
   }
 

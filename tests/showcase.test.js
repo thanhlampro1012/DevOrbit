@@ -755,4 +755,47 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
       assert.match((await app.api('GET', '/sitemap.xml')).text, /\/changelog\/<\/loc>[\s\S]*\/en\/changelog\/<\/loc>/);
     } finally { await app.close(); }
   });
+  test('Pha 8–13: SEO riêng từng nền tảng, ItemList JSON-LD, chú giải bản đồ, Quick View specs/demo, bộ lọc mobile và lý do liên quan', async () => {
+    const { renderCatalog, renderDetail } = await import('../apps/api/public-site.js');
+    const { normalize } = await import('../packages/domain/rules.js');
+    const base = 'https://me.github.io/DevOrbit/';
+    const row = (slug, extra = {}) => ({ slug, name: slug, category: 'App', summary: 'Tóm tắt ' + slug, body: 'B',
+      platform: 'web', status: 'released', state: 'published', approved: true, sample: false, ...extra });
+    const items = projectPublic([
+      row('studyos', { name: 'StudyOS', featured: true, stack: ['React 19', 'TypeScript'], demo: 'https://dl.example.org/study', changelog: [{ version: '1.2.0', date: '2026-12-10', notes: 'Up' }] }),
+      row('linh-lam-english', { name: 'Linh Lam', stack: ['JavaScript'], demo: 'https://dl.example.org/eng' }),
+      row('piewheel', { name: 'PieWheel', platform: 'windows', stack: ['Rust'], downloads: [{ url: 'https://dl.example.org/pw.exe', version: '2.9.2', os: 'windows', arch: 'x64' }] }),
+      row('eclipse-ascension', { name: 'Eclipse', platform: 'game', status: 'beta', stack: ['Godot'] })
+    ], ['dl.example.org']);
+
+    const home = renderCatalog({ items, author: 'Tác giả', base, normalize, staticSite: true, lang: 'vi' });
+    const webCat = renderCatalog({ items, author: 'Tác giả', base, cat: 'web', normalize, staticSite: true, lang: 'vi' });
+    const winCat = renderCatalog({ items, author: 'Tác giả', base, cat: 'windows', normalize, staticSite: true, lang: 'vi' });
+    const homeDesc = home.match(/<meta name="description" content="([^"]+)">/)[1];
+    const webDesc = webCat.match(/<meta name="description" content="([^"]+)">/)[1];
+    const winDesc = winCat.match(/<meta name="description" content="([^"]+)">/)[1];
+    assert.notEqual(homeDesc, webDesc, 'mô tả SEO trang Web khác trang chủ');
+    assert.notEqual(webDesc, winDesc, 'mô tả SEO trang Windows khác trang Web');
+    assert.match(webDesc, /2 sản phẩm Web/);
+    assert.match(winDesc, /1 sản phẩm Windows/);
+
+    const lds = [...webCat.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(m => JSON.parse(m[1]));
+    assert.deepEqual(lds.map(x => x['@type']), ['ItemList', 'BreadcrumbList']);
+    assert.equal(lds[0].numberOfItems, 2);
+
+    // Chú giải bản đồ vũ trụ, nút lọc mobile, ghi chú mục nổi bật, Quick View specs & demo
+    assert.match(home, /class="star-legend"/);
+    assert.match(home, /class="filter-toggle"/);
+    assert.match(home, /class="pinned-note"[^>]*><span>Đã ghim 1 mục ở Nổi bật \(StudyOS\)<\/span>/);
+    assert.match(home, /data-specs="\[&quot;v1\.2\.0&quot;,&quot;React 19&quot;,&quot;TypeScript&quot;\]"/);
+    assert.match(home, /data-demo="https:\/\/dl\.example\.org\/study"/);
+    assert.match(home, /class="btn ghost preview-demo"/);
+    assert.match(home, /data-pf-needs="\{&quot;learn&quot;:2\}"/);
+
+    // Trang chi tiết: lý do gợi ý sản phẩm liên quan + ghi chú chưa ký số EV gần nút tải Windows
+    const detStudy = renderDetail({ pub: items[0], related: [items[1]], base, author: 'Tác giả', lang: 'vi' });
+    assert.match(detStudy, /class="rel-reason">Cùng mục đích &amp; nền tảng · Học tập/);
+    const detWin = renderDetail({ pub: items[2], downloads: items[2].downloads, base, author: 'Tác giả', lang: 'vi' });
+    assert.match(detWin, /class="lc-sign-note">Chưa ký số EV/);
+  });
 });

@@ -52,6 +52,11 @@ const T = {
     quick: 'Xem nhanh', need: 'Nhu cầu', universe: 'Khám phá vũ trụ', pick: 'Chọn một hành tinh để xem sản phẩm',
     roadmap: 'Lộ trình sản phẩm', timeline: 'Dòng thời gian phát hành', versions: 'Chỉ hiện bản có số phiên bản',
     noStage: 'Chưa có sản phẩm ở giai đoạn này.', nextStage: 'Giai đoạn tiếp theo',
+    filterToggle: 'Bộ lọc', filterClearNeed: 'Xóa lọc nhu cầu', filterClearSt: 'Xóa lọc trạng thái',
+    pinnedNote: (n, names) => `Đã ghim ${n} mục ở Nổi bật (${names})`, pinnedJump: 'Xem mục Nổi bật ↑',
+    catDesc: (n, label, a) => `${n} sản phẩm ${label} của ${a || 'tác giả'} — ảnh thật, thông số kỹ thuật và link dùng thử/tải về.`,
+    universeLegend: 'Chú giải màu nền tảng', relReasonSame: 'Cùng mục đích & nền tảng', relReasonNeed: 'Cùng mục đích sử dụng', relReasonPf: 'Cùng nền tảng',
+    demoLive: 'Dùng thử trực tiếp', signedNote: 'Chưa ký số EV (kiểm SHA-256 trước khi chạy)',
     changelogTitle: 'Nhật ký phát triển', changelogDesc: 'Toàn bộ lịch sử cập nhật và phát hành của các sản phẩm đã công bố.',
     changelogAll: 'Xem toàn bộ nhật ký →', changelogFilter: 'Lọc theo sản phẩm', changelogAllProd: 'Tất cả sản phẩm',
     changelogCount: n => `${n} bản cập nhật`, rssSub: 'Theo dõi RSS',
@@ -97,6 +102,11 @@ const T = {
     quick: 'Quick view', need: 'Goal', universe: 'Explore the universe', pick: 'Select a planet to preview a product',
     roadmap: 'Product roadmap', timeline: 'Release timeline', versions: 'Only show versioned releases',
     noStage: 'No products at this stage yet.', nextStage: 'Next stage',
+    filterToggle: 'Filters', filterClearNeed: 'Clear goal filter', filterClearSt: 'Clear status filter',
+    pinnedNote: (n, names) => `${n} pinned in Featured (${names})`, pinnedJump: 'Jump to Featured ↑',
+    catDesc: (n, label, a) => `${n} ${label} products by ${a || 'the author'} — real screenshots, specs, and verified demo/download links.`,
+    universeLegend: 'Platform color legend', relReasonSame: 'Same goal & platform', relReasonNeed: 'Same use case', relReasonPf: 'Same platform',
+    demoLive: 'Try live demo', signedNote: 'Unsigned indie build (verify SHA-256 before running)',
     changelogTitle: 'Changelog', changelogDesc: 'Full release and update timeline across all published products.',
     changelogAll: 'View full changelog →', changelogFilter: 'Filter by product', changelogAllProd: 'All products',
     changelogCount: n => `${n} update${n === 1 ? '' : 's'}`, rssSub: 'Subscribe RSS',
@@ -397,17 +407,24 @@ export function relatedProducts(pub, items, prev, next) {
 function quickButton(p, lang) {
   const t = T[L(lang)];
   const video = p.video && !p.video.startsWith('youtube:') ? ` data-clip="${h(p.video)}"` : '';
-  return `<button type="button" class="quick-open" hidden aria-haspopup="dialog" aria-label="${h(t.quick + ' · ' + p.name)}" data-info="${h(platformLabel(p.platform, lang) + ' · ' + statusLabel(p.status, lang))}" data-highlights="${h(JSON.stringify((p.features || []).slice(0, 3)))}"${video}>${t.quick}</button>`;
+  const v = (p.changelog || []).find(c => c.version)?.version;
+  const specs = [v ? 'v' + v.replace(/^v/i, '') : '', ...(p.stack || []).slice(0, 4)].filter(Boolean);
+  const specAttr = specs.length ? ` data-specs="${h(JSON.stringify(specs))}"` : '';
+  const demoAttr = p.demo ? ` data-demo="${h(p.demo)}"` : '';
+  return `<button type="button" class="quick-open" hidden aria-haspopup="dialog" aria-label="${h(t.quick + ' · ' + p.name)}" data-info="${h(platformLabel(p.platform, lang) + ' · ' + statusLabel(p.status, lang))}" data-highlights="${h(JSON.stringify((p.features || []).slice(0, 3)))}"${specAttr}${demoAttr}${video}>${t.quick}</button>`;
 }
 
 function universeDialog(items, base, lang) {
   const t = T[L(lang)];
-  const options = orbitRings(items).map((ring, i) => ring.map(p =>
+  const rings = orbitRings(items);
+  const options = rings.map((ring, i) => ring.map(p =>
     `<option value="${h(link(base, lang, pPath(p.slug)))}" data-ring="${i}" data-platform="${h(p.platform)}" data-info="${h(platformLabel(p.platform, lang) + ' · ' + statusLabel(p.status, lang))}" data-summary="${h(p.summary)}" data-cover="${h(p.cover || '')}">${h(p.name)}</option>`
   ).join('')).join('');
+  const label = r => RINGS[r].filter(k => rings[r].some(p => p.platform === k)).map(k => platformLabel(k, lang)).join(' · ');
+  const legend = rings.map((list, r) => list.length ? `<li class="pf-${RINGS[r][0]}">${h(label(r))} <b>${list.length}</b></li>` : '').join('');
   return `<dialog class="universe" aria-labelledby="universe-title">
     <div class="preview-head"><strong id="universe-title">${t.universe}</strong><button type="button" class="preview-close" autofocus>${t.close}</button></div>
-    <div class="universe-body"><div class="star-map"><b class="planet" aria-hidden="true"></b></div>
+    <div class="universe-body"><div class="star-stage"><div class="star-map"><b class="planet" aria-hidden="true"></b></div>${legend ? `<ul class="star-legend" aria-label="${h(t.universeLegend)}">${legend}</ul>` : ''}</div>
     <div class="star-panel"><label for="star-pick">${t.pick}</label><select id="star-pick">${options}</select>
     <div aria-live="polite" aria-atomic="true"><img alt="" width="640" height="360" hidden><p class="eyebrow"></p><h2></h2><p class="preview-summary"></p></div>
     <a class="btn primary">${t.viewDetails}</a></div></div></dialog>`;
@@ -417,14 +434,25 @@ function quickDialog(t) {
   return `<dialog class="preview-dialog" aria-labelledby="preview-name">
     <div class="preview-head"><strong>${t.quick}</strong><button type="button" class="preview-close" autofocus>${t.close}</button></div>
     <div class="preview-content"><div class="preview-art"></div><p class="eyebrow"></p><h2 id="preview-name"></h2>
-    <p class="preview-summary"></p><ul></ul><a class="btn primary">${t.viewDetails}</a></div></dialog>`;
+    <p class="preview-summary"></p><p class="preview-specs" hidden></p><ul></ul>
+    <div class="preview-actions"><a class="btn primary preview-go">${t.viewDetails}</a><a class="btn ghost preview-demo" rel="noopener noreferrer" hidden>${t.demoLive}</a></div></div></dialog>`;
 }
 
-function card(p, base, extra = '', linkAttr = '', cls = '', lang = 'vi') {
+function relatedReason(pub, p, lang) {
+  const t = T[L(lang)];
+  const sameNeed = needOf(pub) !== 'other' && needOf(pub) === needOf(p);
+  const samePf = pub.platform === p.platform;
+  if (sameNeed && samePf) return `${t.relReasonSame} · ${NEEDS[needOf(p)][L(lang) === 'en' ? 1 : 0]}`;
+  if (sameNeed) return `${t.relReasonNeed} · ${NEEDS[needOf(p)][L(lang) === 'en' ? 1 : 0]}`;
+  if (samePf) return `${t.relReasonPf} · ${platformLabel(p.platform, lang)}`;
+  return '';
+}
+
+function card(p, base, extra = '', linkAttr = '', cls = '', lang = 'vi', reason = '') {
   const recent = isRecentDate(latestLogDate(p));
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
   return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? pic(p.cover, ' alt="" loading="lazy" decoding="async" width="400" height="225"', SZ.card) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
-    <h3><a href="${h(link(base, lang, pPath(p.slug)))}"${linkAttr}>${h(p.name)}</a></h3>
+    ${reason ? `<p class="rel-reason">${h(reason)}</p>` : ''}<h3><a href="${h(link(base, lang, pPath(p.slug)))}"${linkAttr}>${h(p.name)}</a></h3>
     <p class="card-sum">${h(p.summary)}</p>
     ${specLine(p, lang)}<p class="card-tags">${badge(platformLabel(p.platform, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)}${recent ? ' ' + badge(T[L(lang)].recentBadge, 'st-new') : ''} ${quickButton(p, lang)}</p></li>`;
 }
@@ -485,9 +513,14 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   const catPath = k => (k ? `/c/${k}/` : '/');
   // Chỉ hiện bộ lọc có sản phẩm (không tạo trang rỗng/liên kết chết ở bản tĩnh).
   const present = new Set(items.map(p => p.platform));
-  const filters = [['', t.all], ...Object.keys(PLATFORM_LABEL).filter(k => present.has(k) || k === cat).map(k => [k, platformLabel(k, lang)])].map(([k, label]) => {
+  const filters = [['', t.all, items.length], ...Object.keys(PLATFORM_LABEL).filter(k => present.has(k) || k === cat).map(k => [k, platformLabel(k, lang), items.filter(p => p.platform === k).length])].map(([k, label, n]) => {
     const href = link(base, lang, catPath(k)) + (q && !staticSite ? '?' + new URLSearchParams({ q }).toString() : '');
-    return `<li><a href="${h(href)}"${k === cat ? ' aria-current="page"' : ''}>${h(label)}</a></li>`;
+    const byNeed = {};
+    for (const nk of Object.keys(NEEDS)) {
+      const cnt = items.filter(p => (!k || p.platform === k) && needOf(p) === nk).length;
+      if (cnt) byNeed[nk] = cnt;
+    }
+    return `<li><a href="${h(href)}" data-pf-key="${h(k)}" data-pf-base="${h(label)}" data-pf-total="${n}" data-pf-needs="${h(JSON.stringify(byNeed))}"${k === cat ? ' aria-current="page"' : ''}>${h(label)} <small class="f-cnt">(${n})</small></a></li>`;
   }).join('');
   // Số liệu đếm thẳng từ danh sách đã duyệt — không số ước đoán.
   const released = items.filter(p => p.status === 'released').length;
@@ -496,15 +529,23 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   const heroActions = items.length || contactsHtml ? `<div class="hero-actions">${items.length ? `<a class="btn primary hero-go" href="#danh-muc">${t.explore}</a>` : ''}${contactsHtml}</div>` : '';
   const statusesPresent = new Set(inCat.map(p => p.status));
   const statusBtns = statusesPresent.size >= 2
-    ? `<div class="status-pills" role="group" aria-label="${h(t.statusFilter)}">${[['', t.all], ...Object.keys(STATUS_LABEL).filter(k => statusesPresent.has(k)).map(k => [k, statusLabel(k, lang)])].map(([k, lb]) =>
-      `<button type="button" class="st-pill" data-st="${h(k)}" aria-pressed="${k === '' ? 'true' : 'false'}">${h(lb)}</button>`).join('')}</div>`
+    ? `<div class="status-pills" role="group" aria-label="${h(t.statusFilter)}">${[['', t.all, inCat.length], ...Object.keys(STATUS_LABEL).filter(k => statusesPresent.has(k)).map(k => [k, statusLabel(k, lang), inCat.filter(p => p.status === k).length])].map(([k, lb, n]) =>
+      `<button type="button" class="st-pill" data-st="${h(k)}" data-lbl="${h(lb)}" aria-pressed="${k === '' ? 'true' : 'false'}">${h(lb)} <small class="f-cnt">(${n})</small></button>`).join('')}</div>`
     : '';
   const sortCtrl = inCat.length >= 2
     ? `<label class="sort-wrap"><span>${h(t.sortLabel)}</span><select id="cat-sort" aria-label="${h(t.sortLabel)}"><option value="default">${h(t.sortFeatured)}</option><option value="updated">${h(t.sortUpdated)}</option><option value="name">${h(t.sortName)}</option></select></label>`
     : '';
   const needs = new Set(items.map(needOf));
-  const needCtrl = needs.size > 1 ? `<label class="sort-wrap"><span>${t.need}</span><select id="cat-need"><option value="">${t.all}</option>${Object.keys(NEEDS).filter(k => needs.has(k)).map(k => `<option value="${k}">${NEEDS[k][L(lang) === 'en' ? 1 : 0]}</option>`).join('')}</select></label>` : '';
-  const toolsHtml = (statusBtns || needCtrl || sortCtrl) ? `<div class="catalog-tools" hidden>${statusBtns}${needCtrl}${sortCtrl}</div>` : '';
+  const needCtrl = needs.size > 1 ? `<label class="sort-wrap"><span>${t.need}</span><select id="cat-need"><option value="">${t.all} (${inCat.length})</option>${Object.keys(NEEDS).filter(k => needs.has(k)).map(k => {
+    const lbl = NEEDS[k][L(lang) === 'en' ? 1 : 0];
+    const cnt = inCat.filter(p => needOf(p) === k).length;
+    return `<option data-lbl="${h(lbl)}" value="${k}">${lbl} (${cnt})</option>`;
+  }).join('')}</select></label>` : '';
+  const hasTools = !!(statusBtns || needCtrl || sortCtrl);
+  const filterBtnHtml = hasTools ? `<button type="button" class="filter-toggle" aria-expanded="false" aria-controls="catalog-tools" hidden>${h(t.filterToggle)}<span class="ft-badge" hidden>0</span></button>` : '';
+  const toolsHtml = hasTools ? `<div class="catalog-tools" id="catalog-tools" hidden>${statusBtns}${needCtrl}${sortCtrl}</div>` : '';
+  const pinnedNames = featured.map(p => p.name).join(' · ');
+  const pinnedHint = !cat && !q && featured.length ? `<p class="pinned-note"><span>${h(t.pinnedNote(featured.length, pinnedNames))}</span> <a href="#noi-bat">${h(t.pinnedJump)}</a></p>` : '';
   const logUrl = h(link(base, lang, '/changelog/'));
   const body = `<section class="hero${items.length ? ' orbiting' : ''}"${items.length ? ` data-orbit-hint="${h(t.orbitHint)}" data-orbit-strip="${h(t.orbitStrip)}"` : ''}>${items.length ? productOrbits(items, base, lang) : ORBITS}<p class="eyebrow">${t.eyebrow}</p><h1 class="glow-title">${h(author || t.products)}</h1><p class="role">${h((L(lang) === 'en' && profile?.en?.tagline) || profile?.tagline || t.defaultRole)}</p>${heroActions}${stats}${items.length ? `<button type="button" class="universe-open" hidden aria-haspopup="dialog"><span aria-hidden="true">⛶</span> ${t.universe}</button>` : ''}<span class="cue" aria-hidden="true"></span></section>
   ${featured.length && !cat && !q ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">${t.featured}</h2>${featured.map((p, i) => poster(p, base, i % 2 ? ' alt' : '', lang, i === 0)).join('')}</section>` : ''}
@@ -513,11 +554,12 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   <nav aria-label="${t.filterBy}"><ul class="filters">${filters}</ul></nav>
   <form class="search" method="get" action="${h(link(base, lang, catPath(cat)))}" role="search" data-live${staticSite ? ' hidden' : ''}>
     <label for="q">${t.search}</label><span class="q-wrap">${ICON_SEARCH}<input id="q" name="q" type="search" value="${h(q)}" placeholder="${h(t.searchPh)}" maxlength="80" autocomplete="off" aria-keyshortcuts="/"><kbd class="kbd" aria-hidden="true">/</kbd><button type="button" class="q-clear" aria-label="${t.clearQ}" title="${t.clearQ}" hidden>${ICON_X}</button></span>
-    <button type="submit">${t.searchBtn}</button></form>
+    ${filterBtnHtml}<button type="submit">${t.searchBtn}</button></form>
   </div>
   ${toolsHtml}
   <div class="catalog-links"><a href="${logUrl}#roadmap">${t.roadmap}</a><a href="${logUrl}#timeline">${t.timeline}</a></div>
-  <p class="count" role="status" data-total="${items.length}" data-unit="${t.nProducts}">${shown} / ${items.length} ${t.nProducts}</p>
+  <div class="catalog-status"><p class="count" role="status" data-total="${items.length}" data-unit="${t.nProducts}">${shown} / ${items.length} ${t.nProducts}</p>${pinnedHint}</div>
+  <div class="active-chips" data-clear-need="${h(t.filterClearNeed)}" data-clear-st="${h(t.filterClearSt)}" hidden></div>
   ${inCat.length ? `<ul class="grid bento${shown < inCat.length ? ' flat' : ''}">${inCat.map((p, idx) => {
     const isDup = dupOf(p), sz = isDup ? ' b-s dup' : ' b-' + sizes[si++], spot = !isDup && si === 1;
     const meta = ` data-st="${h(p.status)}" data-need="${needOf(p)}" data-upd="${h(latestLogDate(p))}" data-ord="${idx}" data-name="${h(p.name)}"${spot ? ' data-spot="1"' : ''}`;
@@ -527,11 +569,27 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   </section>
   ${items.length ? quickDialog(t) + universeDialog(sorted, base, lang) : ''}
   ${!cat && !q ? devLog(items, base, 6, lang) + aboutBlock(items, profile, lang, base) : ''}`;
-  const desc = items.length ? t.desc(items.length, author) : t.none;
+  const desc = cat
+    ? (inCat.length ? t.catDesc(inCat.length, platformLabel(cat, lang), author) : t.none)
+    : (items.length ? t.desc(items.length, author) : t.none);
   const title = (author || 'DevOrbit') + ' · ' + (cat ? t.catTitle(platformLabel(cat, lang)) : t.products);
   // Ảnh khi chia sẻ link (Messenger, Zalo…): ảnh bìa thật của sản phẩm nổi bật / sản phẩm đầu tiên của danh mục.
   const ogImage = (cat ? inCat : sorted).find(p => p.cover)?.cover || '';
-  return shell({ title, desc, path: catPath(cat), base, body, image: ogImage, robots: q ? 'noindex,follow' : 'index,follow', author, lang, profile, searchItems: raw });
+  const itemListLd = inCat.length ? {
+    '@context': 'https://schema.org', '@type': 'ItemList',
+    name: cat ? t.catTitle(platformLabel(cat, lang)) : t.catalog,
+    numberOfItems: inCat.length,
+    itemListElement: inCat.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p.name, url: link(base, lang, pPath(p.slug)) }))
+  } : null;
+  const catBreadLd = cat ? {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: t.crumbHome, item: link(base, lang, '/') },
+      { '@type': 'ListItem', position: 2, name: platformLabel(cat, lang), item: link(base, lang, catPath(cat)) }
+    ]
+  } : null;
+  const jsonLd = [itemListLd, catBreadLd].filter(Boolean);
+  return shell({ title, desc, path: catPath(cat), base, body, image: ogImage, jsonLd: jsonLd.length ? jsonLd : undefined, robots: q ? 'noindex,follow' : 'index,follow', author, lang, profile, searchItems: raw });
 }
 
 // Trang chuyển hướng tĩnh cho slug cũ đã duyệt (hosting tĩnh không có 301).
@@ -590,7 +648,7 @@ function downloadsBlock(downloads, t) {
   const sorted = [...downloads].sort((a, b) => (a.channel === 'stable' ? 0 : 1) - (b.channel === 'stable' ? 0 : 1));
   const rec = sorted[0];
   const meta = [fmtSize(rec.size), rec.date, rec.viaGithubReleases ? t.viaGh : ''].filter(Boolean).map(h).join(' · ');
-  const consoleHtml = `<div class="launch-console" data-os-tpl="${h(t.osDetected('{os}'))}" data-dl-lbl="${h(t.dl)}" data-sha-lbl="${h(t.verifiedSha)}"><div class="lc-meta"><span class="lc-kicker">${t.launchLabel}</span><strong class="lc-title">${h(OS_LABEL[rec.os] || rec.os)} · ${h(rec.arch)} · v${h(rec.version.replace(/^v/i, ''))}${rec.channel === 'beta' ? ' ' + badge(t.beta, 'st-beta') : ''}</strong><span class="lc-sub">${meta ? `<span>${meta}</span>` : ''}${rec.sha256 ? `<span class="lc-sha-ok">${ICON_SHIELD}${t.verifiedSha}</span>` : ''}</span></div><a class="btn dl-cta" data-ev="download_click" href="${h(rec.url)}" rel="noopener noreferrer">${ICON_DL}<span>${t.dl}${rec.label ? ' · ' + h(rec.label) : ''}</span></a></div>`;
+  const consoleHtml = `<div class="launch-console" data-os-tpl="${h(t.osDetected('{os}'))}" data-dl-lbl="${h(t.dl)}" data-sha-lbl="${h(t.verifiedSha)}"><div class="lc-meta"><span class="lc-kicker">${t.launchLabel}</span><strong class="lc-title">${h(OS_LABEL[rec.os] || rec.os)} · ${h(rec.arch)} · v${h(rec.version.replace(/^v/i, ''))}${rec.channel === 'beta' ? ' ' + badge(t.beta, 'st-beta') : ''}</strong><span class="lc-sub">${meta ? `<span>${meta}</span>` : ''}${rec.sha256 ? `<span class="lc-sha-ok">${ICON_SHIELD}${t.verifiedSha}</span>` : ''}${downloads.some(d => d.os === 'windows') ? `<span class="lc-sign-note">${h(t.signedNote)}</span>` : ''}</span></div><a class="btn dl-cta" data-ev="download_click" href="${h(rec.url)}" rel="noopener noreferrer">${ICON_DL}<span>${t.dl}${rec.label ? ' · ' + h(rec.label) : ''}</span></a></div>`;
   const rows = sorted.map(d => {
     const rMeta = [fmtSize(d.size), d.date, d.viaGithubReleases ? t.viaGh : ''].filter(Boolean).join(' · ');
     return `<tr data-os="${h(d.os)}" data-oslabel="${h(OS_LABEL[d.os] || d.os)}" data-arch="${h(d.arch)}" data-ver="v${h(d.version.replace(/^v/i, ''))}" data-ch="${h(d.channel)}" data-url="${h(d.url)}" data-lbl="${h(d.label || '')}" data-meta="${h(rMeta)}" data-sha="${d.sha256 ? '1' : ''}">
@@ -710,7 +768,7 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   ${dock}
   </article>
   ${next ? `<nav class="pn" aria-label="${t.pnNav}">${prev && prev.slug !== next.slug ? pnLink(prev, base, 'prev', lang) : ''}${pnLink(next, base, 'next', lang)}</nav>` : ''}
-  ${moreRelated.length ? `<section aria-labelledby="lien-quan"><h2 id="lien-quan">${t.related}</h2><ul class="grid${moreRelated.length === 1 ? ' one' : moreRelated.length === 2 ? ' c2' : ''}">${moreRelated.map(p => card(p, base, '', '', '', lang)).join('')}</ul></section>${quickDialog(t)}` : ''}`;
+  ${moreRelated.length ? `<section aria-labelledby="lien-quan"><h2 id="lien-quan">${t.related}</h2><ul class="grid${moreRelated.length === 1 ? ' one' : moreRelated.length === 2 ? ' c2' : ''}">${moreRelated.map(p => card(p, base, '', '', '', lang, relatedReason(pub, p, lang))).join('')}</ul></section>${quickDialog(t)}` : ''}`;
   return shell({ title: `${pub.name} · ${author || 'DevOrbit'}`, desc: pub.summary, path: pPath(pub.slug), base, image: pub.cover || '', jsonLd: [jsonLd, crumbLd], body, preview,
     analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null, tone: pub.tone || 'blue', author, lang, profile, searchItems: allItems });
 }

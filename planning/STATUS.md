@@ -1,6 +1,6 @@
 # Trạng thái
 
-Cập nhật: 2026-12-19 (thêm 4 game Roblox mới: **Night Shift Anomaly**, **Night Bus Express**, **Draw & Weld Cart Survival**, **Ragdoll Delivery Chaos**; chụp lại bộ ảnh live **Remote & Intern Finder v1.1**, khung lại 16:9 gallery **Voice Studio**, cập nhật commit **PieWheel** `2026-12-14`; trước đó sửa nút `#top` `a427236`, thêm Voice Studio & Motion Control Studio `4ae3a8e`, đợt 3 + tối ưu hiệu năng Public `2d7cede`). **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (CSV: `templates/qa.csv`). Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), Python 3.13, Playwright 1.66, 0 dependency.
+Cập nhật: 2026-12-19 (hoàn tất **Pha 8–13 Public UX, Nội dung & SEO**: gom bộ lọc phụ mobile vào nút `Bộ lọc`, sửa `scroll-margin-top` `#danh-muc`, bộ lọc giữ vị trí cuộn + hiện số kết quả trước khi chọn + chip xóa riêng, tinh gọn Product Card, Quick View bổ sung stack kỹ thuật & nút `Dùng thử trực tiếp`, thêm chú giải màu nền tảng trong Bản đồ Vũ trụ + sửa lỗi `h2` bị ẩn trên dialog, mô tả SEO riêng cho từng trang nền tảng + JSON-LD `ItemList`, tinh gọn câu giới thiệu tác giả, nâng Case Study lên **10/17** và FAQ song ngữ lên **10/17** sản phẩm; trước đó thêm 4 game Roblox và làm lại 13 ảnh bìa editorial thật). **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (CSV: `templates/qa.csv`). Môi trường kiểm: Windows 11, Node v26.14.0 (`engines >=24`, dùng `node:sqlite`), Python 3.13, Playwright 1.66, 0 dependency.
 Test tự động chạy trên **dữ liệu giả lập + GitHub mock + SQLite cục bộ**. Tích hợp thật được ghi riêng ở mục "Tích hợp thật" bên dưới.
 Chủ dự án đã xác nhận đăng các mốc M10–M10.6 ("Đăng luôn"). Các mốc M0–M9 chưa được duyệt chính thức.
 
@@ -10,16 +10,16 @@ DevOrbit gồm hai phần: **(a)** website công khai tĩnh trên GitHub Pages (
 
 | Việc | Lệnh | Kết quả mới nhất (2026-12-19) |
 |---|---|---|
-| Unit + integration | `npm test` | **375/375 đạt** (Pha 1–7, Đợt 2 RSS/`/uses/`, Đợt 3 `/changelog/`, `/search-index.json`, Case Study, QR nội tuyến, 3 tab Admin mới, sửa `<body id="top">`) |
+| Unit + integration | `npm test` | **377/377 đạt** (Pha 1–13: bộ lọc đếm trước, SEO riêng từng nền tảng + `ItemList`, chú giải bản đồ, Quick View specs/demo, lý do sản phẩm liên quan, ghi chú ký số EV) |
 | Ảnh WebP | `python scripts/media_variants.py --check` | `variants OK` (85 ảnh JPG, 250 bản WebP) |
-| Pipeline | `npm run ci` | lint 73 tệp → types (n/a, JS thuần) → quét bí mật repo sạch (393 tệp) → media variants OK → unit **375/375** → browser Edge **953/953** → build artifact → quét: **CI ĐẠT** |
-| Trình duyệt Firefox | `PW_BROWSER=firefox npm run test:browser` | **948/948** (Đợt 3 + tối ưu hiệu năng Public) + **23/23** kiểm tra hồi quy nút Về đầu trang (có JS & tắt JS) |
-| Trình duyệt WebKit (Windows) | `PW_BROWSER=webkit npm run test:browser` | **948/948** (Đợt 3 + tối ưu hiệu năng Public) + **23/23** kiểm tra hồi quy nút Về đầu trang (có JS & tắt JS) |
+| Pipeline | `npm run ci` | lint 73 tệp → types (n/a, JS thuần) → quét bí mật repo sạch (449 tệp) → media variants OK → unit **377/377** → browser Edge **965/965** → build artifact → quét: **CI ĐẠT** |
+| Trình duyệt Firefox | `PW_BROWSER=firefox npm run test:browser` | **962/962 đạt**, 0 lỗi |
+| Trình duyệt WebKit (Windows) | `PW_BROWSER=webkit npm run test:browser` | **962/962 đạt**, 0 lỗi (đã xử lý sự kiện `cancel` cho Esc trả focus hộp thoại Xem nhanh) |
 | Hiệu năng Public (CDP, DPR=2) | `perf_bench.py` (scratch) | Giảm **87.2%–97.8%** CPU nhàn rỗi (`taskMs` Mobile 866ms → 19.4ms, Desktop 790–1032ms → 84–101ms), `layouts` nhàn rỗi **0**, giảm **73–80% VRAM canvas**, tự ngủ sau 15s idle |
 | Diễn tập vận hành | `npm run drill` | **ĐẠT** (Pha 6): 11 kịch bản. Thêm: `release` chạy thử đủ 6 bước + `pushed:false`, `release --push` bị từ chối, `status` không cảnh báo backup/smoke, `backup-copy` SHA khớp + chạy lại không chép trùng + đích trong repo bị chặn, `prune --keep 2` (dry-run không xóa; giữ bản pre-restore/pre-migrate), mất ổ: xóa DB + `backups/` rồi khôi phục từ bản ngoài máy vào thư mục chưa tồn tại — a còn công khai, b vẫn gỡ, sổ gỡ có lại. Trước Pha 6: 6 kịch bản, 22 lệnh CLI thật (backup, migrate ↓↑, artifact, duyệt, deploy, smoke, gỡ, rollback bị chặn, rollback hợp lệ, restore không hồi sinh bản đã gỡ). Tạo 4 tệp backup. Pha 2: đạt với migration v8 ↓↑ |
 | Đồng bộ GitHub thật | `npm run ops -- sync` | **17/17 repo** thành công (đã kết nối thêm 4 game Roblox: `Night-Shift-Anomaly`, `Night-Bus-Express`, `Draw-Weld-Cart-Survival`, `Ragdoll-Delivery-Chaos`). Còn thiếu quyền `dependabot_alerts` và quyền đọc 2 repo private (R10) |
 | Kiểm link trang live | `node scripts/link-check.mjs --base https://thanhlampro1012.github.io/DevOrbit/` | Xác minh đầy đủ 17 sản phẩm VI/EN + link ngoài (0 hỏng) |
-| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> | **17 sản phẩm** VI/EN (Web 7 · Windows 4 · Game 6: thêm 4 game Roblox mới, chụp lại bộ ảnh live Remote & Intern Finder v1.1, khung 16:9 Voice Studio, cập nhật PieWheel), `/changelog/`, `/uses/` 3 cột, `Ctrl+K`, Case Study, QR SVG nội tuyến, tối ưu hiệu năng Public |
+| Trang live | <https://thanhlampro1012.github.io/DevOrbit/> | **17 sản phẩm** VI/EN (Web 7 · Windows 4 · Game 6), Mobile UX tinh gọn (7.538 px ở 390px, ngăn `Bộ lọc`, không che `#danh-muc`), bộ lọc đếm trước, Quick View có stack & demo, Bản đồ Vũ trụ có chú giải màu, **10/17 Case Study**, **10/17 FAQ** song ngữ, SEO riêng theo nền tảng + `ItemList` |
 
 ## Bảng mốc
 

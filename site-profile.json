@@ -1,5 +1,5 @@
 {
-  "tagline": "Làm web app, công cụ Windows và game indie/Roblox bằng TypeScript, Rust, .NET, Godot và Luau.",
+  "tagline": "Mình làm ứng dụng giúp việc hằng ngày gọn hơn và những trò chơi để bạn khám phá cùng bạn bè.",
   "about": "Học vấn: Khoa Công nghệ Thông tin, Trường ĐH Khoa học Tự nhiên – ĐHQG TP.HCM\n\nKinh nghiệm: 2 năm lập trình và quản trị hệ thống",
   "contacts": [
     { "label": "Email", "url": "mailto:thanhlampro1012@gmail.com" },
@@ -34,7 +34,7 @@
     }
   ],
   "en": {
-    "tagline": "I build web apps, Windows tools, and indie/Roblox games with TypeScript, Rust, .NET, Godot, and Luau.",
+    "tagline": "I build practical apps for everyday workflows and games to explore with friends.",
     "about": "Education: Faculty of Information Technology, VNU-HCM University of Science\n\nExperience: 2 years of programming and system administration",
     "uses": [
       {
