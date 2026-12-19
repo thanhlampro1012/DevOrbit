@@ -418,11 +418,21 @@ def run_showcase_ux(browser):
     page.locator('a.to-top').click()
     wait_until(page, '() => window.scrollY <= 2', ms=4000)
     check('nút Về đầu trang cuộn mượt lên đầu trang (scrollY = 0)', y_before > 300 and page.evaluate('window.scrollY') <= 2 and page.evaluate('location.hash') == '', f'before={y_before} after={page.evaluate("window.scrollY")} hash={page.evaluate("location.hash")}')
+    # Kiểm tra phím tắt trên trang mới, độc lập với fullscreen, hộp thoại và cuộn mượt ở trên.
+    ctx.close()
+    ctx = new_ctx(browser, viewport={'width': 1280, 'height': 800})
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE + '/p/happy-meal/')
     nxt = page.locator('a[rel="next"]').get_attribute('href')
-    # Đặt focus ngoài mục lục và ô nhập, tránh click theo tọa độ khi WebKit vừa cuộn xong.
     page.focus('header.site a.brand')
+    page.evaluate("window.addEventListener('keydown', e => { window.lastKey = [e.key, e.target.tagName, e.defaultPrevented]; }, {once: true})")
     page.keyboard.press('ArrowRight')
-    page.wait_for_url(nxt, timeout=5000)
+    try:
+        page.wait_for_url(nxt, timeout=5000)
+    except Exception as e:
+        print('Chuyển trang:', page.url, '→', nxt, page.evaluate('window.lastKey'), errs[:2], str(e).splitlines()[0])
+        raise
     check('phím → sang sản phẩm tiếp theo', page.url == nxt, f'{page.url} != {nxt}')
     check('không lỗi JS (tìm, mục lục, phím tắt)', not errs, '; '.join(errs[:3]))
     ctx.close()
