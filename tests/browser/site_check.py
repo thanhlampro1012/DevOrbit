@@ -419,9 +419,10 @@ def run_showcase_ux(browser):
     wait_until(page, '() => window.scrollY <= 2', ms=4000)
     check('nút Về đầu trang cuộn mượt lên đầu trang (scrollY = 0)', y_before > 300 and page.evaluate('window.scrollY') <= 2 and page.evaluate('location.hash') == '', f'before={y_before} after={page.evaluate("window.scrollY")} hash={page.evaluate("location.hash")}')
     nxt = page.locator('a[rel="next"]').get_attribute('href')
-    page.locator('body').click(position={'x': 2, 'y': 300}); page.keyboard.press('ArrowRight')
-    try: page.wait_for_url(nxt, timeout=5000)
-    except Exception: pass
+    # Đặt focus ngoài mục lục và ô nhập, tránh click theo tọa độ khi WebKit vừa cuộn xong.
+    page.focus('header.site a.brand')
+    page.keyboard.press('ArrowRight')
+    page.wait_for_url(nxt, timeout=5000)
     check('phím → sang sản phẩm tiếp theo', page.url == nxt, f'{page.url} != {nxt}')
     check('không lỗi JS (tìm, mục lục, phím tắt)', not errs, '; '.join(errs[:3]))
     ctx.close()
