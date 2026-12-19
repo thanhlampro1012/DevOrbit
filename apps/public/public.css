@@ -1354,7 +1354,7 @@ dialog.pub-cmd::backdrop { background:rgba(12,16,22,.66); -webkit-backdrop-filte
   padding:6px 14px; border:1px solid var(--line); border-radius:24px; background:var(--bg-deep);
   color:var(--fg-strong); font:600 .88rem/1.25 system-ui,sans-serif; cursor:pointer;
 }
-.quick-open { position:relative; z-index:2; margin-left:auto; }
+.quick-open { position:relative; z-index:2; margin-left:auto; min-height:46px; }
 .poster .quick-open { margin:12px 0 0 6px; }
 .quick-open:hover, .preview-close:hover, .universe-open:hover { color:var(--link); border-color:currentColor; }
 .quick-open[data-clip]::before { content:"▶"; color:var(--link); font-size:.8em; }
