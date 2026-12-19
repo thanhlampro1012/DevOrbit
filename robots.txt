@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /admin
+Disallow: /api/
+Sitemap: https://thanhlampro1012.github.io/DevOrbit/sitemap.xml
