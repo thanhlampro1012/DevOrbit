@@ -105,13 +105,14 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     assert.match(r.text, /Nổi bật/);
     for (const n of ['Happy Meal', 'Desktop Pet', 'Eclipse']) assert.match(r.text, new RegExp(n));
     assert.doesNotMatch(r.text, /Chưa duyệt/);
-    assert.match(r.text, /3 \/ 3 sản phẩm/);
+    assert.match(r.text, /2 dự án khác · 1 nổi bật/);
+    assert.match(r.text, /class="btn primary hero-go" href="#noi-bat"/);
     const csp = r.headers.get('content-security-policy');
     assert.match(csp, /img-src 'self' data: https:\/\/cdn\.example\.org/);
     assert.match(csp, /script-src 'self'/);
     assert.doesNotMatch(csp, /unsafe-inline/);
   });
-  test('trước / tiếp theo đúng thứ tự trang chủ, quay vòng; ảnh chia sẻ trang chủ là ảnh bìa thật', async () => {
+  test('trước / tiếp theo đúng thứ tự trang chủ, quay vòng; có ảnh riêng để chia sẻ trang chủ', async () => {
     // Thứ tự trang chủ: Happy Meal (nổi bật) → Desktop Pet → Eclipse
     const nav = async slug => { const t = (await app.api('GET', '/p/' + slug + '/')).text;
       return [t.match(/<a href="[^"]*\/p\/([a-z-]+)\/" rel="next"/)?.[1], t.match(/<a rel="prev"[^>]*href="[^"]*\/p\/([a-z-]+)\/"/)?.[1]]; };
@@ -119,7 +120,7 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     assert.deepEqual(await nav('eclipse'), ['happy-meal', 'desktop-pet']); // cuối danh sách => quay về đầu
     assert.deepEqual(await nav('happy-meal'), ['desktop-pet', 'eclipse']);
     const home = (await app.api('GET', '/')).text;
-    assert.match(home, /<meta property="og:image" content="https:\/\/cdn\.example\.org\/cover\.png">/);
+    assert.match(home, /<meta property="og:image" content="http:\/\/127\.0\.0\.1:4173\/assets\/share\/home\.jpg">/);
     assert.match(home, /<meta name="twitter:card" content="summary_large_image">/);
   });
   test('trang chi tiết: "liên quan" không lặp thẻ trước/tiếp theo; footer có tên tác giả, không chữ "Bản duyệt"', async () => {
@@ -157,12 +158,12 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     assert.equal((grid.match(/<li class="card[^>]* hidden>/g) || []).length, 2);
     assert.doesNotMatch(grid.match(/data-k="([^"]*)"/g).join(' '), /[A-ZÀ-ỹđ]/);
     assert.match(s.text, /<p class="empty" hidden>/);
-    assert.match((await app.api('GET', '/?cat=hack')).text, /3 \/ 3/); // giá trị lạ bị bỏ qua
+    assert.match((await app.api('GET', '/?cat=hack')).text, /2 dự án khác · 1 nổi bật/); // giá trị lạ bị bỏ qua
   });
-  test('web: CTA "Dùng thử"; video chỉ là poster + link (không iframe/video khi tải trang)', async () => {
+  test('web: CTA theo nhu cầu; video chỉ là poster + link (không iframe/video khi tải trang)', async () => {
     const r = await app.api('GET', '/p/happy-meal/');
     assert.equal(r.status, 200);
-    assert.match(r.text, /class="btn primary"[^>]*href="https:\/\/dl\.example\.org\/app"[^>]*>Dùng thử/);
+    assert.match(r.text, /class="btn primary"[^>]*href="https:\/\/dl\.example\.org\/app"[^>]*>Tìm món theo ngân sách/);
     assert.match(r.text, /data-video="youtube:abcdefghijk"/);
     assert.match(r.text, /\(0:30\)/);
     assert.doesNotMatch(r.text, /<iframe|<video/);
@@ -410,6 +411,53 @@ test('khám phá sản phẩm: clip trực tiếp, lộ trình và timeline ch�
   assert.deepEqual(relatedProducts(a, items, b, c), [d]);
 });
 
+test('Từ khóa nhu cầu dùng chung cho danh mục, Ctrl+K và chỉ mục tĩnh', async () => {
+  const { renderCatalog, renderSearchIndex } = await import('../apps/api/public-site.js');
+  const { normalize } = await import('../packages/domain/rules.js');
+  const base = 'https://me.github.io/DevOrbit/';
+  const cases = [
+    ['linh-lam-english', 'học tiếng Anh'], ['remote-intern-finder', 'tìm việc'], ['piewheel', 'pie wheel'],
+    ['make-tour-plan', 'du lịch'], ['money-management', 'quản lý tiền'], ['happy-meal', 'đồ ăn'],
+    ['desktop-pet', 'thú cưng'], ['studyos', 'app cho sinh viên']
+  ];
+  const items = projectPublic(cases.map(([slug]) => ({ slug, name: slug, category:'App', summary: 'Test', body:'A', platform:'web', state:'published', approved:true, sample:false })));
+  for (const lang of ['vi','en']) {
+    const catalog = q => renderCatalog({ items, base, lang, q, normalize });
+    const index = JSON.parse(renderSearchIndex({ items, base, lang, normalize }));
+    const home = catalog('');
+    const embedded = JSON.parse(renderCatalog({ items, base, lang, cat:'web', normalize }).match(/id="pub-search">([^<]+)</)[1]);
+    assert.ok(!JSON.parse(home.match(/id="pub-search">([^<]+)</)[1]).some(row => row.k));
+    for (const [slug, word] of cases) {
+      const key = index.find(p => p.slug === slug).k;
+      assert.ok(key.includes(normalize(word)), word);
+      assert.ok(home.includes('data-k="' + key + '"'));
+      assert.equal(embedded.find(p => p.id === slug).k, key);
+      assert.match(catalog(word.replace(' ', '   ')), /1 \/ 8 /);
+    }
+    assert.match(catalog('not-a-real-match'), /0 \/ 8 /);
+  }
+});
+
+test('Trang sản phẩm có hành động phù hợp và không hứa quyền truy cập riêng', async () => {
+  const { renderDetail } = await import('../apps/api/public-site.js');
+  const base = 'https://me.github.io/DevOrbit/';
+  const render = (slug, extra, lang = 'vi') => renderDetail({ base, lang, pub: projectPublic([{
+    slug, name:slug, category:'App', summary:'Test', body:'Intro', platform:'web', state:'published', approved:true, sample:false, ...extra
+  }], ['cdn.example.org'])[0] });
+  const media = [1,2,3].map(i => ({ url:'https://cdn.example.org/' + i + '.jpg', description:'sample ' + i }));
+  const privatePage = render('our-little-universe', { media });
+  assert.match(privatePage, /href="#gallery"[^>]*>Xem 3 ảnh mẫu/);
+  assert.equal((privatePage.match(/class="lb-strip"/g) || []).length, 1);
+  assert.match(privatePage, /Lá thư hư cấu/);
+  assert.doesNotMatch(privatePage, /data-ev="demo_click"/);
+  const studio = render('night-shift-anomaly', { platform:'game', gettingStarted:['Open .rbxlx in Roblox Studio'] }, 'en');
+  assert.match(studio, /href="#bat-dau"[^>]*>Open in Roblox Studio/);
+  assert.match(studio, /product\.css\?v=/);
+  const jobs = render('remote-intern-finder', { summary:'ATS ✓ chống lừa đảo', features:['huy hiệu tin cậy ATS ✓ chống lừa đảo'] });
+  assert.doesNotMatch(jobs, /chống lừa đảo/);
+  assert.match(jobs, /nhãn nguồn ATS/);
+});
+
 test('bento lấp kín hàng (6 cột: lớn = 3, nhỏ = 2); banner Nổi bật kiểu poster vẫn là thẻ bấm được', async () => {
   const { bentoSizes, renderCatalog } = await import('../apps/api/public-site.js');
   const { normalize } = await import('../packages/domain/rules.js');
@@ -501,7 +549,7 @@ describe('M9.9 hồ sơ tác giả, thông số kỹ thuật, nhật ký phát t
     assert.match(specs, /<ul class="chips"><li>Rust<\/li><li>Win32 · Direct2D<\/li><li>macOS AppKit<\/li><\/ul>/);
     assert.match(specs, /<dt>Cập nhật gần nhất<\/dt><dd>v2\.9\.2 · <time datetime="2026-12-12">12\/12\/2026<\/time><\/dd>/);
     const w = (await app.api('GET', '/p/web-app/')).text;
-    assert.match(w, /<li><time datetime="2026-12-16">16\/12\/2026<\/time> — Đồng bộ đa tab\.<\/li>/);
+    assert.match(w, /<li id="release-0"><time datetime="2026-12-16">16\/12\/2026<\/time> — Đồng bộ đa tab\.<\/li>/);
     assert.doesNotMatch((await app.api('GET', '/p/khong-stack/')).text, /id="thong-so"/);
   });
   test('M10 công nghệ đã dùng: dò theo danh sách cố định, đếm sản phẩm, nhóm trống bị bỏ; chưa có giới thiệu => không tiêu đề "Về mình"', async () => {
@@ -812,7 +860,7 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
     // Chú giải bản đồ vũ trụ, nút lọc mobile, ghi chú mục nổi bật, Quick View specs & demo
     assert.match(home, /class="star-legend"/);
     assert.match(home, /class="filter-toggle"/);
-    assert.match(home, /class="pinned-note"[^>]*><span>Đã ghim 1 mục ở Nổi bật \(StudyOS\)<\/span>/);
+    assert.match(home, /class="pinned-note"><a href="#noi-bat">Xem mục Nổi bật ↑<\/a> · StudyOS/);
     assert.match(home, /data-specs="\[&quot;v1\.2\.0&quot;,&quot;React 19&quot;,&quot;TypeScript&quot;\]"/);
     assert.match(home, /data-demo="https:\/\/dl\.example\.org\/study"/);
     assert.match(home, /class="btn ghost preview-demo"/);

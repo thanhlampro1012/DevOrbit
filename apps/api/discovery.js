@@ -67,17 +67,21 @@ export function scene(kind) {
 
 export function library(lang) {
   const w = words(lang);
-  return `<dialog class="library" aria-labelledby="library-title">
-    <div class="preview-head"><strong id="library-title">${w('Dự án đã lưu', 'Saved projects')}</strong>${scene('saved')}<form method="dialog"><button class="preview-close" autofocus>${w('Đóng', 'Close')}</button></form></div>
+  return `<dialog class="library" aria-labelledby="library-title" aria-describedby="library-note">
+    <div class="preview-head"><strong id="library-title">${w('Xem lại', 'Revisit')}</strong>${scene('saved')}<form method="dialog"><button class="preview-close" autofocus>${w('Đóng', 'Close')}</button></form></div>
     <div class="library-body">
-      <p class="device-note">${w('Danh sách chỉ lưu trên trình duyệt này.', 'This list stays in this browser.')}</p>
+      <p id="library-note" class="device-note">${w('Dấu trang và lịch sử xem chỉ nằm trong trình duyệt này. Danh sách của bạn không hiện công khai.', 'Bookmarks and viewing history stay in this browser. Your list is private.')}</p>
       <div class="lib-tabs">${[['saved',w('Đã lưu','Saved')],['recent',w('Đã xem','Viewed')],['new',w('Tin mới', 'Updates')]].map(([k, label]) => `<button class="st-pill" data-list="${k}" type="button">${label}</button>`).join('')}</div>
       <div class="lib-results"></div>
       <details><summary>${w('Dữ liệu trên thiết bị', 'Device data')}</summary>
       <label class="pref"><input type="checkbox" id="history-pref"> ${w('Ghi nhớ các sản phẩm đã xem', 'Remember recently viewed products')}</label>
+      <label class="pref"><input type="checkbox" id="views-pref"> ${w('Cho phép đếm lượt mở trang', 'Allow page view counts')}</label>
       <label class="pref"><input type="checkbox" id="stats-pref"> ${w('Chia sẻ số lần tương tác ẩn danh với tác giả', 'Share anonymous interaction counts with the author')}</label>
-      <p>${w('Không gửi nội dung góp ý, danh sách đã lưu hoặc mã định danh. DNT/GPC luôn được ưu tiên.', 'No feedback text, saved list or identifiers are sent. DNT/GPC takes precedence.')}</p>
-      <button class="st-pill" type="button" data-clear-library>${w('Xóa danh sách, lịch sử và tùy chọn', 'Clear library data')}</button></details>
+      <p>${w('Thống kê không gửi danh sách dự án bạn lưu hay mã định danh. Luôn tôn trọng DNT/GPC.', 'Statistics exclude bookmarks and identifiers. DNT/GPC takes precedence.')}</p>
+      <button class="st-pill" type="button" data-clear-library>${w('Xóa danh sách, lịch sử và tùy chọn', 'Clear library data')}</button>
+      <div class="clear-check" hidden><p>${w('Xóa dấu trang, lịch sử, lựa chọn góp ý và kỷ lục Labs trên trình duyệt này?', 'Remove bookmarks, viewing history, feedback choice and Labs scores from this browser?')}</p>
+        <button class="st-pill" type="button" data-cancel-clear>${w('Hủy', 'Cancel')}</button>
+        <button class="st-pill" type="button" data-confirm-clear>${w('Xác nhận xóa', 'Confirm removal')}</button></div></details>
       <p class="lib-status" role="status"></p>
     </div></dialog>`;
 }
@@ -88,9 +92,10 @@ export function homeLinks(items, url, lang) {
     <div class="jump-grid">${[
       ['labs/', '01', w('Mở Playground', 'Open Playground'), w('Thử ngay trong trình duyệt, không cần cài đặt.', 'Try interactive demos in your browser.')],
       ['devlog/', '02', w('Chuyện hậu trường', 'Behind the scenes'), w('Từ một bất tiện nhỏ đến cách giải quyết bằng code.', 'How everyday problems become software.')],
-      ['changelog/#roadmap', '03', w('Bạn muốn thử gì tiếp?', 'What should come next?'), w('Xem lộ trình và bình chọn cho ý tưởng tiếp theo.', 'Explore the roadmap and vote for an idea.')]
+      ['changelog/#roadmap', '03', w('Bạn muốn thử gì tiếp?', 'What should come next?'), w('Xem lộ trình và gửi đề xuất cho Lâm qua email.', 'See the roadmap and share a suggestion by email.')]
     ].map(([path, i, name, desc]) => `<a href="${h(url(path))}"><small>${i} ↗</small><strong>${name}</strong><span>${desc}</span></a>`).join('')}</div>
-    ${items.some(p => p.slug === 'our-little-universe') ? `<p class="personal-note">${w('Dự án cá nhân', 'Personal project')} · <a href="${h(url('p/our-little-universe/'))}">our little universe</a> · ${w('Chỉ giới thiệu thiết kế, không mở dữ liệu riêng tư.', 'A design showcase with private content kept offline.')}</p>` : ''}</section>`;
+    ${items.some(p => p.slug === 'studyos') ? `<p><a href="${h(url('labs/#studyos'))}">${w('Ôn 5 từ tuần này với StudyOS', 'Practice this week’s five words with StudyOS')} →</a></p>` : ''}
+    ${items.some(p => p.slug === 'our-little-universe') ? `<p class="personal-note">${w('Dự án cá nhân', 'Personal project')} · <a href="${h(url('p/our-little-universe/'))}">our little universe</a> · ${w('Chỉ giới thiệu thiết kế, không mở dữ liệu riêng tư.', 'A design showcase using fictional and anonymized examples.')}</p>` : ''}</section>`;
 }
 
 export function playground(items, url, lang) {
@@ -99,16 +104,21 @@ export function playground(items, url, lang) {
     ['piewheel', 'PieWheel', w('Điều khiển nhanh','Shortcuts'), w('Giữ tâm vòng, kéo tới lệnh rồi thả. Bạn cũng có thể bấm từng lệnh.', 'Drag from the centre to a command and release, or click any command.'),
       `<div class="pie-pad"><button class="pie-hub" type="button">${w('Giữ', 'Hold')}</button>
         ${[w('Viết hoa','Uppercase'),w('Viết thường','Lowercase'),w('Đảo chữ','Reverse'),w('Đặt lại','Reset')].map((s,i)=>`<button type="button" data-command="${i}">${s}</button>`).join('')}</div>
-      <output id="pie-out">Hello DevOrbit</output>`],
+      <span class="pie-before" hidden></span><output id="pie-out">Hello DevOrbit</output>`],
     ['happy-meal', 'Happy Meal', w('Thực đơn','Menu'), w('Chọn ngân sách rồi quay để gợi ý một món. Giá chỉ dùng minh họa.', 'Choose a budget and spin. Prices are illustrative.'),
       `<label class="budget">${w('Tối đa', 'Up to')} <select id="meal-budget"><option value="35">35.000 ₫</option><option value="50">50.000 ₫</option><option value="80">80.000 ₫</option></select></label>
+       <label class="meal-option"><input type="checkbox" id="meatless"> ${w('Chỉ món chay', 'Vegetarian only')}</label>
        <div class="dish-pointer" aria-hidden="true"><div class="dish-wheel"></div></div><output id="dish-out">${w('Hôm nay ăn gì?', 'What’s for lunch?')}</output>
        <button type="button" class="btn primary" id="spin-meal">${w('Quay chọn món','Spin the wheel')}</button>`],
-    ['studyos', 'StudyOS', w('Thẻ ghi nhớ','Flashcards'), w('Ôn ba từ tiếng Anh. Lật thẻ, rồi tự đánh giá mức độ ghi nhớ.', 'Review three Vietnamese words. Flip a card and rate your recall.'),
-      `<div class="deck-status"><span id="deck-count"></span><progress max="3" value="0" aria-labelledby="deck-count"></progress></div><button type="button" id="flashcard"></button><div class="lab-buttons"><button type="button" data-rate="0">${w('Ôn lại','Review again')}</button>
+    ['studyos', 'StudyOS', w('Thẻ ghi nhớ','Flashcards'), w('Mỗi tuần một chủ đề với 5 từ. Lật thẻ rồi tự đánh giá mức độ ghi nhớ.', 'Practice five Vietnamese words per week. Flip a card and rate your recall.'),
+      `<label class="budget">${w('Bộ thẻ', 'Deck')} <select id="deck-topic"></select></label>
+       <div class="deck-status"><span id="deck-count"></span><progress max="5" value="0" aria-labelledby="deck-count"></progress></div><button type="button" id="flashcard"></button><div class="lab-buttons"><button type="button" data-rate="0">${w('Ôn lại','Review again')}</button>
       <button type="button" data-rate="1">${w('Đã nhớ','Got it')}</button><button type="button" id="restart-deck">${w('Bắt đầu lại','Restart')}</button></div><output id="deck-out"></output>`],
-    ['signal', w('Bắt tín hiệu', 'Signal test'), w('Phản xạ','Reaction'), w('Chờ chữ “Bấm ngay” rồi bấm nút hoặc nhấn Space.', 'Wait for “Go” and click or press Space.'),
-      `<button type="button" id="signal-start">${w('Bắt đầu', 'Start')}</button><output id="signal-out"></output>`]
+    ['signal', w('Bắt tín hiệu', 'Signal test'), w('Phản xạ','Reaction'), w('Chờ chữ “Bấm ngay” rồi bấm nút hoặc nhấn Space. Thử 5 lượt để xem trung vị.', 'Wait for “Go” and click or press Space. Finish five rounds to see your median.'),
+      `<button type="button" id="signal-start">${w('Bắt đầu', 'Start')}</button><output id="signal-out"></output>
+      <p id="rounds" class="device-note"></p>
+      <label class="meal-option"><input type="checkbox" id="remember-score"> ${w('Lưu kỷ lục trên máy này', 'Remember my best on this device')}</label>
+      <p id="best-score" hidden></p><button class="st-pill" id="reset-signal" type="button">${w('Xóa kết quả', 'Clear scores')}</button>`]
   ];
   const available = panels.filter(([id]) => id === 'signal' || items.some(p => p.slug === id));
   return `<nav class="lab-buttons" aria-label="Playground">${available.map(([id, name])=>`<a href="#${id}">${name}</a>`).join('')}</nav>
@@ -128,11 +138,39 @@ export function journal(items, url, lang, author, renderCover) {
       w('Điều thú vị nằm ở lúc thả tay. Hướng di chuyển chọn lệnh, còn thao tác thả phím xác nhận. Thử đổi chữ hoa trong Playground rồi so sánh với cách bấm nút thông thường.', 'The interesting part is the release. Direction selects a command and releasing the key confirms it. Try changing case in the Playground and compare it with clicking a button.')],
     ['studyos', w('Một buổi ôn bài khi mất Wi-Fi', 'A study session without Wi-Fi'),
       w('Một bộ thẻ học chỉ hữu ích nếu mở được ngay trước giờ thi. StudyOS có thể chạy khi mất mạng. Đây là một lý do để đặt khả năng truy cập tài liệu ngay trên thiết bị lên trước các tính năng trang trí.', 'A flashcard deck is only useful if it opens right before the exam. StudyOS works offline, a good reason to put access to local material first.'),
-      w('Bản thử rút bài học này xuống ba thẻ. Từ chưa nhớ quay lại cuối hàng, từ đã nhớ được cất đi. Mục tiêu là cho người học biết chính xác còn bao nhiêu việc cần làm.', 'Our three-card demo puts forgotten words at the end and sets known ones aside. It makes the remaining work visible.')],
+      w('Bản thử áp dụng cách này cho năm thẻ mỗi tuần. Từ chưa nhớ quay lại cuối hàng, từ đã nhớ được cất đi. Mục tiêu là cho người học biết chính xác còn bao nhiêu việc cần làm.', 'Our five-card weekly demo puts forgotten words at the end and sets known ones aside. It makes the remaining work visible.')],
     ['happy-meal', w('Hôm nay ăn gì khi chỉ còn 35.000 đồng?', 'What can I eat for 35,000₫?'),
       w('Một danh sách dài có thể khiến việc chọn bữa trưa khó hơn. Với Happy Meal, có thể bắt đầu bằng khu vực và ngân sách để thu hẹp lựa chọn.', 'A long list can make lunch harder to choose. Happy Meal starts with area and budget to narrow the choices.'),
       w('Trong bản thử, vòng quay chỉ chọn trong các món vừa túi tiền. Hãy đổi ngân sách để xem danh sách thay đổi. Vòng quay tạo bất ngờ trong giới hạn bạn chọn.', 'The demo only draws affordable meals. Change the budget to see the list change. The wheel adds surprise within your limits.')]
   ];
+  const gameId = 'draw-weld-cart-survival';
+  const game = items.find(p => p.slug === gameId);
+  if (game) stories.push([gameId,
+    w('Từ nét vẽ đến một chiếc xe chạy được', 'From a sketch to a moving cart'),
+    w('Bảng vẽ chỉ có 12 × 7 ô. Từng khối đặt lên lưới sẽ thành một phần của xe trong thế giới 3D. Điều thú vị là bản vẽ đẹp chưa chắc đã đi qua được đoạn cầu gãy.', 'The drawing board has just 12 × 7 cells. Each block becomes a part of the cart in 3D. A beautiful design can still fail at the broken bridge.'),
+    w('Mình muốn người chơi có thể sửa một chi tiết và thử lại. Bản xem trước 3D cho thấy cách các khối ghép với nhau, còn lịch sử hoàn tác giữ lại tối đa 15 bước.', 'I wanted players to be able to revise one detail and try again. The 3D preview shows how blocks fit together, and undo keeps up to 15 steps.')]);
+  const notes = {
+    [gameId]: [
+      w('Thử thay đổi một chi tiết', 'Change just one detail'),
+      w('Chọn một mẫu, chạy thử ở Dốc Phóng, rồi thay đổi vị trí một bánh xe. Giữ nguyên các phần còn lại để dễ nhận ra khác biệt khi tiếp đất.', 'Pick a template, test it on the ramp and then move one wheel. Keep everything else the same to see what changes on landing.'),
+      w('Bản thử cần Roblox Studio. Trang dự án có hướng dẫn mở tệp và lịch sử thay đổi.', 'This build needs Roblox Studio. The project page includes file instructions and a release history.')
+    ],
+    piewheel: [
+      w('Làm sao tránh chọn nhầm?', 'How can I avoid accidental commands?'),
+      w('Trong Labs, mình chừa một vùng an toàn quanh tâm. Kéo ra ngoài vùng này mới chọn lệnh. Đổi ý thì đưa con trỏ về tâm trước khi thả. Bốn nút quanh vòng cũng nhận phím Tab và Enter.', 'In Labs I left a safe area at the centre. Move beyond it to select a command, then return to the centre to cancel. All four commands are also reachable with Tab and Enter.'),
+      w('Thử giữ tâm, kéo lên rồi quay lại trước khi thả. Chữ phải giữ nguyên. Lần sau, thả ở phía trên để thấy kết quả. Đây là mô phỏng trong trình duyệt. Khi cài app, hãy chọn bản Windows hoặc macOS phù hợp.', 'Drag up, return to the centre and release. The text should stay unchanged. Release at the top next time to see the effect. This browser demo is separate from the Windows and macOS builds.')
+    ],
+    studyos: [
+      w('Tại sao từ khó lại quay lại cuối lượt?', 'Why do difficult words return at the end?'),
+      w('Mình tách việc lật thẻ khỏi việc đánh giá. Khi chọn Ôn lại, từ đó được xếp xuống cuối hàng. Thanh tiến độ chỉ tăng sau khi bạn chọn Đã nhớ. Cách này giúp mình thấy đúng số từ còn vướng.', 'I separated revealing a card from grading it. Review again puts the word at the back of the queue. Only Got it advances the progress bar. That makes the remaining work visible.'),
+      w('Thử đánh dấu từ đầu tiên cần ôn lại, hoàn thành bốn từ sau và kiểm tra từ đầu có quay lại không. Labs dùng dữ liệu mẫu trên trang. Để kiểm tra chế độ offline của StudyOS, hãy mở một bộ thẻ trong app, ngắt mạng rồi thử ôn lại trước khi kết nối.', 'Mark the first word for review and finish the other four. Check that the first word returns. Labs uses sample data on this page. To check StudyOS offline, open a deck in the app, disconnect and try reviewing it before reconnecting.')
+    ],
+    'happy-meal': [
+      w('Tại sao lọc trước khi quay?', 'Why filter before spinning?'),
+      w('Mình lọc món theo ngân sách và lựa chọn ăn chay trước khi vẽ các phần trên vòng. Nếu bạn đổi món, lượt kế tiếp bỏ qua món vừa ra khi còn lựa chọn khác.', 'I filter by budget and vegetarian preference before drawing the slices. When alternatives exist, the next spin skips the previous dish.'),
+      w('Thử 35.000 đồng, chọn món chay và quay hai lần. Kiểm tra cả giá và tên món. Giá trong bản thử chỉ để minh họa.', 'Try 35,000 ₫, select vegetarian only and spin twice. Check the prices and the two dish names. The demo prices are illustrative.')
+    ]
+  };
   const posts = stories.filter(([slug]) => items.some(p => p.slug === slug));
   return `<p class="byline">${h(author)} · DevOrbit</p>
     <nav class="lab-buttons" aria-label="Devlog">${posts.map(([id]) => `<a href="#${id}">${h(items.find(p=>p.slug===id).name)}</a>`).join('')}</nav>
@@ -140,7 +178,8 @@ export function journal(items, url, lang, author, renderCover) {
       const p = items.find(x => x.slug === id);
       return `<article id="${id}">${p.cover ? renderCover(p.cover) : ''}
         <p class="eyebrow">${h(p.name)}</p><h2>${title}</h2><p>${intro}</p><p>${detail}</p>
-        <a href="${h(url('labs/#'+id))}">${w('Thử tương tác','Try it')} →</a> · <a href="${h(url('p/'+id+'/'))}">${h(p.name)}</a></article>`;
+        <h3>${notes[id][0]}</h3><p>${notes[id][1]}</p><p>${notes[id][2]}</p>
+        ${id === gameId ? `<a href="${h(url('p/'+id+'/#bat-dau'))}">Roblox Studio →</a>` : `<a href="${h(url('labs/#'+id))}">${w('Thử tương tác','Try it')} →</a>`} · <a href="${h(url('p/'+id+'/'))}">${h(p.name)}</a></article>`;
     }).join('')}</div>
     <h2>${w('Những dấu mốc của mình', 'Milestones')}</h2><ol class="journey">${items.map(p=>({p,c:releases(p).filter(c=>c.date).at(-1)})).filter(x=>x.c)
       .sort((a,b)=>a.c.date.localeCompare(b.c.date)).map(({p,c})=>`<li><time>${h(c.date)}</time> <a href="${h(url('p/'+p.slug+'/#thay-doi'))}">${h(p.name)}</a></li>`).join('')}</ol>
@@ -152,22 +191,22 @@ export function plans(items, url, lang, profile) {
   const ideas = [
     ['piewheel', w('Tùy chỉnh lệnh trên vòng tròn trong Playground','Customise Playground wheel commands')],
     ['studyos', w('Tạo bộ thẻ ôn tập của riêng bạn','Build your own practice deck')],
-    ['happy-meal', w('Thêm bộ lọc món chay cho vòng quay','Add a vegetarian filter to the wheel')],
-    ['signal', w('So sánh thời gian phản xạ sau năm lượt','Compare reaction times over five rounds')]
+    ['happy-meal', w('Tạo danh sách quán ăn theo khu vực','Group restaurants by area')],
+    ['signal', w('Thử phản xạ với tín hiệu âm thanh','Try a sound cue for the reaction test')]
   ].filter(([id]) => id === 'signal' || items.some(p => p.slug === id));
   const email = profile?.contacts?.find(c=>c.url.startsWith('mailto:'))?.url;
   return `<div class="plan-grid">
     <div><strong>${w('Hiện tại','Now')}</strong><p><a href="${h(url('labs/'))}">Playground</a> · ${w('Đã mở thử nghiệm, đang nhận góp ý.', 'Open for feedback.')}</p></div>
     <div><strong>${w('Tiếp theo','Next')}</strong><p>${w('Xem xét phản hồi để chọn demo cần cải thiện.', 'Review feedback to prioritise demo improvements.')}</p></div>
     <div><strong>${w('Ý tưởng','Ideas')}</strong><p><a href="#vote">${w('Bình chọn cho Labs','Vote for Labs')}</a> · ${w('Chưa chốt lịch phát hành.', 'No release dates confirmed.')}</p></div></div>
-    <details class="feedback" id="vote"><summary>${w('Bình chọn và góp ý', 'Vote and send feedback')}</summary>
-      <noscript><p>${w('Bật JavaScript để bình chọn hoặc sao chép góp ý.', 'Enable JavaScript to vote or copy feedback.')} ${email ? w('Bạn cũng có thể viết góp ý trực tiếp trong email.', 'You can also write your feedback directly in an email.') : ''}</p></noscript>
+    <details class="feedback" id="vote"><summary>${w(email ? 'Đề xuất qua email' : 'Góp ý', email ? 'Suggest by email' : 'Feedback')}</summary>
+      <noscript><p>${w('Bật JavaScript để chọn ý tưởng hoặc sao chép góp ý.', 'Enable JavaScript to select an idea or copy feedback.')} ${email ? w('Bạn cũng có thể viết góp ý trực tiếp trong email.', 'You can also write your feedback directly in an email.') : ''}</p></noscript>
       <div class="feedback-input" hidden>
-        <p>${w('Chọn một ý tưởng. Lựa chọn được lưu trên thiết bị. Gửi thư sau khi xem lại hoặc sao chép nội dung để chia sẻ.', 'Pick an idea. Your choice stays on this device. Review and send the email or copy the text to share it.')}</p>
+        <p>${w('Lựa chọn chỉ lưu trên máy này. Để Lâm nhận được ý kiến, hãy nhấn Gửi trong ứng dụng email hoặc sao chép nội dung để chia sẻ.', 'Your choice stays on this device. Press Send in your email app or copy the text to share it.')}</p>
         <fieldset><legend>DevOrbit Labs</legend>${ideas.map(([id,s])=>`<label><input type="radio" name="idea" value="${id}"> <span>${s}</span></label>`).join('')}</fieldset>
         <label>${w('Góp ý thêm','Feedback')}<textarea maxlength="600" rows="3"></textarea></label>
       </div>
-      ${email ? `<a class="btn primary" data-feedback="${h(email)}" href="${h(email)}">${w('Soạn email','Draft email')}</a>` : ''}
+      ${email ? `<a class="btn primary" data-feedback="${h(email)}" href="${h(email)}">${w('Soạn email','Draft email')}</a> <span class="mail-address">${h(email.replace(/^mailto:/, '').split('?')[0])}</span>` : ''}
       <button type="button" class="st-pill" data-copy-vote hidden>${w('Sao chép nội dung', 'Copy feedback')}</button><p role="status"></p>
     </details>`;
 }

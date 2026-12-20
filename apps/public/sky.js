@@ -34,8 +34,8 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
       });
     };
     var paintSky = function () {
-      // Dải ngân hà nền mềm: vẽ ở tỉ lệ 0.75x (không khác bằng mắt thường nhưng tiết kiệm ~86% VRAM)
-      var sScale = 0.75;
+      // Nền tĩnh có độ phân giải thấp hơn, cùng giới hạn pixel với lớp sao.
+      var sScale = Math.min(0.75, dpr);
       sky.width = Math.max(1, Math.round(W * sScale)); sky.height = Math.max(1, Math.round(H * sScale));
       sg.setTransform(sScale, 0, 0, sScale, 0, 0);
       var ang = -0.42, len = Math.hypot(W, H), cx = W * 0.5, cy = H * 0.52, ux = Math.cos(ang), uy = Math.sin(ang), wd = Math.max(W, H) * 0.11;
@@ -66,31 +66,35 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
       for (var i = 0; i < n; i++) {
         var z = Math.random() * 0.8 + 0.2;
         stars.push({ x: Math.random() * W, y: Math.random() * H, z: z, t: Math.random() * 6.28, s: Math.random() * 0.018 + 0.005,
-          ci: (Math.random() * COL.length) | 0, big: z > 0.96 });
+          big: z > 0.96 });
       }
       paintSky();
     };
     var drawFrame = function (dt, now) {
       g.clearRect(0, 0, W, H);
       var w = 0;
-      if (warp) { if (!warpFrom) warpFrom = now; var p = Math.min(1, (now - warpFrom) / 1100); w = Math.pow(1 - p, 3); if (p >= 1) warp = 0; }
-      if (w < 0.99) { g.globalAlpha = 1 - w; g.drawImage(sky, 0, 0, W, H); g.globalAlpha = 1; }
+      if (warp) {
+        if (!warpFrom) warpFrom = now;
+        var p = Math.min(1, (now - warpFrom) / 1100);
+        w = Math.pow(1 - p, 3);
+        sky.style.opacity = String(1 - w);
+        if (p >= 1) warp = 0;
+      }
       var sy = scrollTop(), cx = W / 2, cy = H * 0.45;
       if (w > 0.01) {
         for (var i = 0; i < stars.length; i++) {
           var s = stars[i], y = ((s.y - sy * s.z * 0.14) % H + H) % H, dx = s.x - cx, dy = y - cy, k = 1 - w * 0.58;
           var x2 = cx + dx * k, y2 = cy + dy * k;
-          g.strokeStyle = 'rgba(' + COL[s.ci] + ',.75)'; g.lineWidth = s.z * 1.3;
+          g.strokeStyle = 'rgba(' + COL[i % COL.length] + ',.75)'; g.lineWidth = s.z * 1.3;
           g.beginPath(); g.moveTo(x2 - dx * w * 0.32 * s.z, y2 - dy * w * 0.32 * s.z); g.lineTo(x2, y2); g.stroke();
         }
         return;
       }
-      // Gom lô vẽ sao thường theo 4 màu bằng fillRect (nhanh hơn 5-8 lần so với hàng trăm arc+fill rời rạc)
+      // Các màu xen kẽ trong mảng, mỗi khung chỉ cần duyệt mỗi sao một lần.
       for (var c = 0; c < COL.length; c++) {
         g.fillStyle = 'rgba(' + COL[c] + ',.78)';
-        for (var j = 0; j < stars.length; j++) {
+        for (var j = c; j < stars.length; j += COL.length) {
           var st = stars[j];
-          if (st.ci !== c) continue;
           st.x -= st.z * dt * 0.005; if (st.x < -2) st.x = W + 2;
           st.t += st.s * dt * 0.05;
           var sy2 = ((st.y - sy * st.z * 0.14) % H + H) % H;
@@ -132,6 +136,8 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
         if (!g || !sg) { cv = sky = null; return; }
         buildSprites();
         cosmos.insertBefore(cv, cosmos.firstChild);
+        // Giữ dải ngân hà phía sau, tránh chép toàn bộ nền vào từng khung hình.
+        cosmos.insertBefore(sky, cv);
         resize();
         onSkyResize(function () { if (!isLight()) { resize(); drawFrame(0, performance.now()); } });
         document.addEventListener('visibilitychange', function () { if (!document.hidden && !isLight()) wake(); });
@@ -139,6 +145,7 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
       if (!warped) {
         warped = true;
         try { if (hero && innerWidth >= 760 && !sessionStorage.getItem('warped')) { warp = 1; sessionStorage.setItem('warped', '1'); } } catch (e) { /* riêng tư */ }
+        if (warp) sky.style.animation = 'none';
       }
       drawFrame(0, performance.now());
       if (!looping) { looping = true; last = 0; scheduleNext(); }

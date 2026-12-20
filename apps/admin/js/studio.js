@@ -257,6 +257,19 @@ function updateLivePreview() {
   const hasCs = !!(cs.problem || cs.solution || cs.result);
   const demo = val('eDemo'), dl = val('eDownload'), src = val('eSource');
   const pfLabel = PV_PF[previewLang][platform] || platform, stLabel = PV_ST[previewLang][status] || status;
+  // Cảnh báo biên tập không chặn lưu nháp hay duyệt dự án chỉ giới thiệu.
+  const hints = [];
+  const previewOnly = editing.slug === 'our-little-universe';
+  if (status === 'released' && !demo && !dl && !val('eDownloads') && !previewOnly) {
+    hints.push('Chưa có bản dùng thử hoặc link tải. Hãy ghi rõ cách tiếp cận trong phần giới thiệu.');
+  }
+  if ((dl || val('eDownloads')) && !val('eRequirements')) hints.push('Bổ sung hệ điều hành và yêu cầu máy cho bản tải.');
+  if (!val('enSummary') || !val('enBody')) hints.push('Chưa đủ tóm tắt và nội dung tiếng Anh.');
+  if (previewOnly || editing.media.length) hints.push('Kiểm tra tên, ảnh riêng tư và dữ liệu cá nhân trên từng ảnh trước khi duyệt.');
+  if (previewOnly && (demo || src || dl || val('eDownloads'))) hints.push('Dự án riêng đang có đường dẫn ra ngoài. Kiểm tra quyền truy cập trước khi duyệt.');
+  const dates = linesOf('eChangelog').map(s => s.split('|')[1]?.trim()).filter(Boolean).sort();
+  const lastUpdate = Date.parse(dates.at(-1));
+  if (Number.isFinite(lastUpdate) && Date.now() - lastUpdate > 180 * 86400000) hints.push('Hơn 6 tháng chưa cập nhật. Kiểm tra lại dữ liệu, liên kết và phiên bản.');
   pv.innerHTML = `<div class="pv-bar">
       <span class="badge warn">XEM TRƯỚC NHÁP · CHƯA CÔNG BỐ</span>
       <div class="row" role="group" aria-label="Ngôn ngữ xem trước">
@@ -264,6 +277,7 @@ function updateLivePreview() {
         <button type="button" class="sm" data-pvlang="en" aria-pressed="${previewLang === 'en'}">EN</button>
       </div>
     </div>
+    ${hints.length ? `<details class="pv-checks"><summary>Kiểm tra trước khi đăng · ${hints.length}</summary><ul>${hints.map(note => `<li>${esc(note)}</li>`).join('')}</ul></details>` : ''}
     <div class="pv-stage pv-tone-${tone}">
       <div class="pv-hero">
         ${safeCover ? `<img class="pv-cover" src="${esc(safeCover)}" alt="Ảnh bìa ${esc(name)}" loading="lazy" decoding="async">` : `<div class="pv-cover-txt" aria-hidden="true">${esc(name.slice(0, 1).toUpperCase())}</div>`}

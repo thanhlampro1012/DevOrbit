@@ -20,7 +20,7 @@ import { hasClip } from './discovery.js';
 import { minifyAsset } from '../../packages/domain/minify.js';
 import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDiscovery, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, relatedProducts, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath } from './public-site.js';
+import { renderCatalog, renderDiscovery, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, relatedProducts, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath, sharePages } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -36,7 +36,8 @@ const ADMIN_DIR = fileURLToPath(new URL('../admin/', import.meta.url));
 // Module của Admin (apps/admin/js/*.js) phục vụ tại /admin-js/<tên>.js — danh sách cố định lúc khởi động, không nhận đường dẫn tùy ý.
 const ADMIN_MODULES = Object.fromEntries(readdirSync(join(ADMIN_DIR, 'js')).filter(f => /^[a-z-]+\.js$/.test(f)).map(f => ['/admin-js/' + f, [join(ADMIN_DIR, 'js'), f]]));
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
-const PUBLIC_ASSETS = ['sky.js', 'labs.css', 'discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
+const PUBLIC_ASSETS = ['sky.js', 'catalog.js', 'catalog.css', 'product.css', 'labs.css', 'labs.js', 'discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
+const PUBLIC_ROUTES = Object.fromEntries(PUBLIC_ASSETS.map(file => ['/' + file, [PUBLIC_DIR, file]]));
 
 export function createApp(config, { dbFile, seed = true, adapter, linkChecker, mediaResolver } = {}) {
   setMediaVariants(config.mediaVariants); // ảnh WebP nhiều cỡ (null => chỉ ảnh gốc)
@@ -202,6 +203,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     for (const p of pubs.filter(hasClip)) {
       const name = p.slug + '.webm';
       files.set('assets/clips/' + name, readFileSync(join(PUBLIC_DIR, 'clips', name)));
+    }
+    for (const page of sharePages) {
+      const name = page + '.jpg';
+      files.set('assets/share/' + name, readFileSync(join(PUBLIC_DIR, 'share', name)));
     }
     const media = finishStatic(files);
     const manifest = {
@@ -1574,6 +1579,14 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     }
     publicHtml(res, 200, detailPage(live, items, { lang }));
   };
+  route('GET', '/assets/share/:file', (req, res, ctx) => {
+    const name = ctx.params.file;
+    if (!sharePages.some(page => page + '.jpg' === name)) { res.writeHead(404); return res.end(); }
+    const image = staticFile(join(PUBLIC_DIR, 'share', name));
+    if (!image) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': image.body.length, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+    res.end(image.body);
+  });
   route('GET', '/assets/clips/:file', (req, res, ctx) => {
     const file = ctx.params.file;
     const item = publishedItems().find(x => file === x.pub.slug + '.webm' && hasClip(x.pub));
@@ -1737,10 +1750,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
         const STATIC = {
           '/admin': [ADMIN_DIR, 'index.html'], '/admin/': [ADMIN_DIR, 'index.html'],
           '/app.js': [ADMIN_DIR, 'app.js'], '/app.css': [ADMIN_DIR, 'app.css'], '/admin-theme.js': [ADMIN_DIR, 'theme.js'], ...ADMIN_MODULES,
-          '/discovery.css': [PUBLIC_DIR, 'discovery.css'], '/discovery.js': [PUBLIC_DIR, 'discovery.js'],
-          '/labs.css': [PUBLIC_DIR, 'labs.css'],
-          '/sky.js': [PUBLIC_DIR, 'sky.js'],
-          '/public.js': [PUBLIC_DIR, 'public.js'], '/theme.js': [PUBLIC_DIR, 'theme.js'], '/public.css': [PUBLIC_DIR, 'public.css']
+          ...PUBLIC_ROUTES
         };
         if (method === 'GET' && STATIC[path]) {
           const [dir, file] = STATIC[path];

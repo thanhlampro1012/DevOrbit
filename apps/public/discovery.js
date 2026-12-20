@@ -22,7 +22,6 @@
   if (index) index.products = products; // public.js dùng lại cho Ctrl+K
   const ids = new Map(products.map(p => [p.id, p]));
   const byUrl = new Map(products.map(p => [p.u, p]));
-  const find = url => byUrl.get(url);
   const releases = products.flatMap(p => p.updates.map(([key, label]) => ({ p, key, label })));
   const keys = releases.map(r => r.key);
   const current = location.pathname.includes('/p/') && products.find(p => new URL(p.u).pathname === location.pathname);
@@ -38,8 +37,9 @@
     } catch { durable = false; }
     if (!data || !['saved','recent','read'].every(k => Array.isArray(data[k]))) return initial();
     const valid = list => [...new Set(list.filter(id => ids.has(id)))];
+    const read = new Set(data.read);
     return { saved: valid(data.saved), recent: valid(data.recent).slice(0, 8), history: data.history !== false,
-      read: keys.filter(k => data.read.includes(k)), vote: typeof data.vote === 'string' ? data.vote : '',
+      read: keys.filter(k => read.has(k)), vote: typeof data.vote === 'string' ? data.vote : '',
       stats: data.stats === true, start: data.start, last: data.last };
   }
   let state = load();
@@ -83,7 +83,38 @@
     if (e.target.closest('.stories a')) metric('story-click');
   });
 
+  document.addEventListener('devorbit-lab', e => {
+    if (/^(piewheel|happy-meal|studyos|signal)-(start|complete)$/.test(e.detail)) metric('lab-' + e.detail);
+  });
   const lib = one('.library');
+  const notice = make('div', 'bookmark-note');
+  notice.hidden = true;
+  const noticeText = make('span', '');
+  noticeText.setAttribute('role', 'status');
+  notice.append(noticeText);
+  document.body.append(notice);
+  let noticeTimer;
+  function hideNotice() {
+    clearTimeout(noticeTimer);
+    notice.hidden = true;
+  }
+  function announceSave(p, removing) {
+    hideNotice();
+    const source = document.activeElement;
+    const close = () => { hideNotice(); if (source?.isConnected) source.focus({ preventScroll:true }); };
+    notice.replaceChildren(noticeText,
+      button(w('Mở Xem lại', 'Open Revisit'), () => openLibrary('saved')),
+      button(w('Hoàn tác', 'Undo'), () => {
+        if (isSaved(p) !== removing) toggle(p);
+        close();
+      }),
+      button(w('Đóng', 'Close'), close));
+    notice.hidden = false;
+    noticeText.textContent = durable
+      ? (removing ? w('Đã bỏ lưu ', 'Removed ') : w('Đã lưu trên máy này · ', 'Saved on this device · ')) + p.n
+      : w('Thay đổi chỉ có hiệu lực trong trang này.', 'Storage is unavailable. This change is temporary.');
+    noticeTimer = setTimeout(() => { if (!notice.matches(':focus-within, :hover')) hideNotice(); }, 8000);
+  }
   function unread() {
     const read = new Set(state.read);
     return releases.filter(r => !read.has(r.key));
@@ -95,6 +126,7 @@
     if (removing) state.saved = state.saved.filter(id => id !== p.id);
     else { state.saved.unshift(p.id); metric('save'); }
     persist(); refresh();
+    if (!one('dialog[open]')) announceSave(p, removing);
     if (lib.open) {
       const same = all('.save-star', lib).find(b => b.dataset.product === p.id);
       (same || one('[aria-pressed=true]', one('.lib-tabs', lib))).focus();
@@ -105,7 +137,8 @@
     const saved = isSaved(p);
     const title = (saved ? w('Bỏ lưu ', 'Unsave ') : w('Lưu ', 'Save ')) + p.n;
     el.setAttribute('aria-pressed', String(saved));
-    el.setAttribute('aria-label', title); el.title = title;
+    el.setAttribute('aria-label', title);
+    el.title = saved ? title : w('Lưu vào mục Xem lại', 'Save to Revisit');
     el.textContent = saved ? '★ ' + (lib.contains(el) ? w('Bỏ lưu', 'Unsave') : w('Đã lưu', 'Saved')) : '☆ ' + w('Lưu', 'Save');
   }
   function addStar(el, p) {
@@ -117,9 +150,8 @@
   let list = 'saved';
   function renderList() {
     const panel = one('.lib-results', lib);
-    one('#library-title', lib).textContent = list === 'saved' ? w('Dự án đã lưu', 'Saved projects')
-      : list === 'recent' ? w('Dự án đã xem', 'Recently viewed') : w('Cập nhật mới', 'New releases');
-    const news = unread().sort((a, b) => Number(isSaved(b.p)) - Number(isSaved(a.p)) || b.key.split('/')[1].localeCompare(a.key.split('/')[1]));
+    const news = unread();
+    if (list === 'new') news.sort((a, b) => Number(isSaved(b.p)) - Number(isSaved(a.p)) || b.key.split('/')[1].localeCompare(a.key.split('/')[1]));
     const rows = list === 'new' ? news : state[list].map(id => ({ p: ids.get(id) }));
     const counts = new Map();
     for (const { p } of news) counts.set(p, (counts.get(p) || 0) + 1);
@@ -127,12 +159,13 @@
     all('[data-list]', lib).forEach(b => {
       b.setAttribute('aria-pressed', String(b.dataset.list === list));
       if (!b.dataset.label) b.dataset.label = b.textContent;
-      b.textContent = b.dataset.label + ' (' + (b.dataset.list === 'new' ? news.length : state[b.dataset.list].length) + ')';
+      const count = b.dataset.list === 'new' ? news.length : state[b.dataset.list].length;
+      b.textContent = count ? b.dataset.label + ' (' + count + ')' : b.dataset.label;
     });
     if (list === 'saved' && !rows.length) {
       const empty = make('div', 'lib-empty');
-      empty.append(make('strong', '', w('Chưa có dự án nào ở đây', 'No saved projects yet')),
-        make('p', '', w('Bấm ☆ Lưu trên một dự án để xem lại ở đây. Thử ngay với dự án bên dưới.', 'Choose ☆ Save on a project to find it here later. Try it below.')));
+      empty.append(make('strong', '', w('Lưu dự án để xem sau', 'Bookmark a project for later')),
+        make('p', '', w('Nhấn ☆ Lưu bên cạnh dự án. Lần sau, mở Xem lại trên cùng trình duyệt để tìm nhanh.', 'Select ☆ Save next to a project. Open Revisit to find it next time. Try it below.')));
       const first = current || products[0];
       if (first) {
         const example = make('div', 'lib-example');
@@ -153,7 +186,7 @@
       const pending = counts.get(p) || 0;
       const info = label || (pending ? pending + w(' cập nhật mới',' updates') : p.pf);
       a.append(make('small', '', info));
-      a.href = p.u + (key ? '#thay-doi' : '');
+      a.href = p.u + (key ? '#release-' + p.updates.findIndex(u => u[0] === key) : '');
       row.append(a);
       if (key) row.append(button(w('Đã đọc','Mark read'), () => {
         state.read.push(key); persist(); refresh(); one('[data-list="new"]', lib).focus();
@@ -164,6 +197,10 @@
       state.read = [...keys]; persist(); refresh(); one('[data-list="new"]', lib).focus();
     }));
     one('#history-pref', lib).checked = state.history;
+    const views = one('#views-pref', lib);
+    views.disabled = !!blocked || !document.body.dataset.gc;
+    try { views.checked = !views.disabled && localStorage.getItem('devorbit.noViews') !== '1'; }
+    catch { views.checked = false; views.disabled = true; }
     one('#stats-pref', lib).disabled = !!blocked || !document.body.dataset.gc;
     one('#stats-pref', lib).checked = !!state.stats && !blocked;
     if (!durable) one('.lib-status', lib).textContent = w('Không thể lưu lâu dài trên trình duyệt này.', 'Storage is unavailable. Changes are temporary.');
@@ -179,13 +216,25 @@
     one('.lib-open').classList.toggle('has-news', n > 0);
     const slot = one('.return-slot');
     if (slot) {
-      one('.news-open', slot)?.remove();
-      if (n) slot.prepend(button(n + w(' cập nhật chưa đọc →', ' unread updates →'), () => openLibrary('new'), 'news-open'));
+      slot.replaceChildren();
+      const savedNews = unread().filter(r => isSaved(r.p));
+      if (n) {
+        const label = savedNews.length
+          ? savedNews[0].p.n + w(' có cập nhật mới', ' has an update')
+          : n + w(' cập nhật chưa đọc', ' unread updates');
+        slot.append(button(label + ' →', () => openLibrary('new'), 'news-open'));
+      } else if (state.history && state.recent.length) {
+        const p = ids.get(state.recent[0]);
+        const a = make('a', 'latest-link', w('Tiếp tục với ', 'Continue with ') + p.n + ' →');
+        a.href = p.u; slot.append(a);
+      }
     }
     if (lib.open) renderList();
   }
   function openLibrary(tab) {
+    hideNotice();
     list = tab;
+    one('.clear-check', lib).hidden = true;
     one('.lib-status', lib).textContent = '';
     renderList(); lib.showModal(); lib.scrollTop = 0;
     metric('library');
@@ -193,12 +242,17 @@
   if (lib && lib.showModal) {
     const trigger = one('.lib-open');
     trigger.hidden = false;
-    trigger.addEventListener('click', () => openLibrary('saved'));
+    trigger.addEventListener('click', () => openLibrary(!state.saved.length && state.recent.length ? 'recent' : 'saved'));
     lib.addEventListener('close', () => trigger.focus({ preventScroll: true }));
     all('[data-list]', lib).forEach(el => el.addEventListener('click', () => { list = el.dataset.list; one('.lib-status', lib).textContent = ''; renderList(); }));
     one('#history-pref', lib).onchange = e => {
       state.history = e.target.checked; if (!state.history) state.recent = [];
       persist(); refresh();
+    };
+    one('#views-pref', lib).onchange = e => {
+      try { localStorage.setItem('devorbit.noViews', e.target.checked ? '0' : '1'); }
+      catch { durable = false; }
+      refresh();
     };
     one('#stats-pref', lib).onchange = e => {
       one('.lib-status', lib).textContent = '';
@@ -206,25 +260,38 @@
       if (!state.stats) { delete state.start; delete state.last; }
       persist(); visit();
     };
-    one('[data-clear-library]', lib).onclick = () => {
+    const clear = one('[data-clear-library]', lib), confirm = one('.clear-check', lib);
+    clear.onclick = () => {
+      confirm.hidden = false;
+      one('[data-cancel-clear]', lib).focus();
+    };
+    one('[data-cancel-clear]', lib).onclick = () => { confirm.hidden = true; clear.focus(); };
+    one('[data-confirm-clear]', lib).onclick = () => {
+      confirm.hidden = true; clear.focus(); hideNotice();
+      try { localStorage.removeItem('devorbit.signal.v1'); } catch { durable = false; }
+      document.dispatchEvent(new Event('devorbit-clear'));
       state = initial(); state.history = false; persist(); refresh();
       syncVote();
-      one('.lib-status', lib).textContent = w('Đã xóa mục đã lưu, lịch sử và tùy chọn.', 'Saved items, history and preferences cleared.');
+      if (durable) one('.lib-status', lib).textContent = w('Đã xóa mục đã lưu, lịch sử và tùy chọn.', 'Saved items, history and preferences cleared.');
     };
-    all('.card').forEach(card => addStar(one('.card-tags, .poster-body', card), find(one('h3 a', card)?.href)));
+    all('.card').forEach(card => addStar(one('.card-tags, .poster-body', card), byUrl.get(one('h3 a', card)?.href)));
     addStar(one('.p-hero .actions') || one('.p-hero'), current);
     const preview = one('.preview-dialog');
     if (preview) preview.addEventListener('toggle', () => {
       one('.save-star', preview)?.remove();
-      if (preview.open) addStar(one('.preview-head', preview), find(one('.preview-go', preview)?.href));
+      if (preview.open) addStar(one('.preview-head', preview), byUrl.get(one('.preview-go', preview)?.href));
     });
-    if (current && location.hash === '#thay-doi') {
-      const changed = document.getElementById('thay-doi')?.closest('details');
-      if (changed) changed.open = true;
+    function revealRelease() {
+      if (!current || !/^#(thay-doi|release-\d+)$/.test(location.hash)) return;
+      const target = document.getElementById(location.hash.slice(1));
+      const fold = target?.closest('details');
+      if (fold && !fold.open) { fold.open = true; target.scrollIntoView({ block:'start' }); }
     }
+    revealRelease();
+    window.addEventListener('hashchange', revealRelease);
     refresh();
     function sync() { if (durable) { state = load(); refresh(); syncVote(); } }
-    window.addEventListener('storage', e => { if (e.key === storageKey) sync(); });
+    window.addEventListener('storage', e => { if (e.key === storageKey || e.key === 'devorbit.noViews') sync(); });
     window.addEventListener('pageshow', e => { if (e.persisted) sync(); });
   }
 
@@ -251,7 +318,7 @@
     all('input', feedback).forEach(el => {
       el.onchange = () => {
         state.vote = el.value; persist();
-        status.textContent = mail ? w('Đã chọn. Hãy soạn email để gửi phiếu.', 'Selected. Draft an email to submit your vote.') : w('Đã chọn. Sao chép để chia sẻ.', 'Selected. Copy to share.');
+        status.textContent = mail ? w('Đã chọn trên máy này. Mở email và nhấn Gửi để Lâm nhận được.', 'Saved on this device. Open your email app and press Send to share it.') : w('Đã chọn. Sao chép để chia sẻ.', 'Selected. Copy to share.');
       };
     });
     if (mail) mail.onclick = () => {
@@ -281,6 +348,7 @@
       choice.click();
       metric('surprise');
     });
+    links.hidden = false;
     links.append(random);
     const empty = one('.catalog .empty') || one('.grid.bento + .empty');
     if (empty) {
@@ -290,97 +358,7 @@
     }
   }
 
-  const labs = one('.lab-grid');
-  if (labs) {
-    all('.lab-stage').forEach(el => { el.hidden = false; });
-    labs.addEventListener('click', () => metric('playground'), { once: true });
-    const pad = one('.pie-pad');
-    if (pad) {
-      const out = one('#pie-out'), hub = one('.pie-hub'), commands = all('[data-command]', pad);
-      const apply = i => {
-        out.value = [out.value.toUpperCase(), out.value.toLowerCase(), Array.from(out.value).reverse().join(''), 'Hello DevOrbit'][i];
-      };
-      commands.forEach((b,i) => { b.onclick = () => apply(i); });
-      let chosen = -1;
-      hub.onpointerdown = e => { if (e.isPrimary && e.button === 0) hub.setPointerCapture(e.pointerId); };
-      hub.onpointermove = e => {
-        if (!hub.hasPointerCapture(e.pointerId)) return;
-        const box = hub.getBoundingClientRect();
-        const x = e.clientX - box.left - box.width / 2, y = e.clientY - box.top - box.height / 2;
-        chosen = Math.hypot(x,y) < 32 ? -1 : Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0);
-        commands.forEach((b,i) => b.classList.toggle('lit', i === chosen));
-      };
-      hub.onpointerup = () => { if (chosen >= 0) apply(chosen); };
-      hub.onlostpointercapture = () => { chosen = -1; commands.forEach(b => b.classList.remove('lit')); };
-      hub.onclick = e => { if (!e.detail) commands[0].focus(); };
-    }
-    const spin = one('#spin-meal');
-    if (spin) {
-      const food = [['Bánh mì',20],['Xôi gà',30],['Bún thịt nướng',35],['Cơm tấm',45],['Phở bò',50],['Bún bò',60]];
-      const budget = one('#meal-budget'), disc = one('.dish-wheel'), output = one('#dish-out');
-      let turns = 0;
-      const options = () => food.filter(f => f[1] <= Number(budget.value));
-      const refreshWheel = () => {
-        disc.replaceChildren();
-        disc.style.transform = 'rotate(' + turns * 360 + 'deg)';
-        const menu = options();
-        menu.forEach(([name], i) => {
-          const label = make('span', '', name);
-          label.style.transform = 'rotate(' + (i * 360 / menu.length) + 'deg)';
-          disc.append(label);
-        });
-        disc.style.setProperty('--slice', 360 / menu.length + 'deg');
-        output.value = w('Hôm nay ăn gì?', 'What’s for lunch?');
-      };
-      budget.onchange = refreshWheel; refreshWheel();
-      spin.onclick = () => {
-        const menu = options(), idx = Math.floor(Math.random() * menu.length);
-        const [dish, price] = menu[idx];
-        turns += 3;
-        disc.style.transform = 'rotate(' + (turns * 360 - idx * 360 / menu.length) + 'deg)';
-        output.value = dish + ' · ' + price + '.000 ₫';
-      };
-    }
-    const flash = one('#flashcard');
-    if (flash) {
-      const deck = [['orbit','quỹ đạo'],['gravity','trọng lực'],['galaxy','thiên hà']];
-      let queue, flipped;
-      const render = () => {
-        one('#deck-count').textContent = (deck.length - queue.length) + ' / ' + deck.length + w(' đã nhớ', ' mastered');
-        one('.deck-status progress').value = deck.length - queue.length;
-        flash.classList.toggle('flipped', flipped);
-        flash.hidden = !queue.length;
-        if (queue.length) flash.textContent = queue[0][Number(flipped) ^ Number(document.documentElement.lang === 'en')];
-        all('[data-rate]').forEach(el => { el.disabled = !flipped; });
-        one('#deck-out').value = queue.length ? (flipped ? w('Bạn nhớ từ này chưa?', 'Did you remember?') : w('Bấm vào thẻ để lật', 'Tap to flip')) : w('Hoàn thành cả ba thẻ!', 'All three mastered!');
-      };
-      const reset = () => { queue = [...deck]; flipped = false; render(); };
-      one('#restart-deck').onclick = reset;
-      flash.onclick = () => { flipped = !flipped; render(); };
-      all('[data-rate]').forEach(el => { el.onclick = () => {
-        const card = queue.shift();
-        if (el.dataset.rate === '0') queue.push(card);
-        flipped = false; render(); (queue.length ? flash : one('#restart-deck')).focus();
-      }; });
-      reset();
-    }
-    const signal = one('#signal-start'), score = one('#signal-out');
-    let timer = 0, start = 0;
-    function stopSignal(message) {
-      clearTimeout(timer); timer = 0; start = 0; score.value = message;
-      signal.classList.remove('lit', 'waiting'); signal.textContent = w('Thử lại','Retry');
-    }
-    signal.onclick = () => {
-      if (start) return stopSignal(Math.round(performance.now() - start) + ' ms');
-      if (timer) return stopSignal(w('Hơi sớm rồi!', 'Too soon!'));
-      score.value = ''; signal.textContent = w('Đợi tín hiệu…','Wait…');
-      signal.classList.add('waiting');
-      timer = setTimeout(() => {
-        signal.textContent = w('Bấm ngay!', 'Go!'); signal.classList.replace('waiting', 'lit'); start = performance.now();
-      }, 1300 + Math.random() * 2400);
-    };
-    document.addEventListener('visibilitychange', () => { if (document.hidden && timer) stopSignal(''); });
-  }
+  one('.lab-grid')?.addEventListener('click', () => metric('playground'), { once: true });
 
   const universe = one('.universe');
   if (universe) {
@@ -442,7 +420,7 @@
     const decorateMap = () => {
       const recent = new Set(unread().map(r => r.p));
       all('.star-node', map).forEach((node,i) => {
-        const p = find(pick.options[i].value);
+        const p = byUrl.get(pick.options[i].value);
         if (!p) return;
         node.classList.toggle('visited', state.recent.includes(p.id));
         const age = pageDay() - Date.parse(p.updates[0]?.[0].split('/')[1]) / 86400000;

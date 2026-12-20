@@ -56,6 +56,12 @@
 [data-theme="light"] #piewheel { --lab-ink:32,74,150; }
 [data-theme="light"] #studyos { --lab-ink:99,55,140; }
 [data-theme="light"] #happy-meal { --lab-ink:144,61,12; }
+.meal-option { display:inline-flex; align-items:center; justify-content:center; min-height:44px; gap:8px; cursor:pointer; }
+.meal-option input { width:18px; height:18px; }
+.pie-before, #rounds { color:var(--muted); font-variant-numeric:tabular-nums; }
+#rounds:empty { display:none; }
+#deck-topic { min-width:0; max-width:100%; font-size:.94rem; }
+#studyos .budget { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
 @media (prefers-reduced-motion:no-preference) {
   .dish-wheel { transition:transform 1.1s cubic-bezier(.12,.74,.22,1); }
   html.lite .dish-wheel { transition-duration:.35s; }

@@ -1,4 +1,14 @@
-# DevOrbit · HANDOFF (cập nhật 2026-12-19 — Đợt 3, tối ưu hiệu năng Public & 17 sản phẩm)
+# DevOrbit · HANDOFF (cập nhật 20/12/2026)
+
+## Bản Pages ngày 20/12/2026 · 17 dự án
+
+- [Kế hoạch đã rà](planning/DANH-GIA-DEVORBIT-2026-12-20.md) và [cách theo dõi sau khi phát hành](planning/THEO-DOI-DEVORBIT.md). Mốc D0 bắt đầu khi có người dùng thử thật.
+- Bản dựng cho [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/) có mã `site-2026-12-20T03-55-45-052Z-2d9b15`. Xem trước bằng `node ./dist/artifacts/site-2026-12-20T03-55-45-052Z-2d9b15/preview.mjs 4572` rồi mở [trang thử](http://127.0.0.1:4572/DevOrbit/). Script kiểm checksum và bỏ thống kê khỏi preview.
+- Windows khóa thư mục live cũ. Đợt này dùng staging riêng tại `dist/olu-release-20261220/stage`. Bản trong `dist/staging` vẫn là bản trước. Khi phát hành tiếp, kiểm tra đúng mã artifact và thư mục đích trước khi push.
+- CI local đạt 379 test và 1.024 kiểm tra trình duyệt. Bản Pages đạt 958 kiểm tra smoke, 484 tệp khớp checksum. Bìa Our Little Universe mới có một JPG và năm WebP. Bằng chứng trong `dist/olu-release-20261220`, báo cáo trước khi thay bìa trong `dist/rollout-26/QA.md`. Thư mục dist chỉ có ở máy tạo bản dựng.
+- Thư kem Our Little Universe đứng đầu, chỉ dùng ảnh đã ẩn danh và nội dung mẫu. Tiếp theo là PieWheel. Danh mục có CSS và JS riêng. Trang chi tiết dùng product.css. Gợi ý tìm kiếm, lời dẫn từng dự án và ví dụ minh họa trong apps/api/project-guides.js. Năm ảnh chia sẻ trong apps/public/share cần đi kèm mã nguồn.
+- Xem lại lưu tại trình duyệt. Tùy chọn lượt xem tách khỏi chia sẻ tương tác. Góp ý chỉ là bản nháp email. Chưa công bố CV, chưa có dữ liệu đo D7/D30 từ khách thật. Giữ riêng thông tin người dùng, không tự ý phát hành bản local.
+
 
 > **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (Q01–Q20 20/20 PASS ở mức tự động/mô phỏng; chưa production-ready — xem §5; checklist 5 phút trên điện thoại ở §9 trước khi đăng Pages).
 
@@ -13,7 +23,7 @@
 
 Đã làm xong M0 → M10.6, Pha 0 (đồng bộ tài liệu) và Pha 1 (khóa biên prod: cookie HttpOnly + hash phiên, CSRF, rate limit, owner isolation, JWKS Google, runbook §7e HTTPS) và Pha 2 (adapter đủ dữ liệu Quality, webhook `POST /api/webhooks/github` ký HMAC, job đồng bộ bền vững qua restart, `npm run ops -- sync`). Bảng rủi ro P0/P1/P2 nằm trong `planning/STATUS.md`. Pha 3: artifact Pages tự chứa ảnh đã duyệt (`assets/`, SHA-256 trong manifest), video ghim commit jsDelivr, URL chuẩn `/p/<slug>/`, `?v=<hash>` cho CSS/JS, meta CSP/referrer, `npm run ops -- check-links` và `smoke --check-external` (đã chạy với mạng thật). Pha 4: `public.js` không còn chặn vẽ (FCP đo được −20…31%), tìm theo công nghệ + chip lọc, nút × và "Hiện tất cả", breadcrumb + JSON-LD, nút chép SHA-256, Lightbox không rác lịch sử + bấm nền để đóng, chế độ `lite` cho máy yếu, minify nhẹ khi build. Pha 5: Admin viết lại thành App Shell "Developer Workbench" (sidebar/thanh tab, Dark Dimmed + Bình minh, khóa theme riêng `devorbit-admin-theme`, icon SVG), đủ 10 khu vực (Tổng quan, Kanban, Lộ trình, Agent & report, Repo, Chất lượng, Tài liệu, Studio, Thống kê, Cài đặt); không còn `prompt()` — chuyển cột/đóng lỗi/xóa dùng `<dialog>` (Esc = hủy, không gửi); Studio sửa đủ trường + bản dịch EN, `body` là textarea giữ đoạn, xóa nháp có If-Match. API mới: tài liệu CRUD (`safeMarkdown`), sửa agent + prompt có phiên bản, trạng thái nháp, cài đặt (Google/phiên/sao lưu). Pha 6: `npm run ops -- backup-copy --dest <ngoài repo>` (verify SHA-256 tại đích), retention `prune --keep N` (giữ bản pre-restore/pre-migrate mới nhất), `release --by` (backup → artifact → duyệt → deploy → smoke → pages chạy thử, không bao giờ push), `ops status`; `GET /api/admin/health` + `/healthz` tối giản; khối cảnh báo ở Tổng quan/Cài đặt (`packages/domain/health.js`); log JSON ra stderr đã che bí mật (`packages/domain/logger.js`); CI quét bí mật repo (`scripts/scan-secrets.mjs`) + `media_variants --check` + upload bằng chứng cross-browser; workflow hằng tuần `link-check.yml` (`scripts/link-check.mjs`); runbook §3.1–3.2 và §10 (5 kịch bản sự cố). Pha 7: nghiệm thu Q01–Q20 (`planning/QA-PHA7.md`, `templates/qa.csv`), ma trận trình duyệt đủ 7 bề rộng × sáng/tối × giảm chuyển động × tắt JS + `/en/` + Admin + forced-colors, sửa lỗi log làm treo server khi stderr là pipe không ai đọc. **Đã push `ba0f2c9` (CI GitHub xanh 4/4) và đăng Pages gh-pages `9642853` ngày 2026-12-18 (live 18/18).** Đã ngắt 2 repo mẫu `r-meal`/`r-pet` (sync exit 0).
 
-## 2. Trạng thái hiện tại (đã kiểm 2026-12-19)
+## 2. Mốc kiểm tra cũ ngày 19/12/2026
 
 - **Trang live:** <https://thanhlampro1012.github.io/DevOrbit/>
   - Tiếng Việt ở gốc, tiếng Anh dưới `/en/`.
@@ -27,7 +37,7 @@
   - `EclipseAscension@v0.1.1-preview`, nằm ở Releases của repo game.
   - `DevOrbit@horizon-v0.1.0-dev` và `DevOrbit@desktop-pet-v1.0.0-rc.1`, nằm ở Releases của DevOrbit vì repo nguồn để riêng tư.
   - Toàn bộ SHA-256 đã khớp và qua `smoke --check-external` (`682/682`, 0 link hỏng).
-- **Test trên máy (Windows, Node v26.14.0):**
+- **Test tại mốc cũ trên Windows, Node v26.14.0**
   - `npm test`: **375/375** đạt.
   - `npm run ci` đạt: lint 73 tệp, quét bí mật sạch, media --check (85 ảnh / 250 WebP), unit **375/375**, trình duyệt Edge **953/953**, artifact & quét đạt. `npm run drill` đạt 11 kịch bản.
   - `PW_BROWSER=firefox|webkit npm run -s test:browser`: **948/948** (Đợt 3 + tối ưu hiệu năng) + **23/23** kiểm tra hồi quy nút Về đầu trang (có JS & tắt JS). Chạy riêng một bước: `PW_ONLY=run_pha7_matrix`.

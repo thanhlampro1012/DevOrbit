@@ -24,13 +24,30 @@
   .poster :is(.btn.primary, .quick-open, .save-star) { padding-inline:8px; }
 }
 .hero .return-slot { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:12px; }
-.hero .latest-link, .hero .news-open { pointer-events:auto; display:inline-flex; align-items:center; gap:8px; min-height:46px; color:var(--link); font-size:.9rem; text-decoration:none; }
+.latest-link, .hero .news-open { pointer-events:auto; display:inline-flex; align-items:center; gap:8px; min-height:46px; color:var(--link); font-size:.9rem; text-decoration:none; }
 .latest-link strong { color:var(--fg); }
 .hero-actions .universe-open { min-height:48px; padding-inline:18px; }
 .hero-actions .contact { flex-basis:100%; gap:8px; }
 .hero-actions .contact .btn { min-height:44px; padding:8px 16px; }
-.hero .stats { margin-top:16px; }
-.hero .orbit-strip { margin-top:6px; }
+.bookmark-note { position:fixed; z-index:120; inset:auto 12px max(12px,env(safe-area-inset-bottom)); margin-inline:auto; width:fit-content; max-width:min(620px,calc(100% - 24px)); padding:12px 16px; border:1px solid var(--line); border-radius:18px; background:var(--bg); color:var(--fg-strong); box-shadow:0 12px 50px #0004; display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.bookmark-note span { flex-basis:100%; }
+.bookmark-note .st-pill { min-height:44px; }
+.clear-check { margin-top:12px; }
+.mail-address { display:block; margin:8px 0; }
+[id^="release-"] { scroll-margin-top:110px; }
+[id^="release-"]:target { border-left:3px solid var(--link); padding-left:12px; color:var(--fg-strong); }
+.hero .return-slot:empty { display:none; }
+.hero-actions .universe-open { background:transparent; border-color:transparent; box-shadow:none; color:var(--link); }
+.hero-actions .universe-open:hover { text-decoration:underline; }
+@media(max-width:719px) {
+  .hero-actions .universe-open { order:3; font-size:.86rem; min-height:44px; }
+  .hero-actions .contact { order:2; }
+  .hero-actions > .btn { min-height:44px; }
+  .hero.hero .role { max-width:40ch; font-size:1rem; }
+}
+@media(min-width:760px) and (max-width:1050px) {
+  .hero.hero .role { max-width:56%; }
+}
 html:has(.library[open]) { overflow:hidden; }
 .library { background:var(--bg); color:var(--fg); margin:auto; border:1px solid var(--line); border-radius:22px; padding:0;
   width:min(590px,95vw); max-height:88dvh; overscroll-behavior:contain; box-shadow:var(--glass-shadow); }
@@ -98,7 +115,20 @@ html:has(.library[open]) { overflow:hidden; }
 .discovery-page { max-width:1080px; margin:auto; }
 .discovery-page h1 { margin:6px 0; }
 .discovery-page .lab-buttons a { color:var(--link); text-decoration:none; display:flex; align-items:center; }
-.stories article, .lab-panel, #vote { scroll-margin-top:146px; }
+.stories article, .lab-panel, #vote, #sample, #proof { scroll-margin-top:146px; }
+.product-sample { max-width:760px; margin-inline:auto; }
+.product-sample form { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:14px 22px; }
+.product-sample fieldset { border:1px solid var(--line); border-radius:12px; min-width:0; }
+.product-sample label { display:flex; gap:10px; align-items:center; cursor:pointer; min-height:44px; }
+.product-sample input { width:18px; height:18px; flex:none; }
+.product-sample .changed, .product-sample form:has(:is([type="checkbox"],label:last-child input):checked) .original { display:none; }
+.product-sample form:has(:is([type="checkbox"],label:last-child input):checked) .changed { display:inline; }
+.letter-demo > div { padding:clamp(16px,5vw,44px); border-radius:12px; background:#fff2db; color:#442d36; font:1.2rem/1.75 "Times New Roman",serif; }
+.letter-demo > div small { color:#854254; font-family:system-ui,sans-serif; font-size:.85rem; }
+.letter-demo > div p { color:inherit; }
+@supports not selector(:has(*)) {
+  .product-sample form input, .product-sample form button { display:none; }
+}
 .stories img { width:100%; height:auto; border-radius:12px; margin-bottom:16px; }
 .stories h2, .lab-panel h2 { margin:6px 0; font-size:1.55rem; }
 .journey li { display:flex; gap:12px; align-items:baseline; padding:10px 0; border-top:1px solid var(--line); }
@@ -134,14 +164,17 @@ html:has(.library[open]) { overflow:hidden; }
   .map-buttons { gap:4px; }
   .map-buttons button { padding:5px 8px; font-size:.8rem; }
   .star-panel .preview-summary { font-size:.92rem; }
-  #danh-muc { scroll-margin-top:88px; }
+  #danh-muc, #noi-bat, #gallery, #bat-dau, .cl-group, .stories article, .lab-panel, #sample, #proof, #vote { scroll-margin-top:12px; }
 }
 @media(min-width:800px) {
-  .jump-grid, .plan-grid, .stories { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .jump-grid, .plan-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .stories { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .lab-grid, .journey { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .star-stage .star-map { width:min(100%,63dvh); }
   .hero-actions { max-width:66%; }
-  .hero.orbiting { min-height:min(78svh,820px); }
+  .hero.orbiting { min-height:min(59svh,630px); }
+  .hero.orbiting .role { text-wrap:pretty; }
+  .hero .cue { display:none; }
 }
 @media(max-width:900px) {
   .site-nav a, .lib-open { font-size:.82rem; padding:0 6px; }
@@ -151,14 +184,15 @@ html:has(.library[open]) { overflow:hidden; }
   .hero-actions > .btn, .hero-actions > .universe-open { padding-inline:12px; font-size:.87rem; }
   .hero-actions { gap:6px; margin-top:16px; }
   .hero .return-slot { margin-top:4px; }
-  .hero .latest-link { font-size:.84rem; }
-  .hero .latest-link strong { white-space:nowrap; }
+  .latest-link { font-size:.84rem; }
+  .latest-link strong { white-space:nowrap; }
   .lib-tabs .st-pill { font-size:.82rem; padding:6px 9px; }
   .card .save-star { padding:0; }
 }
 @media(max-width:380px) {
 
   .hero-actions .contact .btn { padding-inline:9px; }
+  .hero.orbiting h1 { font-size:clamp(1.85rem,10vw,2.25rem); }
   header.site.scrolled .lib-open { width:46px; }
   header.site.scrolled .lib-open > [aria-hidden] { display:inline; color:var(--link); font-size:1.16rem; }
   header.site.scrolled .lib-open > span:last-child { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
