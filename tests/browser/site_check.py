@@ -478,14 +478,15 @@ def run_showcase_ux(browser):
     page.goto(BASE + '/p/happy-meal/')
     nxt = page.locator('a[rel="next"]').get_attribute('href')
     page.focus('header.site a.brand')
-    page.evaluate("window.addEventListener('keydown', e => { window.lastKey = [e.key, e.target.tagName, e.defaultPrevented]; }, {once: true})")
-    page.keyboard.press('ArrowRight')
-    try:
-        page.wait_for_url(nxt, timeout=5000)
-    except Exception as e:
-        print('Chuyển trang:', page.url, '→', nxt, page.evaluate('window.lastKey'), errs[:2], str(e).splitlines()[0])
-        raise
-    check('phím → sang sản phẩm tiếp theo', page.url == nxt, f'{page.url} != {nxt}')
+    # Bắt điều hướng trước khi nhấn phím. WebKit có thể đổi URL ngay trong lệnh press.
+    heading = page.locator('.p-hero h1')
+    before = heading.inner_text()
+    with page.expect_event('framenavigated', predicate=lambda frame: frame == page.main_frame and frame.url == nxt):
+        page.keyboard.press('ArrowRight')
+    heading.wait_for(state='visible')
+    after = heading.inner_text()
+    check('phím → sang sản phẩm tiếp theo', page.url == nxt and after != before,
+          f'{page.url} (đích {nxt}), {before} → {after}')
     check('không lỗi JS (tìm, mục lục, phím tắt)', not errs, '; '.join(errs[:3]))
     ctx.close()
     ctx = new_ctx(browser, viewport={'width': 390, 'height': 800})
