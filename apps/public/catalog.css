@@ -16,6 +16,8 @@
 .orbits.live:hover span, .orbits.live:hover .sat { animation-play-state:paused; }
 .orbits .sat:hover { scale:1.5; }
 .orbits span:hover { z-index:3; } /* vòng chứa chấm đang rê nổi trên hành tinh => nhãn không bị che */
+/* Thẻ chưa có vị trí tuyệt đối khi orbit.js về trước orbit.css. */
+.orbit-card { display:none; }
 .orbit-key .cap { color:var(--fg); } .orbit-key .cap::before { display:none; }
 .orbits .sat:hover b { opacity:1; }
 /* Chú thích ngay dưới quỹ đạo: người xem hiểu ngay vòng = nền tảng, chấm = sản phẩm */

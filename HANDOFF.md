@@ -1,9 +1,14 @@
 # DevOrbit · HANDOFF (cập nhật 20/12/2026)
 
+## Phase 63 · tối ưu ảnh, quỹ đạo và nền sao ngày 20/12/2026
+
+- Chủ trang đã yêu cầu commit, push và đăng [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/) với artifact `site-2026-12-20T14-25-09-175Z-135203`. Đã kiểm tra checksum 515 tệp, đủ 17 dự án, CV vẫn ẩn. So với [bản đã thử local](dist/phase63/QA.md), chỉ thời điểm tạo manifest thay đổi.
+- Mở [preview](http://127.0.0.1:4574/DevOrbit/) bằng `node ./dist/phase63/preview.mjs`. Đã chạy `npm.cmd run ci` và `python -X utf8 tests/browser/portfolio_check.py ./dist/phase63/builds/site-2026-12-20T13-17-14-941Z-01122b/site` trên máy. Xem kết quả WebKit trên Linux tại [GitHub Actions](https://github.com/thanhlampro1012/DevOrbit/actions). Các đường dẫn trong dist chỉ có ở máy tạo bản dựng.
+
 ## Phase 45–62 · bản phát hành ngày 20/12/2026
 
 - Chủ trang đã yêu cầu commit, push và đăng [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/) với CV ẩn. Bản phát hành `site-2026-12-20T11-45-34-743Z-b66826` gồm 17 dự án. Chủ trang tự thử điện thoại, nhóm người mới để sau. [QA và số đo](dist/phase62/QA.md) · [Thử trên điện thoại](dist/phase62/THU-DIEN-THOAI.md) · [Kịch bản nhóm](planning/THEO-DOI-DEVORBIT.md).
-- [Preview máy tính](http://127.0.0.1:4574/DevOrbit/) chạy bằng `node ./dist/phase62/preview.mjs`. Cổng 4574 chỉ nghe loopback. Chỉ khi chủ trang muốn thử qua Wi-Fi riêng mới chạy `node ./dist/phase62/preview.mjs --phone` trên máy tính. Preview kiểm checksum, chỉ phục vụ nội dung website, tắt thống kê. Các tệp dist chỉ có trên máy này.
+- Bản preview cũ cùng dùng cổng 4574, chạy bằng `node ./dist/phase62/preview.mjs`. Cổng 4574 chỉ nghe loopback. Chỉ khi chủ trang muốn thử qua Wi-Fi riêng mới chạy `node ./dist/phase62/preview.mjs --phone` trên máy tính. Preview kiểm checksum, chỉ phục vụ nội dung website, tắt thống kê. Các tệp dist chỉ có trên máy này.
 - Artifact dùng cho preview local ở `dist/phase62/builds/site-2026-12-20T11-35-55-462Z-f01832`. Chạy `npm.cmd run ci` và `python -X utf8 tests/browser/portfolio_check.py ./dist/phase62/builds/site-2026-12-20T11-35-55-462Z-f01832/site`. Thay `PW_BROWSER` bằng `firefox` hoặc `webkit` để chạy ở engine khác. Các lần chạy tự động không phải dữ liệu khách thật.
 - CV đang ẩn theo yêu cầu của chủ trang. Giữ `SHOW_CV = false` trong `apps/api/public-site.js` đến khi được duyệt. Các PDF nháp ở ngoài thư mục website. Case study phân tích ba demo Labs. Dự án tuần nằm riêng, vị trí ghim Our Little Universe và PieWheel giữ nguyên. Lịch nội dung dùng giờ Việt Nam. Mốc thống kê dùng UTC. Đề xuất ở Nhật ký chỉ được gửi khi khách gửi email hoặc tự chia sẻ.
 - Nền ở hai theme tiếp tục vẽ khi cuộn, giảm nhịp khi không tương tác và dừng khi tab ẩn. Máy yếu giữ nền tĩnh. Kiểm tra `run_sky_scroll` trong `tests/browser/site_check.py`. Còn có độ trễ khi GPU dựng hình lần đầu trên Edge. Khi rà soát tiếp, thử ngay lần mở đầu trên điện thoại thật.

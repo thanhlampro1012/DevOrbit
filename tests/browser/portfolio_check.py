@@ -251,6 +251,40 @@ def revisit(p):
     print('Đạt đổi ngày/tuần, dấu mốc, nhật thực, phiếu chọn và tùy chọn lịch sử.')
 
 
+def responsive_home(browser):
+    # Cho module chạy trước stylesheet để tái hiện lỗi dịch chuyển khối Nổi bật.
+    def delayed_styles(route):
+        if route.request.url.startswith(BASE + 'orbit.css') and 'ready=1' not in route.request.url:
+            return route.fulfill(content_type='text/css', body='')
+        return serve(route)
+
+    p = browser.new_page(viewport={'width':1366,'height':768}, reduced_motion='reduce')
+    p.route('**/*', delayed_styles)
+    p.goto(BASE)
+    p.wait_for_selector('.orbit-card', state='attached', timeout=11000)
+    assert p.is_hidden('.orbit-card')
+    before = p.locator('.feature').bounding_box()['y']
+    p.evaluate("""() => new Promise((resolve, reject) => {
+        const link = document.querySelector('link[href*="orbit.css"]');
+        link.onload = () => resolve();
+        link.onerror = () => reject(Error('orbit.css'));
+        link.href += '&ready=1';
+    })""")
+    assert p.locator('.orbit-card').evaluate('el => getComputedStyle(el).display') == 'grid'
+    assert abs(p.locator('.feature').bounding_box()['y'] - before) < 1
+    p.close()
+
+    p = browser.new_page(viewport={'width':390,'height':844}, device_scale_factor=3, has_touch=True)
+    p.route('**/*', serve)
+    p.goto(BASE)
+    cover = p.locator('.poster .media img').first
+    assert cover.evaluate('el => el.complete && el.naturalWidth > 0')
+    assert cover.evaluate('el => el.currentSrc').endswith('/our-little-universe-1200.webp')
+    assert 960 < cover.bounding_box()['width'] * 3 <= 1200
+    p.close()
+    print('Đạt tải chậm CSS quỹ đạo và chọn bìa mobile DPR 3.')
+
+
 def profile(p):
     for prefix in ('', 'en/'):
         for path in ('', 'uses/#cv'):
@@ -334,6 +368,7 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         engine = os.getenv('PW_BROWSER', 'chromium')
         browser = getattr(pw, engine).launch(**({'channel':'msedge'} if engine == 'chromium' else {}))
+        responsive_home(browser)
         page = browser.new_page(viewport={'width':390,'height':844}, reduced_motion='reduce')
         page.set_default_timeout(11000)
         page.route('**/*', serve)

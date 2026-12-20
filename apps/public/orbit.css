@@ -11,7 +11,6 @@
 .orbits.live .sat.is-hot { scale:1.65; box-shadow:0 0 0 5px rgba(var(--pf),.32), 0 0 24px 6px rgba(var(--pf),.95); }
 .orbits.live.has-card .sat { animation:none; }
 .orbits.live.has-card .sat b { opacity:0 !important; }
-.orbit-card { display:none; }
 @media (min-width:760px) and (hover:hover) and (pointer:fine) {
   .orbit-key li[data-r] { cursor:pointer; }
   .orbit-card { display:grid; grid-template-columns:108px minmax(0,1fr); align-items:center; gap:12px; position:absolute; right:0; bottom:34px; z-index:8;

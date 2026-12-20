@@ -31,14 +31,18 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
     function frame(now) {
       raf = 0;
       if (document.hidden || !active()) return;
+      // Khi cuộn, bám theo nhịp trình duyệt. Không cộng thêm thời gian chờ
+      // của setTimeout vào những khung vốn đã mất nhiều thời gian để hiển thị.
+      const moving = scrolling();
+      if (moving && last && now - last < interval()) { request(); return; }
       draw(last ? now - last : 0, now);
       last = now;
       wait = interval();
-      if (wait) timer = setTimeout(request, wait);
+      if (wait && !moving) timer = setTimeout(request, wait);
       else request();
     }
     function wake() {
-      if (document.hidden || !active() || raf || (timer && interval() >= wait)) return;
+      if (document.hidden || !active() || raf || (timer && !scrolling() && interval() >= wait)) return;
       clearTimeout(timer);
       request();
     }
@@ -201,11 +205,22 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
   // Chỉ chạy khi giao diện sáng đang hiện và máy không ở chế độ nhẹ.
   const atlasCtl = (function () {
     if (!cosmos || !document.createElement('canvas').getContext) return null;
+    var grid, rings;
     var INK = '29,45,82', cv = null, g = null, W = 0, H = 0, P = null, A0 = 0, SPAN = 0, stars = [], links = [], rot = 0;
     var build = function () {
       var dpr = skyScale(); W = innerWidth; H = innerHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       P = { x: W * 0.86, y: -H * 0.45 };
+      // Các vòng xích vĩ đứng yên. Chỉ vẽ lại khi tạo hoặc đổi kích thước bản đồ.
+      grid.width = cv.width; grid.height = cv.height;
+      rings.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rings.lineCap = 'round'; rings.strokeStyle = 'rgba(' + INK + ',.15)'; rings.setLineDash([2, 6]);
+      const step = Math.max(W, H) * 0.16;
+      const edge = Math.hypot(Math.max(P.x, W - P.x), H - P.y);
+      for (let r = step; r <= edge + 1; r += step) {
+        if (r < -P.y - 1) continue;
+        rings.beginPath(); rings.arc(P.x, P.y, r, 0, 2 * Math.PI); rings.stroke();
+      }
       // Vùng quạt quanh thiên cực phủ kín khung hình (+ lề) => sao trôi ra mép này thì vòng lại ở mép kia, ngoài tầm nhìn
       var cs = [[0, 0], [W, 0], [0, H], [W, H]].map(function (c) { return [Math.hypot(c[0] - P.x, c[1] - P.y), Math.atan2(c[1] - P.y, c[0] - P.x)]; });
       var rMin = Math.max(0, Math.min.apply(null, cs.map(function (c) { return c[0]; })) - 40), rMax = Math.max.apply(null, cs.map(function (c) { return c[0]; })) + 40;
@@ -239,11 +254,8 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
     };
     var draw = function () {
       g.clearRect(0, 0, W, H); g.lineCap = 'round';
-      // Lưới: vòng xích vĩ (nét đứt) + đường xích kinh mỗi 15° (quay cùng trời) — tăng nhẹ độ rõ để giữ chất bản đồ sao
-      g.strokeStyle = 'rgba(' + INK + ',.15)'; g.lineWidth = 1; g.setLineDash([2, 6]);
-      var step = Math.max(W, H) * 0.16;
-      for (var k = 1; k * step < Math.hypot(W, H) * 1.6; k++) { g.beginPath(); g.arc(P.x, P.y, k * step, 0, 6.2832); g.stroke(); }
-      g.setLineDash([]); g.strokeStyle = 'rgba(' + INK + ',.1)';
+      // Các đường xích kinh quay cùng chòm sao.
+      g.strokeStyle = 'rgba(' + INK + ',.1)'; g.lineWidth = 1;
       for (var q = 0; q < 24; q++) { var ang = q * 0.2618 + rot; g.beginPath(); g.moveTo(P.x, P.y); g.lineTo(P.x + Math.cos(ang) * 4000, P.y + Math.sin(ang) * 4000); g.stroke(); }
       // Dùng chung tọa độ cho các nét nối và đốm sao, không tạo mảng vị trí mỗi khung.
       for (var i = 0; i < stars.length; i++) {
@@ -271,21 +283,25 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
     const loop = animate(
       () => cv && cv.width && isLight(),
       dt => { rot += Math.min(180, dt) * 0.000006; draw(); },
-      () => idle() ? 240 : 90
+      () => scrolling() ? 48 : idle() ? 240 : 90
     );
     var on = function () {
       if (!isLight()) return;
       if (!cv) {
-        cv = document.createElement('canvas'); cv.className = 'atlas'; g = cv.getContext('2d');
-        if (!g) { cv = null; return; }
-        cosmos.insertBefore(cv, cosmos.firstChild); build();
+        grid = document.createElement('canvas'); rings = grid.getContext('2d');
+        cv = document.createElement('canvas'); g = cv.getContext('2d');
+        if (!g || !rings) { grid = cv = null; return; }
+        grid.className = cv.className = 'atlas';
+        cosmos.insertBefore(cv, cosmos.firstChild);
+        cosmos.insertBefore(grid, cv);
+        build();
         onSkyResize(function () { if (isLight()) { build(); draw(); } });
       } else if (!cv.width || cv.width < 4) build();
       loop.wake();
     };
     var sleep = function (release) {
       loop.stop();
-      if (release && cv) { cv.width = 0; cv.height = 0; }
+      if (release && cv) { grid.width = grid.height = cv.width = cv.height = 0; }
     };
     return { on: on, wake: loop.wake, sleep: sleep };
   })();

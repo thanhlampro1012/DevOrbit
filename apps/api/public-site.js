@@ -413,7 +413,7 @@ function pic(url, attrs, sizes) {
   const ss = srcsetOf(url);
   return ss ? `<picture><source type="image/webp" srcset="${h(ss)}" sizes="${sizes}">${tag}</picture>` : tag;
 }
-const SZ = { card: '(min-width:1000px) 540px, (min-width:640px) 50vw, 92vw', poster: '(min-width:860px) 620px, 92vw',
+const SZ = { card: '(min-width:1000px) 540px, (min-width:640px) 50vw, 92vw', poster: '(min-width:860px) 584px, calc(100vw - 32px)',
   hero: '(min-width:1000px) min(526px, calc(54vw - 78px)), calc(100vw - 62px)', first: '(min-width:1120px) 1088px, 94vw', thumb: '(min-width:640px) 270px, 46vw', box: '100vw', pn: '120px' };
 
 function latestLogDate(p) {

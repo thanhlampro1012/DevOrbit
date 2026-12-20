@@ -1,7 +1,7 @@
 """DevOrbit · tạo bản WebP nhiều cỡ cho ảnh trong media/ (công cụ phát triển, cần Pillow).
 
 Chạy: python scripts/media_variants.py [--check]
-- Tạo WebP 480, 960 và cỡ gốc. Bìa có thêm ảnh nhỏ 160 và cỡ 640 cho thẻ lớn.
+- Tạo WebP 480, 960 và cỡ gốc. Bìa có thêm ảnh nhỏ 160 và cỡ 640, 1200 cho thẻ lớn và màn hình mật độ cao.
 - Ảnh gốc JPG giữ nguyên: trình duyệt không đọc WebP vẫn dùng JPG.
 - Ghi media/variants.json: danh sách ảnh có bản WebP + các bề rộng => trang chỉ dùng srcset cho ảnh đã liệt kê.
 - --check: không ghi gì, báo lỗi nếu manifest lệch với tệp trên đĩa (dùng trong test/CI).
@@ -20,7 +20,7 @@ COVER_QUALITY = 73
 
 def widths(full, rel):
     # Ảnh bìa còn dùng trong danh sách nhỏ và thẻ xem trước.
-    steps = (160, 480, 640, 960) if rel.startswith('covers/') else STEPS
+    steps = (160, 480, 640, 960, 1200) if rel.startswith('covers/') else STEPS
     return [w for w in steps if w < full * 0.9] + [full]
 
 
