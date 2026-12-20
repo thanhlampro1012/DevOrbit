@@ -1,0 +1,52 @@
+{
+  "participants": null,
+  "understood": null,
+  "recalled": null,
+  "opens": {
+    "desktop-pet": null,
+    "draw-weld-cart-survival": null,
+    "eclipse-ascension": null,
+    "happy-meal": null,
+    "horizon-somewhere-away": null,
+    "linh-lam-english": null,
+    "make-tour-plan": null,
+    "money-management": null,
+    "motion-control-studio": null,
+    "night-bus-express": null,
+    "night-shift-anomaly": null,
+    "our-little-universe": null,
+    "piewheel": null,
+    "ragdoll-delivery-chaos": null,
+    "remote-intern-finder": null,
+    "studyos": null,
+    "voice-studio": null
+  },
+  "labs": {
+    "piewheel": {
+      "start": null,
+      "complete": null
+    },
+    "happy-meal": {
+      "start": null,
+      "complete": null
+    },
+    "studyos": {
+      "start": null,
+      "complete": null
+    },
+    "signal": {
+      "start": null,
+      "complete": null
+    },
+    "daily": {
+      "start": null,
+      "complete": null
+    }
+  },
+  "cohort": {
+    "date": null,
+    "d0": null,
+    "d7": null,
+    "d30": null
+  }
+}

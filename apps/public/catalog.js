@@ -1,5 +1,5 @@
 // Chỉ tải trên các trang danh mục. Tìm nhanh toàn site vẫn do public.js xử lý.
-export function initCatalog({ root, still, norm, rank, syncMaxScroll, searchItems }) {
+export function initCatalog({ root, still, norm, rank, suggest, syncMaxScroll, searchItems, homeItems }) {
   // Chuyển cảnh bị trình duyệt bỏ qua => cả 3 promise reject; đánh dấu đã xử lý để không thành lỗi console.
   // pagereveal/pageswap (chuyển giữa 2 trang) nằm ở theme.js: có mặt trước lần vẽ đầu mà public.js không phải chặn vẽ.
   function quiet(vt) { [vt.ready, vt.updateCallbackDone, vt.finished].forEach(function (p) { if (p) p.catch(function () {}); }); }
@@ -13,6 +13,8 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll, searchItem
     var count = document.querySelector('.count[data-total]'), empty = document.querySelector('.empty');
     var pinnedNote = document.querySelector('.pinned-note');
     var initialCount = count && count.textContent;
+    const stats = document.querySelector('.catalog .stats');
+    const choices = document.querySelector('.catalog-links');
     var filterLinks = document.querySelectorAll('.filters a');
     var current = document.querySelector('.filters a[aria-current]');
     var platform = current && current.dataset.pfKey;
@@ -110,24 +112,39 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll, searchItem
         c.hidden = !on;
         if (on) { n++; recordMatch(m.platform); }
       });
+      // Tránh tạo lại text node của các bộ lọc không đổi sau mỗi lần nhập.
+      function setCount(el, text) {
+        if (el && el.textContent !== text) el.textContent = text;
+      }
       // Cập nhật số lượng động trên từng lựa chọn trạng thái / nhu cầu để khách thấy ngay trước khi bấm
       stBtns.forEach(function (b) {
         var k = b.getAttribute('data-st') || '';
         var cEl = b.querySelector('.f-cnt');
-        if (cEl) cEl.textContent = '(' + (bySt[k] || 0) + ')';
+        setCount(cEl, '(' + (bySt[k] || 0) + ')');
       });
       if (needSel) {
         Array.prototype.forEach.call(needSel.options, function (opt) {
           var k = opt.value;
           var baseLbl = opt.dataset.lbl || opt.textContent.replace(/\s*\(\d+\)\s*$/, '');
           if (!opt.dataset.lbl) opt.dataset.lbl = baseLbl;
-          opt.textContent = baseLbl + ' (' + (byNeed[k] || 0) + ')';
+          setCount(opt, baseLbl + ' (' + (byNeed[k] || 0) + ')');
         });
       }
       if (gridEl) gridEl.classList.toggle('flat', hasActiveFilter);
       if (pinnedNote) pinnedNote.hidden = hasActiveFilter;
-      if (count) count.textContent = !hasActiveFilter && pinnedNote ? initialCount : n + ' / ' + count.getAttribute('data-total') + ' ' + (count.getAttribute('data-unit') || 'sản phẩm');
-      if (empty) empty.hidden = n > 0;
+      if (stats) stats.hidden = hasActiveFilter;
+      if (choices) choices.hidden = n < 2 || !choices.childElementCount;
+      if (count) {
+        const label = root.lang === 'en' ? (n === 1 ? ' result' : ' results') : ' kết quả';
+        const match = raw ? (root.lang === 'en' ? ' for ' : ' cho ') + '“' + raw + '”' : '';
+        count.textContent = hasActiveFilter ? n + label + match : initialCount;
+      }
+      if (empty) {
+        empty.hidden = n > 0;
+        if (!n && !empty.querySelector('.search-ideas')) {
+          suggest(empty, searchItems.filter(p => !platform || p.platform === platform), resetFilters);
+        }
+      }
       renderActiveChips();
       syncDrawer();
       syncMaxScroll();
@@ -136,10 +153,11 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll, searchItem
       if (needVal) u.searchParams.set('need', needVal); else u.searchParams.delete('need');
       if (activeStatus) u.searchParams.set('st', activeStatus); else u.searchParams.delete('st');
       if (sortMode !== 'default') u.searchParams.set('sort', sortMode); else u.searchParams.delete('sort');
+      if (hasActiveFilter && !u.hash) u.hash = 'danh-muc';
       var langLink = document.querySelector('header.site .lang');
       if (langLink) {
         var other = new URL(langLink.href);
-        other.search = u.search; other.hash = hasActiveFilter ? 'danh-muc' : '';
+        other.search = u.search; other.hash = u.hash;
         langLink.href = other.href;
       }
       if (u.href !== location.href) history.replaceState(history.state, '', u);
@@ -152,9 +170,9 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll, searchItem
           else l.searchParams.delete(key);
         });
         l.hash = 'danh-muc';
-        a.href = l.href;
+        if (a.href !== l.href) a.href = l.href;
         var cntEl = a.querySelector('.f-cnt');
-        if (cntEl) cntEl.textContent = '(' + pfCount + ')';
+        setCount(cntEl, '(' + pfCount + ')');
         a.classList.toggle('is-zero', pfCount === 0);
       });
     };
@@ -194,13 +212,16 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll, searchItem
     if (clear) clear.addEventListener('click', function () { input.value = ''; now(); input.focus(); });
     // "Xóa bộ lọc · Hiện tất cả" trong trạng thái trống: cùng trang => xóa từ khóa tại chỗ; trang nền tảng => link tới trang chủ (cũng là đường dùng khi tắt JS)
     var showAll = empty && empty.querySelector('.show-all');
-    if (showAll) showAll.addEventListener('click', function (e) {
-      if (new URL(showAll.href).pathname !== location.pathname) return;
-      e.preventDefault(); input.value = ''; activeStatus = '';
+    const resetFilters = value => {
+      input.value = value; activeStatus = '';
       stBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-st') === '')); });
       if (sortSel) sortSel.value = 'default';
       if (needSel) needSel.value = '';
       now(); input.focus();
+    };
+    if (showAll) showAll.addEventListener('click', function (e) {
+      if (new URL(showAll.href).pathname !== location.pathname) return;
+      e.preventDefault(); resetFilters('');
     });
     if (tools) {
       if (filterBtn) {
@@ -239,23 +260,27 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll, searchItem
     });
     var hint = document.querySelector('.tech-hint');
     if (hint && chips.length) hint.hidden = false;
-    var q0 = new URLSearchParams(location.search).get('q');
+    const params = new URLSearchParams(location.search);
+    const q0 = params.get('q'), st0 = params.get('st');
     if (q0 && !input.value) input.value = q0.slice(0, 80);
-    var st0 = new URLSearchParams(location.search).get('st');
     if (st0 && stBtns.some(function (b) { return b.getAttribute('data-st') === st0; })) {
       activeStatus = st0;
       stBtns.forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-st') === st0)); });
     }
     if (needSel) {
-      needSel.value = new URLSearchParams(location.search).get('need') || '';
+      needSel.value = params.get('need') || '';
       if (needSel.selectedIndex < 0) needSel.value = '';
     }
     if (sortSel) {
-      sortSel.value = new URLSearchParams(location.search).get('sort') || 'default';
+      sortSel.value = params.get('sort') || 'default';
       if (sortSel.selectedIndex < 0) sortSel.value = 'default';
     }
-    if (input.value || activeStatus || (needSel && needSel.value) || (sortSel && sortSel.value !== 'default')) update();
-    else {
+    if (input.value || activeStatus || (needSel && needSel.value) || (sortSel && sortSel.value !== 'default')) {
+      // Liên kết cũ chỉ có ?q=. Không ghi đè vị trí đã đọc khi Back hoặc khi có đích khác.
+      const jump = !location.hash && !window.scrollY && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward';
+      update();
+      if (jump) document.getElementById('danh-muc')?.scrollIntoView({ behavior: 'instant' });
+    } else {
       // Đảm bảo link bộ lọc nền tảng luôn mang #danh-muc khi chuyển trang (giữ đúng vị trí cuộn, không đưa về đầu trang)
       Array.prototype.forEach.call(filterLinks, function (a) {
         var l = new URL(a.href); l.hash = 'danh-muc'; a.href = l.href;
@@ -264,98 +289,19 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll, searchItem
     }
     sync();
   }
-
-  // ---- C1 · Quỹ đạo tương tác: Desktop hiện thẻ xem trước (thumbnail + tên + tóm tắt) và cuộn tới thẻ khi bấm;
-  // Tắt JS => giữ nguyên link sản phẩm ở lưới và quỹ đạo tĩnh. ----
-  var orbits = document.querySelector('.orbits.live');
-  var heroBox = orbits && orbits.closest('.hero');
-  if (orbits && heroBox) {
-    var sats = Array.prototype.slice.call(orbits.querySelectorAll('.sat[data-slug]'));
-    // Tìm poster hoặc thẻ tương ứng của một slug ngay trên trang chủ rồi cuộn mượt tới và nháy viền định vị.
-    var jumpToSlug = function (slug, e) {
-      if (!slug || (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0))) return;
-      var suffix = '/p/' + slug + '/';
-      var target = null;
-      Array.prototype.forEach.call(document.querySelectorAll('.feature .card.poster, .grid > .card'), function (card) {
-        if (target || card.hidden || !card.offsetParent) return;
-        var a = card.querySelector('h3 a[href]');
-        if (a && a.getAttribute('href').slice(-suffix.length) === suffix) target = card;
-      });
-      if (!target) return;
-      if (e) e.preventDefault();
-      target.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
-      target.classList.remove('orbit-ping');
-      void target.offsetWidth;
-      target.classList.add('orbit-ping');
-      clearTimeout(target._pt);
-      target._pt = setTimeout(function () { target.classList.remove('orbit-ping'); }, 1700);
+  const orbit = document.querySelector('.orbits.live[data-script]');
+  if (orbit && window.matchMedia) {
+    const desktop = matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
+    const enable = () => {
+      if (!desktop.matches) return;
+      desktop.removeEventListener('change', enable);
+      const sheet = document.createElement('link');
+      sheet.rel = 'stylesheet';
+      sheet.href = orbit.dataset.style;
+      document.head.append(sheet);
+      import(orbit.dataset.script).then(m => m.initOrbits(homeItems, still), () => {});
     };
-
-    // Desktop: thẻ xem trước kính lỏng khi rê chuột vào chấm vệ tinh + chiếu sáng vòng khi rê chú thích
-    if (sats.length) {
-      orbits.classList.add('has-card');
-      var oCard = document.createElement('div');
-      oCard.className = 'orbit-card no-img';
-      oCard.setAttribute('aria-hidden', 'true');
-      var oImg = document.createElement('img'); oImg.alt = ''; oImg.decoding = 'async';
-      var oBody = document.createElement('div'); oBody.className = 'orbit-card-body';
-      var oMeta = document.createElement('p'); oMeta.className = 'orbit-card-meta';
-      var oDot = document.createElement('i'); oDot.className = 'orbit-card-dot';
-      var oPf = document.createElement('span');
-      oMeta.appendChild(oDot); oMeta.appendChild(oPf);
-      var oName = document.createElement('p'); oName.className = 'orbit-card-name';
-      var oSum = document.createElement('p'); oSum.className = 'orbit-card-sum';
-      var oHint = document.createElement('p'); oHint.className = 'orbit-card-hint';
-      oHint.textContent = heroBox.getAttribute('data-orbit-hint') || '';
-      oBody.appendChild(oMeta); oBody.appendChild(oName); oBody.appendChild(oSum); oBody.appendChild(oHint);
-      oCard.appendChild(oImg); oCard.appendChild(oBody);
-      heroBox.appendChild(oCard);
-
-      var toneRgb = { blue: '83,155,245', green: '87,171,90', gold: '226,165,74', purple: '152,110,226', rose: '224,110,140', teal: '57,197,187' };
-      var cosmosEl = document.querySelector('.cosmos'), hideT = 0, activeSat = null;
-      var showSat = function (sat) {
-        clearTimeout(hideT);
-        if (activeSat && activeSat !== sat) activeSat.classList.remove('is-hot');
-        activeSat = sat; sat.classList.add('is-hot');
-        var pfCls = (sat.className.match(/pf-[a-z]+/) || ['pf-web'])[0];
-        orbits.classList.add('card-open');
-        oCard.className = 'orbit-card ' + pfCls + (sat.getAttribute('data-cover') ? '' : ' no-img') + ' on';
-        var cov = sat.getAttribute('data-cover');
-        if (cov && oImg.getAttribute('src') !== cov) oImg.src = cov;
-        var bEl = sat.querySelector('b');
-        oName.textContent = bEl ? bEl.textContent : '';
-        oPf.textContent = [sat.getAttribute('data-pf'), sat.getAttribute('data-st')].filter(Boolean).join(' · ');
-        oSum.textContent = sat.getAttribute('data-sum') || '';
-        var rgb = toneRgb[sat.getAttribute('data-tone') || 'blue'];
-        if (cosmosEl && rgb) { cosmosEl.style.setProperty('--amb-rgb', rgb); cosmosEl.classList.add('amb-on'); }
-      };
-      var hideSat = function () {
-        clearTimeout(hideT);
-        hideT = setTimeout(function () {
-          if (activeSat) { activeSat.classList.remove('is-hot'); activeSat = null; }
-          orbits.classList.remove('card-open');
-          oCard.classList.remove('on');
-          if (cosmosEl) cosmosEl.classList.remove('amb-on');
-        }, 120);
-      };
-      sats.forEach(function (sat) {
-        sat.addEventListener('pointerenter', function () { showSat(sat); });
-        sat.addEventListener('pointerleave', hideSat);
-        sat.addEventListener('click', function (e) { jumpToSlug(sat.getAttribute('data-slug'), e); });
-      });
-
-      // Chú thích nền tảng dưới quỹ đạo: rê chuột làm nổi bật vòng quỹ đạo tương ứng
-      var ringMap = { 'pf-web': '0', 'pf-other': '0', 'pf-windows': '1', 'pf-game': '2' };
-      Array.prototype.forEach.call(orbits.querySelectorAll('.orbit-key li'), function (li) {
-        var m = li.className.match(/pf-[a-z]+/);
-        if (!m || !(m[0] in ringMap)) return;
-        var r = ringMap[m[0]];
-        li.setAttribute('data-r', r);
-        li.addEventListener('pointerenter', function () { orbits.setAttribute('data-ring', r); });
-        li.addEventListener('pointerleave', function () { orbits.removeAttribute('data-ring'); });
-      });
-
-
-    }
+    desktop.addEventListener('change', enable);
+    enable();
   }
 }

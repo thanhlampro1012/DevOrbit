@@ -1,4 +1,5 @@
 // Nội dung biên tập công khai. Chỉ liên kết tới sản phẩm có trong bản đã duyệt.
+import { study } from './portfolio.js';
 import { esc as h } from '../../packages/domain/rules.js';
 
 export const demos = ['piewheel', 'happy-meal', 'studyos'];
@@ -14,7 +15,7 @@ export function withClip(p, base, lang) {
     : p.slug === 'night-bus-express' ? w('Video giới thiệu bằng ảnh bìa', 'Game artwork tour')
     : w('Video giới thiệu qua ảnh giao diện', 'Interface screenshot tour');
   const captions = {
-    piewheel: w('Giữ và kéo để đổi chữ hoa, chữ thường và đảo chuỗi.', 'Drag to change case or reverse text.'),
+    piewheel: w('Giữ ở tâm, kéo lên để chọn Viết hoa. Kéo về tâm để bỏ chọn, rồi kéo lên và thả để đổi chữ.', 'Hold the centre, drag up for Uppercase, return to the centre to cancel, then drag up and release to change the text.'),
     studyos: w('Lật thẻ và đánh dấu ba từ đã nhớ.', 'Flip cards and mark three words as learned.'),
     'happy-meal': w('Đổi ngân sách rồi quay để chọn món.', 'Change the budget and spin to pick a meal.')
   };
@@ -70,15 +71,15 @@ export function library(lang) {
   return `<dialog class="library" aria-labelledby="library-title" aria-describedby="library-note">
     <div class="preview-head"><strong id="library-title">${w('Xem lại dự án', 'Revisit projects')}</strong>${scene('saved')}<form method="dialog"><button class="preview-close" autofocus>${w('Đóng', 'Close')}</button></form></div>
     <div class="library-body">
-      <p id="library-note" class="device-note">${w('Bấm ☆ Lưu để tìm lại dự án trên trình duyệt này. Danh sách của bạn không hiện công khai.', 'Select ☆ Save to find a project in this browser. Your list is private.')}</p>
+      <p id="library-note" class="device-note">${w('Bấm ☆ Lưu để mở lại dự án trên trình duyệt này.', 'Select ☆ Save to find a project in this browser. Your list is private.')}</p>
       <div class="lib-tabs">${[['saved',w('Đã lưu','Saved')],['recent',w('Đã xem','Viewed')],['new',w('Tin mới', 'Updates')]].map(([k, label]) => `<button class="st-pill" data-list="${k}" type="button">${label}</button>`).join('')}</div>
       <div class="lib-results"></div>
       <details><summary>${w('Dữ liệu và thống kê', 'Data and analytics')}</summary>
-      <label class="pref"><input type="checkbox" id="history-pref"> ${w('Ghi nhớ các sản phẩm đã xem', 'Remember recently viewed products')}</label>
+      <label class="pref"><input type="checkbox" id="history-pref"> ${w('Ghi nhớ dự án đã xem và tiến độ học', 'Remember viewed projects and study progress')}</label>
       <button type="button" class="st-pill" data-clear-history>${w('Xóa lịch sử xem', 'Clear viewing history')}</button>
       <label class="pref"><input type="checkbox" id="views-pref"> ${w('Cho phép đếm lượt mở trang', 'Allow page view counts')}</label>
       <label class="pref"><input type="checkbox" id="stats-pref"> ${w('Chia sẻ số lần tương tác ẩn danh với tác giả', 'Share anonymous interaction counts with the author')}</label>
-      <p>${w('Thống kê không gửi danh sách dự án bạn lưu hay mã định danh. Luôn tôn trọng DNT/GPC.', 'Statistics exclude bookmarks and identifiers. DNT/GPC takes precedence.')}</p>
+      <p>${w('Khi bật chia sẻ tương tác, lượt quay lại ngày 7 và 30 được đếm theo ngày bắt đầu. Không gửi danh sách đã lưu hoặc mã định danh. Tôn trọng DNT/GPC.', 'With interaction sharing on, day 7 and 30 returns are grouped by start date. Bookmarks and identifiers stay private. DNT/GPC takes precedence.')}</p>
       <button class="st-pill" type="button" data-clear-library>${w('Xóa danh sách, lịch sử và tùy chọn', 'Clear library data')}</button>
       <div class="clear-check" hidden><p>${w('Xóa dấu trang, lịch sử, lựa chọn góp ý và kỷ lục Labs trên trình duyệt này?', 'Remove bookmarks, viewing history, feedback choice and Labs scores from this browser?')}</p>
         <button class="st-pill" type="button" data-cancel-clear>${w('Hủy', 'Cancel')}</button>
@@ -142,6 +143,19 @@ export function playground(items, url, lang) {
   const available = panels.filter(([id]) => id === 'signal' || items.some(p => p.slug === id));
   return `<nav class="lab-buttons" aria-label="Labs">${available.map(([id, name])=>`<a href="#${id}">${name}</a>`).join('')}</nav>
     <noscript>${w('Bật JavaScript để trải nghiệm các bản mô phỏng.', 'Enable JavaScript to use the simulations.')}</noscript>
+    <section id="today" class="lab-calendar" aria-busy="true" aria-label="${w('Hôm nay trong Labs','Today in Labs')}">
+      <div class="week-task">
+        <h2>${w('Thử thách tuần này','Weekly challenge')}</h2>
+        <p id="mission-description">${w('Thử một trong các bài thực hành bên dưới.', 'Explore one of the exercises below.')}</p><a id="mission-link" class="btn ghost" href="#signal">${w('Bắt đầu','Start')}</a>
+        <output id="mission-status"></output>
+      </div>
+      ${items.some(p => p.slug === 'studyos') ? `<div class="daily-task">
+        <h2>${w('Một từ mỗi ngày','Daily vocabulary')}</h2>
+        <p id="daily-word" lang="${lang === 'en' ? 'vi' : 'en'}">…</p>
+        <div id="daily-choices" role="group" aria-labelledby="daily-word"></div>
+        <output id="daily-result" tabindex="-1"></output>
+      </div>` : ''}
+    </section>
     <div class="lab-grid">${available.map(([id, name, category, hint, body],i) => `<section class="lab-panel" id="${id}">
       <header><p class="eyebrow"><span>0${i + 1}</span> ${category}</p><h2>${name}</h2><p>${hint}</p></header>
       <div class="lab-stage" hidden>${body}</div>
@@ -149,7 +163,7 @@ export function playground(items, url, lang) {
     </section>`).join('')}</div>`;
 }
 
-export function journal(items, url, lang, author, renderCover) {
+export function journal(items, url, lang, author, base, renderCover) {
   const w = words(lang);
   const stories = [
     ['piewheel', w('Một cú hất chuột thay cho chuyến đi tìm menu', 'A flick instead of a trip through menus'),
@@ -200,14 +214,25 @@ export function journal(items, url, lang, author, renderCover) {
   const posts = stories.filter(([slug]) => items.some(p => p.slug === slug));
   return `<p class="byline">${h(author)} · DevOrbit</p>
     <nav class="lab-buttons" aria-label="Devlog">${posts.map(([id]) => `<a href="#${id}">${h(items.find(p=>p.slug===id).name)}</a>`).join('')}</nav>
+      ${posts.length ? `<details class="build-notes" id="build-notes"><summary>${w('Đang làm gì với DevOrbit?', 'DevOrbit updates')}</summary>
+      <ol>
+        <li><time datetime="2026-12-20">20/12/2026</time><p>${w('Mình đang giảm dung lượng trang chủ trên điện thoại, tách phần tải và thư viện ảnh sang trang dự án. Nền sao giờ tiếp tục trôi khi cuộn.', 'I’m reducing the mobile home page payload by moving downloads and gallery code to project pages. The stars now keep moving as you scroll.')}</p></li>
+        <li><time datetime="2026-12-19">19/12/2026</time><p>${w('Mình thêm cách chọn dự án theo nhu cầu và mở bản đồ toàn màn hình. Bạn có thể tìm bằng tên hoặc khám phá từng quỹ đạo.', 'I added filters for what you want to do and a full-screen map. Search by name or explore each orbit.')}</p></li>
+      </ol>
+      <a href="${h(url('changelog/#vote'))}">${w('Gợi ý việc tiếp theo','Suggest what comes next')} →</a>
+    </details>` : ''}
     <div class="stories">${posts.map(([id,title,intro,detail]) => {
       const p = items.find(x => x.slug === id);
       const shot = p.media?.[0];
       const [before, after] = walkthrough[id];
-      return `<article id="${id}">${shot ? renderCover(shot.url, shot.description) : p.cover ? renderCover(p.cover) : ''}
+      const video = id === 'piewheel' && hasClip(p) && withClip(p, base, lang).video;
+      const poster = shot ? renderCover(shot.url, shot.description) : p.cover ? renderCover(p.cover) : '';
+      const play = w('Xem thao tác trong Labs', 'Watch the Labs demo');
+      const media = video ? `<a class="video-poster" data-ev="video_start" href="${h(video)}" data-video="${h(video)}" data-title="PieWheel · Labs" data-fail="${w('Mở video gốc', 'Open original video')}">${poster}<span class="play">${play} ▶</span></a>` : poster;
+      return `<article id="${id}">${media}
         <p class="eyebrow">${h(p.name)}</p><h2>${title}</h2><p>${intro}</p>
         <div class="story-change"><span>${before}</span><strong>→ ${after}</strong></div><p>${detail}</p>
-        <h3>${notes[id][0]}</h3><p>${notes[id][1]}</p><p>${notes[id][2]}</p>
+        <h3>${notes[id][0]}</h3><p>${notes[id][1]}</p><p>${notes[id][2]}</p>${study(id, lang)}
         ${id === gameId ? `<a href="${h(url('p/'+id+'/#bat-dau'))}">Roblox Studio →</a>` : `<a href="${h(url('labs/#'+id))}">${w('Thử tương tác','Try it')} →</a>`} · <a href="${h(url('p/'+id+'/'))}">${h(p.name)}</a></article>`;
     }).join('')}</div>
     <h2>${w('Những dấu mốc của mình', 'Milestones')}</h2><ol class="journey">${items.map(p=>({p,c:releases(p).filter(c=>c.date).at(-1)})).filter(x=>x.c)
@@ -232,6 +257,9 @@ export function plans(items, url, lang, profile) {
       <noscript><p>${w('Bật JavaScript để chọn ý tưởng hoặc sao chép góp ý.', 'Enable JavaScript to select an idea or copy feedback.')} ${email ? w('Bạn cũng có thể viết góp ý trực tiếp trong email.', 'You can also write your feedback directly in an email.') : ''}</p></noscript>
       <div class="feedback-input" hidden>
         <p>${w('Lựa chọn chỉ lưu trên máy này. Để Lâm nhận được ý kiến, hãy nhấn Gửi trong ứng dụng email hoặc sao chép nội dung để chia sẻ.', 'Your choice stays on this device. Press Send in your email app or copy the text to share it.')}</p>
+        ${items.length ? `<label class="project-pick">${w('Bạn muốn mình phát triển dự án nào tiếp theo?', 'Which project should I work on next?')}
+          <select id="project-vote"><option value="">${w('Chọn dự án','Choose a project')}</option>${items.map(p => `<option value="${h(p.slug)}">${h(p.name)}</option>`).join('')}</select></label>` : ''}
+        <button type="button" class="st-pill" data-reset-vote>${w('Bỏ lựa chọn','Clear selection')}</button>
         <fieldset><legend>DevOrbit Labs</legend>${ideas.map(([id,s])=>`<label><input type="radio" name="idea" value="${id}"> <span>${s}</span></label>`).join('')}</fieldset>
         <label>${w('Góp ý thêm','Feedback')}<textarea maxlength="600" rows="3"></textarea></label>
       </div>

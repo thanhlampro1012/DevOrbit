@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { guide, sample, sampleLabel } from '../apps/api/project-guides.js';
-import { renderCatalog, renderDetail } from '../apps/api/public-site.js';
+import { localize, renderCatalog, renderChangelog, renderDetail } from '../apps/api/public-site.js';
 import { readFileSync } from 'node:fs';
 import { scanArtifactFiles } from '../apps/ops/ops.js';
 import { normalize, projectPublic } from '../packages/domain/rules.js';
@@ -21,6 +21,28 @@ test('Mở đúng thư mẫu từ hero nếu thư đã ghim, nhóm đi thẳng t
     }
     assert.match(catalog('luyện nói'), /0 \/ 5 /);
   }
+});
+
+test('Tìm theo nhu cầu giữ đúng dự án, không ghép từ rời trong mô tả', () => {
+  const base = 'https://example.org/DevOrbit/';
+  const items = projectPublic(['our-little-universe','money-management','linh-lam-english','voice-studio'].map(slug => ({
+    slug, name:slug, category:'App', body:'Intro', platform:'web', state:'published', approved:true, sample:false,
+    summary:slug === 'money-management' ? 'Sổ thu chi cá nhân bằng tiếng Việt' : 'Test',
+    changelog:[{ version:'1', date:'2026-12-17', notes:'Test' }]
+  })));
+  for (const lang of ['vi','en']) {
+    const catalog = q => renderCatalog({ items, base, lang, q, normalize });
+    for (const q of ['viết thư','viet thu','gửi thư','thư hẹn giờ','app học tiếng Anh','app học từ vựng','theo dõi chi tiêu']) {
+      assert.match(catalog(q), /1 \/ 4 /, q);
+    }
+    assert.match(catalog('AI'), /0 \/ 4 /);
+    const log = renderChangelog({items, base, lang});
+    assert.match(log, /class="cl-try" href="[^"]*\/voice-studio\/#sample"/);
+    assert.match(log, /class="cl-name" href="[^"]*\/voice-studio\/#release-0"/);
+  }
+  const remote = {slug:'remote-intern-finder', stack:['Supabase (tùy chọn)']};
+  assert.deepEqual(localize(remote, 'en').stack, ['Supabase (optional)']);
+  assert.deepEqual(localize(remote, 'vi').stack, ['Supabase (tùy chọn)']);
 });
 
 test('Quét WAV đúng nội dung và đúng đường dẫn duy nhất của Voice Studio', () => {

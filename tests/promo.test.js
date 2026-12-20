@@ -273,7 +273,7 @@ describe('M5.1 xuất site tĩnh', () => {
       }
       assert.deepEqual(bad, []);
       assert.deepEqual([...seen].map(u => u.slice(local.length)).sort(),
-        ['', 'assets/share/changelog.jpg', 'assets/share/devlog.jpg', 'assets/share/home.jpg', 'assets/share/labs.jpg', 'assets/share/uses.jpg', 'c/web/', 'c/windows/', 'catalog.css', 'catalog.js', 'changelog/', 'devlog/', 'discovery.css', 'discovery.js', 'en/', 'en/c/web/', 'en/c/windows/', 'en/changelog/', 'en/devlog/', 'en/feed.xml', 'en/labs/', 'en/p/happy/', 'en/p/happy/feed.xml', 'en/p/pet/', 'en/p/pet/feed.xml', 'en/uses/', 'feed.xml', 'labs.css', 'labs.js', 'labs/', 'p/happy/', 'p/happy/feed.xml', 'p/pet/', 'p/pet/feed.xml', 'product.css', 'public.css', 'public.js', 'theme.js', 'uses/']);
+        ['', 'assets/share/changelog.jpg', 'assets/share/devlog.jpg', 'assets/share/home.jpg', 'assets/share/labs.jpg', 'assets/share/uses.jpg', 'c/web/', 'c/windows/', 'catalog.css', 'catalog.js', 'changelog/', 'devlog/', 'discovery.css', 'discovery.js', 'en/', 'en/c/web/', 'en/c/windows/', 'en/changelog/', 'en/devlog/', 'en/feed.xml', 'en/labs/', 'en/p/happy/', 'en/p/happy/feed.xml', 'en/p/pet/', 'en/p/pet/feed.xml', 'en/uses/', 'feed.xml', 'labs.css', 'labs.js', 'labs/', 'p/happy/', 'p/happy/feed.xml', 'p/pet/', 'p/pet/feed.xml', 'product.css', 'product.js', 'profile.css', 'public.css', 'public.js', 'stories.css', 'theme.js', 'updates.css', 'updates.js', 'uses/']);
       // slug cũ đã duyệt (không được link tới) vẫn mở được và chuyển sang slug mới
       const old = await fetch(local + 'p/happy-meal/');
       assert.equal(old.status, 200);

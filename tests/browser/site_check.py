@@ -175,6 +175,10 @@ def run_lightbox_video(browser):
     check('lightbox mở bằng Enter', page.evaluate("location.hash") == '#anh-1')
     check('lightbox hiện', page.locator('#anh-1').is_visible())
     check('focus vào nút Đóng', page.evaluate("document.activeElement.className") == 'lb-close')
+    for key in ('Control+k', 'Meta+k', '/'):
+        page.keyboard.press(key)
+        check(f'Xem ảnh giữ focus khi bấm {key}', page.evaluate(
+            "location.hash === '#anh-1' && !document.querySelector('dialog[open]') && !!document.activeElement.closest('#anh-1')"))
     trapped = True
     for _ in range(6):
         page.keyboard.press('Tab')
@@ -214,6 +218,41 @@ def run_lightbox_video(browser):
     page.goto(BASE + '/p/happy-meal/'); page.wait_for_timeout(300)
     check('GPC bật => không gửi sự kiện', not sent)
     ctx.close()
+
+def run_sky_scroll(browser):
+    for scheme in ('dark', 'light'):
+        ctx = new_ctx(browser, viewport={'width': 900, 'height': 620}, color_scheme=scheme, reduced_motion='no-preference')
+        ctx.add_init_script("""
+          Object.defineProperties(navigator, {
+            hardwareConcurrency:{value:8}, deviceMemory:{value:8}, connection:{value:{saveData:false}}
+          });
+          sessionStorage.setItem('warped', '1');
+          window.skyFrames = 0;
+          const proto = CanvasRenderingContext2D.prototype, clear = proto.clearRect;
+          proto.clearRect = function(...args) {
+            if (this.canvas.parentElement?.classList.contains('cosmos') &&
+                document.documentElement.classList.contains('is-scrolling')) window.skyFrames++;
+            return clear.apply(this, args);
+          };
+        """)
+        page = ctx.new_page()
+        page.goto(BASE + '/')
+        page.wait_for_selector('.cosmos canvas', timeout=8000)
+        # Chỉ đếm khung vẽ ngay lúc cuộn. Vẽ bù sau khi thả chuột không tính.
+        result = page.evaluate("""async () => {
+          const layer = [...document.querySelectorAll('.cosmos canvas')].at(-1);
+          const before = layer.toDataURL();
+          window.skyFrames = 0;
+          const start = performance.now();
+          do {
+            window.scrollBy({top:12, behavior:'instant'});
+            await new Promise(requestAnimationFrame);
+          } while (performance.now() - start < 1000);
+          return [scrollY, window.skyFrames, layer.isConnected && layer.toDataURL() !== before];
+        }""")
+        check(f'Nền sao [{scheme}] chuyển động trên cùng canvas khi cuộn', result[0] > 0 and result[1] >= 2 and result[2], str(result))
+        ctx.close()
+
 
 def run_discovery(browser):
     ctx = new_ctx(browser, viewport={'width': 320, 'height': 800}, color_scheme='dark', reduced_motion='no-preference')
@@ -328,6 +367,17 @@ def run_discovery(browser):
     page.click('#signal-start')
     page.click('#signal-start')
     check('Labs nhận diện bấm sớm', 'sớm' in page.inner_text('#signal-out'))
+    other = ctx.new_page()
+    other.goto(BASE + '/labs/')
+    page.check('#remember-score')
+    other.wait_for_selector('#remember-score:checked', state='attached')
+    page.evaluate("localStorage.setItem('devorbit.signal.v1', '151')")
+    wait_until(other, "() => document.querySelector('#best-score').textContent.includes('151 ms')")
+    check('Labs đồng bộ kỷ lục hai tab', other.is_visible('#best-score'))
+    page.uncheck('#remember-score')
+    other.wait_for_selector('#remember-score:checked', state='detached')
+    check('Tắt lưu ở một tab cũng gỡ kỷ lục bên kia', other.is_hidden('#best-score'))
+    other.close()
     page_checks(page, '/labs/', 'dark')
     page.goto(BASE + '/changelog/#vote')
     page.check('input[name="idea"][value="signal"]')
@@ -397,7 +447,9 @@ def run_showcase_ux(browser):
     check('phím "/" => focus ô tìm', page.evaluate('document.activeElement.id') == 'q')
     page.keyboard.type('thu cung'); wait_until(page, '() => ' + VIS + " === 1 && location.search.includes('q=thu+cung')")  # không dấu vẫn khớp "Thú cưng"; chờ cả URL: từ khóa dở "thu" cũng ra 1 thẻ
     check('tìm tức thì không dấu, không tải lại trang', page.evaluate(VIS) == 1 and 'q=thu+cung' in page.url and total > 1, f'{total} -> {page.evaluate(VIS)} {page.url}')
-    check('số đếm cập nhật', page.locator('.count').inner_text().startswith('1 / '), page.locator('.count').inner_text())
+    check('số đếm kèm từ khóa', page.locator('.count').inner_text() == '1 kết quả cho “thu cung”', page.locator('.count').inner_text())
+    check('một kết quả ẩn chọn ngẫu nhiên và tổng quan', page.is_hidden('.catalog-links') and page.is_hidden('.catalog .stats'))
+    check('URL danh mục mang đích đến bộ lọc', page.url.endswith('#danh-muc'))
     check('số theo từng nền tảng cùng khớp từ khóa', page.evaluate("""() => {
       const links = [...document.querySelectorAll('.filters a')];
       return links.length > 1 && links.every(a => {
@@ -477,6 +529,15 @@ def run_showcase_ux(browser):
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(BASE + '/p/happy-meal/')
     nxt = page.locator('a[rel="next"]').get_attribute('href')
+    for tag in ('video', 'audio', 'button', 'summary', 'input'):
+        # Fixture không cần mạng và không phụ thuộc codec của engine.
+        page.evaluate("""tag => {
+          const el = document.createElement(tag);
+          el.controls = true; el.tabIndex = 0;
+          document.querySelector('main').prepend(el); el.focus();
+        }""", tag)
+        page.keyboard.press('ArrowRight')
+        check(f'Phím mũi tên vẫn ở {tag}', page.evaluate('document.activeElement.localName') == tag and page.url.endswith('/p/happy-meal/'))
     page.focus('header.site a.brand')
     # Bắt điều hướng trước khi nhấn phím. WebKit có thể đổi URL ngay trong lệnh press.
     heading = page.locator('.p-hero h1')
@@ -1143,7 +1204,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_discovery, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_studio_race, run_two_sessions, run_google_login]:
+            for step in [run_public, run_discovery, run_sky_scroll, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_studio_race, run_two_sessions, run_google_login]:
                 if os.environ.get('PW_ONLY') and step.__name__ not in os.environ['PW_ONLY'].split(','): continue  # chạy riêng bước khi sửa lỗi; CI luôn chạy đủ
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])

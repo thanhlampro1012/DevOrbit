@@ -1,0 +1,12 @@
+.case-study { margin:18px 0; padding:12px 16px; background:var(--surface); border-radius:16px; }
+.case-study summary { color:var(--link); font-weight:650; padding-block:8px; min-height:44px; }
+.case-study h4 { margin:18px 0 6px; color:var(--fg-strong); }
+.case-study p { margin:4px 0; max-width:66ch; }
+.case-study pre { max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); padding:14px; border-radius:12px; }
+.case-study code { font:500 .88rem/1.6 ui-monospace,monospace; background:transparent; color:var(--fg-strong); white-space:inherit; }
+.build-notes { padding:14px 20px; margin-bottom:24px; border-radius:18px; }
+.build-notes summary { padding-block:10px; min-height:44px; }
+.build-notes ol { list-style:none; padding:0; }
+.build-notes li { display:flex; flex-wrap:wrap; gap:8px 24px; padding:14px 0; border-top:1px solid var(--line); }
+.build-notes time { font-variant-numeric:tabular-nums; color:var(--muted); }
+.build-notes p { flex:1 1 38ch; max-width:68ch; margin:0; }

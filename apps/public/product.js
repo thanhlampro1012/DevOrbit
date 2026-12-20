@@ -1,0 +1,243 @@
+// Các hành vi chỉ cần trên trang chi tiết. public.js đã áp dụng lựa chọn giảm chuyển động.
+(function () {
+  'use strict';
+  const root = document.documentElement;
+  const siteHead = document.querySelector('header.site');
+  const still = root.classList.contains('lite');
+
+  function currentBox() {
+    var id = location.hash.slice(1);
+    var el = id && document.getElementById(id);
+    return el && el.classList.contains('lightbox') ? el : null;
+  }
+  // location.replace cập nhật :target (history.replaceState thì không) và không thêm mục lịch sử:
+  // xem 10 ảnh rồi bấm Back => về trang trước ngay, không phải lùi qua từng ảnh.
+  var strip = document.querySelector('.lightbox .lb-strip');
+  function syncStrip(box) {
+    if (!strip || !box) return;
+    box.insertBefore(strip, box.querySelector('.lb-nav'));
+    strip.querySelectorAll('a').forEach(function (a) {
+      if (a.hash === location.hash) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  function focusBox() {
+    const box = currentBox();
+    if (!box || document.querySelector('dialog[open]')) return;
+    syncStrip(box);
+    box.querySelector('.lb-close')?.focus({ preventScroll:true });
+  }
+  focusBox();
+  function go(box, sel) { var l = box.querySelector(sel); if (l) location.replace(l.getAttribute('href')); }
+  function close(box) {
+    box.classList.remove('zoomed');
+    var id = box.getAttribute('data-thumb');
+    location.replace('#' + id);
+    var thumb = document.getElementById(id);
+    if (thumb) thumb.focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    var box = currentBox();
+    if (!box || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
+    if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      go(box, e.key === 'ArrowRight' ? '.lb-next' : '.lb-prev');
+    }
+    else if (e.key === 'Escape') { e.preventDefault(); close(box); }
+    else if (e.key === 'Tab') { // giữ focus trong hộp thoại đang mở (aria-modal)
+      var f = box.querySelectorAll('a[href]'); if (!f.length) return;
+      // Tự chuyển focus: Safari mặc định bỏ qua link khi Tab nên không dựa vào hành vi gốc.
+      var i = Array.prototype.indexOf.call(f, document.activeElement), n = f.length;
+      e.preventDefault();
+      f[i < 0 ? (e.shiftKey ? n - 1 : 0) : (i + (e.shiftKey ? n - 1 : 1)) % n].focus();
+    }
+  });
+  window.addEventListener('hashchange', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.lightbox.zoomed'), function (b) { b.classList.remove('zoomed'); });
+    focusBox();
+  });
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('.lb-close');
+    if (c) { e.preventDefault(); close(c.closest('.lightbox')); return; }
+    // Trước/Sau và dải ảnh thu nhỏ thay mục lịch sử (như phím ←/→) thay vì chồng thêm mục cho mỗi ảnh
+    var n = e.target.closest && e.target.closest('.lb-prev, .lb-next, .lb-strip a');
+    if (n && n.closest('.lightbox')) { e.preventDefault(); location.replace(n.getAttribute('href')); return; }
+    // Bấm vào ảnh trong lightbox: bật/tắt phóng to 1:1 (không đóng lightbox)
+    var lbImg = e.target.closest && e.target.closest('.lightbox figure img');
+    if (lbImg) { var lb = lbImg.closest('.lightbox'); if (lb) lb.classList.toggle('zoomed'); return; }
+    // Bấm vùng nền tối (không phải ảnh, chú thích hay nút) => đóng, trả focus về ảnh nhỏ
+    var box = e.target.closest && e.target.closest('.lightbox');
+    if (box && !e.target.closest('img, figcaption, a')) close(box);
+  });
+  var x0 = null;
+  document.addEventListener('touchstart', function (e) { if (currentBox()) x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var box = currentBox(); if (!box || x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) go(box, dx < 0 ? '.lb-next' : '.lb-prev');
+  }, { passive: true });
+
+  // ---- Trang chi tiết: mục lục sáng theo mục đang đọc; nút chính dính đáy chỉ hiện khi nút ở hero đã khuất ----
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+
+  if (tocLinks.length) {
+    var tocUl = document.querySelector('.toc ul'), tocBusy = false;
+    // Fade mép mục lục cuộn ngang: báo hiệu vẫn còn mục bên trái/phải thay vì cắt cụt chữ.
+    var syncTocFade = function () {
+      if (!tocUl) return;
+      var max = tocUl.scrollWidth - tocUl.clientWidth;
+      tocUl.classList.toggle('has-l', max > 4 && tocUl.scrollLeft > 4);
+      tocUl.classList.toggle('has-r', max > 4 && tocUl.scrollLeft < max - 4);
+    };
+    if (tocUl) {
+      tocUl.addEventListener('scroll', syncTocFade, { passive: true });
+      window.addEventListener('resize', syncTocFade, { passive: true });
+      syncTocFade();
+    }
+    var secs = tocLinks.map(function (a) { var t = document.getElementById(a.getAttribute('href').slice(1)); return t && (t.closest('section') || t); });
+    // Mục đang đọc = mục cuối cùng đã chạm dưới thanh dính (~170px). Đã cuộn tới đáy trang => mục cuối còn thấy
+    // (mục ngắn ở cuối trang không bao giờ cuộn lên tới thanh dính được).
+    var mark = function () {
+      tocBusy = false;
+      var cur = -1, boundary = Math.max((siteHead?.offsetHeight || 70) + 100, Math.min(230, innerHeight * .3)), atEnd = root.scrollTop + root.clientHeight >= root.scrollHeight - 4;
+      secs.forEach(function (s, i) { if (!s) return; var r = s.getBoundingClientRect(); if (r.top <= boundary || (atEnd && r.top < root.clientHeight)) cur = i; });
+      tocLinks.forEach(function (a, i) {
+        if (i !== cur) { a.removeAttribute('aria-current'); return; }
+        if (a.getAttribute('aria-current')) return;
+        a.setAttribute('aria-current', 'location');
+        // Hàng mục lục cuộn ngang (điện thoại): kéo mục đang đọc vào giữa, không đụng tới cuộn dọc của trang
+        if (tocUl && !tocUl.contains(document.activeElement) && tocUl.scrollWidth > tocUl.clientWidth) tocUl.scrollTo({ left: a.offsetLeft - (tocUl.clientWidth - a.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
+      });
+    };
+    window.addEventListener('scroll', function () { if (!tocBusy) { tocBusy = true; requestAnimationFrame(mark); } }, { passive: true });
+    window.addEventListener('resize', mark, { passive: true });
+    mark();
+  }
+  // Đừng đưa khách dùng điện thoại tới một bộ cài dành cho máy tính.
+  const touchMac = /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1;
+  const device = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '').toLowerCase();
+  const myOs = /android/i.test(navigator.userAgent) ? 'android' : /iphone|ipad|ipod/i.test(navigator.userAgent) || touchMac
+    ? 'ios' : /mac/.test(device) ? 'macos' : /linux|x11/.test(device) ? 'linux' : /win/.test(device) ? 'windows' : '';
+  const download = document.querySelector('.p-hero .btn.primary[data-ev="download_click"]');
+  const dlRows = Array.from(document.querySelectorAll('#tai tbody tr[data-os]'));
+  const selectedDownload = dlRows.find(row => row.dataset.os === myOs);
+  if (download && dlRows.length && !selectedDownload) {
+    const en = root.lang === 'en';
+    const trial = document.querySelector('.p-hero .lab-trial') ||
+      document.querySelector('.p-hero [href="#sample"]') || document.querySelector('.p-hero [href="#video"]');
+    const other = document.querySelector('.p-hero [href="#tai"]');
+    const hint = document.querySelector('.p-hero .product-hint');
+    if (hint) hint.hidden = true;
+    const info = document.querySelector('.build-info');
+    if (info) {
+      const share = document.createElement('a');
+      share.href = '#chia-se';
+      share.textContent = en ? 'Copy the link for your computer' : 'Chép liên kết để mở trên máy tính';
+      info.replaceChildren(share);
+    }
+    download.href = '#tai';
+    download.removeAttribute('data-ev');
+    download.textContent = en ? 'View downloads' : 'Xem bản tải';
+    if (other) other.remove();
+    if (trial) {
+      download.classList.replace('primary', 'ghost');
+      trial.classList.replace('ghost', 'primary');
+      trial.parentElement.prepend(trial);
+    }
+    const mobileDock = document.querySelector('.dock .btn');
+    if (mobileDock) mobileDock.replaceWith((trial || download).cloneNode(true));
+  }
+  var dock = document.querySelector('.dock'), heroActions = document.querySelector('.p-hero .actions');
+  if (dock && heroActions && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) {
+      var en = es[0]; dock.classList.toggle('on', !en.isIntersecting && en.boundingClientRect.top < 0);
+      if (!dock.classList.contains('ready')) requestAnimationFrame(function () { dock.classList.add('ready'); });
+    }).observe(heroActions);
+    const occupied = new Set();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) occupied.add(entry.target);
+        else occupied.delete(entry.target);
+      }
+      dock.classList.toggle('obstructs', occupied.size > 0);
+    });
+    document.querySelectorAll('#tai,.product-tools,.share-row').forEach(el => observer.observe(el));
+  }
+
+  // ---- Trang chi tiết: tự nhận diện hệ điều hành cho Launch Console khi sản phẩm có nhiều nền tảng ----
+  const lc = document.querySelector('.launch-console');
+  if (lc && dlRows.length) {
+    const row = selectedDownload || dlRows[0];
+    const d = row.dataset;
+    const name = d.oslabel || d.os;
+    if (selectedDownload) {
+      const info = document.querySelector('.build-info');
+      if (info) info.textContent = [name, d.arch, d.meta, myOs === 'windows' && lc.querySelector('.lc-sign-note')?.textContent].filter(Boolean).join(' · ');
+      document.querySelectorAll('.p-hero .btn.primary[data-ev="download_click"], .dock .btn[data-ev="download_click"]').forEach(action => {
+        action.href = d.url;
+        action.textContent = (root.lang === 'en' ? 'Download for ' : 'Tải cho ') + name;
+      });
+      lc.querySelector('.lc-kicker').textContent = lc.dataset.osTpl.replace('{os}', name);
+    }
+    const title = lc.querySelector('.lc-title');
+    title.textContent = [name, d.arch, d.ver].join(' · ');
+    const beta = row.querySelector('.badge');
+    if (beta) title.append(beta.cloneNode(true));
+    lc.querySelector('.lc-label').textContent = d.lbl;
+    lc.querySelector('.lc-details').textContent = d.meta;
+    const signed = lc.querySelector('.lc-sign-note');
+    if (signed) signed.hidden = d.os !== 'windows';
+    const verified = lc.querySelector('.lc-sha-ok');
+    if (verified) verified.hidden = d.sha !== '1';
+    lc.querySelector('.dl-cta').href = d.url;
+    const checksum = row.querySelector('.sha-cell');
+    if (checksum) lc.append(checksum);
+    const table = row.closest('.table-wrap');
+    row.hidden = true;
+    if (dlRows.length === 1) table.hidden = true;
+    else {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = table.dataset.options + ' (' + (dlRows.length - 1) + ')';
+      table.before(details);
+      details.append(summary, table);
+    }
+  }
+
+  // ---- Sao chép: nút đổi nhãn ("Đã chép") rồi tự về nhãn gốc sau 2 giây. Clipboard API bị chặn/không có
+  // (http, quyền, trình duyệt cũ) => bôi chọn sẵn chữ để khách tự nhấn Ctrl+C, và nói đúng như vậy (data-sel). ----
+  function flash(el, text) {
+    var label = el.querySelector('[aria-live]') || el;
+    if (!el.hasAttribute('data-label')) el.setAttribute('data-label', label.textContent);
+    label.textContent = text;
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { label.textContent = el.getAttribute('data-label'); }, 2000);
+  }
+  function selectText(node) {
+    if (node.select) { node.focus(); node.select(); return; }
+    var r = document.createRange(); r.selectNodeContents(node);
+    var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+  function copy(el, text, target) {
+    var fallback = function () { selectText(target); flash(el, el.getAttribute('data-sel') || el.getAttribute('data-done')); };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+    navigator.clipboard.writeText(text).then(function () { flash(el, el.getAttribute('data-done')); }, fallback);
+  }
+  var share = document.querySelector('.share-btn');
+  if (share) {
+    share.hidden = false;
+    share.addEventListener('click', function () {
+      var url = share.getAttribute('data-url'), box = document.getElementById('share-url');
+      if (navigator.share) { navigator.share({ title: share.getAttribute('data-title'), url: url }).catch(function () {}); return; }
+      copy(share, url, box);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.copy-sha'), function (b) {
+    b.hidden = false;
+    var code = b.parentNode && b.parentNode.querySelector('.sha');
+    if (code && !code.title) code.title = b.getAttribute('data-sha') || '';
+    b.addEventListener('click', function () { copy(b, b.getAttribute('data-sha'), code); });
+  });
+})();

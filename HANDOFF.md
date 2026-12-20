@@ -1,16 +1,30 @@
 # DevOrbit · HANDOFF (cập nhật 20/12/2026)
 
+## Phase 45–62 · bản phát hành ngày 20/12/2026
+
+- Chủ trang đã yêu cầu commit, push và đăng [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/) với CV ẩn. Bản phát hành `site-2026-12-20T11-45-34-743Z-b66826` gồm 17 dự án. Chủ trang tự thử điện thoại, nhóm người mới để sau. [QA và số đo](dist/phase62/QA.md) · [Thử trên điện thoại](dist/phase62/THU-DIEN-THOAI.md) · [Kịch bản nhóm](planning/THEO-DOI-DEVORBIT.md).
+- [Preview máy tính](http://127.0.0.1:4574/DevOrbit/) chạy bằng `node ./dist/phase62/preview.mjs`. Cổng 4574 chỉ nghe loopback. Chỉ khi chủ trang muốn thử qua Wi-Fi riêng mới chạy `node ./dist/phase62/preview.mjs --phone` trên máy tính. Preview kiểm checksum, chỉ phục vụ nội dung website, tắt thống kê. Các tệp dist chỉ có trên máy này.
+- Artifact dùng cho preview local ở `dist/phase62/builds/site-2026-12-20T11-35-55-462Z-f01832`. Chạy `npm.cmd run ci` và `python -X utf8 tests/browser/portfolio_check.py ./dist/phase62/builds/site-2026-12-20T11-35-55-462Z-f01832/site`. Thay `PW_BROWSER` bằng `firefox` hoặc `webkit` để chạy ở engine khác. Các lần chạy tự động không phải dữ liệu khách thật.
+- CV đang ẩn theo yêu cầu của chủ trang. Giữ `SHOW_CV = false` trong `apps/api/public-site.js` đến khi được duyệt. Các PDF nháp ở ngoài thư mục website. Case study phân tích ba demo Labs. Dự án tuần nằm riêng, vị trí ghim Our Little Universe và PieWheel giữ nguyên. Lịch nội dung dùng giờ Việt Nam. Mốc thống kê dùng UTC. Đề xuất ở Nhật ký chỉ được gửi khi khách gửi email hoặc tự chia sẻ.
+- Nền ở hai theme tiếp tục vẽ khi cuộn, giảm nhịp khi không tương tác và dừng khi tab ẩn. Máy yếu giữ nền tĩnh. Kiểm tra `run_sky_scroll` trong `tests/browser/site_check.py`. Còn có độ trễ khi GPU dựng hình lần đầu trên Edge. Khi rà soát tiếp, thử ngay lần mở đầu trên điện thoại thật.
+- Để so sánh, bản cũ trước Phase 45 nằm trong `dist/sky-motion/builds/site-2026-12-20T08-36-26-516Z-4356c5`. Nếu cần chạy song song, dùng cổng khác.
+
+## Phase 39–44 · bản thử local ngày 20/12/2026
+
+- [Kết quả kiểm tra trước khi chỉnh nền sao](dist/phase44/QA.md) và [báo cáo gốc](dist/audit-008fdcc/REVIEW.html).
+- Dùng `npm.cmd run ci` cho bộ test chuẩn và `python -X utf8 tests/browser/portfolio_check.py ./dist/phase44/builds/site-2026-12-20T07-25-19-935Z-3af45d/site` cho bộ 17 dự án. Bộ sau đọc artifact tại máy, chặn mạng ngoài. Tệp trong dist chỉ có ở máy tạo bản dựng.
+- Xem lại dùng tùy chọn lịch sử cho tiến độ StudyOS. Nếu đổi thứ tự chủ đề hoặc từ trong bộ thẻ, tăng phiên bản dữ liệu ở labs.js và discovery.js. Kỷ lục tín hiệu có tùy chọn lưu riêng. Clip PieWheel quay thao tác trong Labs bằng scripts/record-discovery.py.
+- Chưa phát hành bản này. Khi chuẩn bị đăng, kiểm tra lại mã artifact, checksum và thư mục staging.
+
 ## Bản Pages ngày 20/12/2026 · 17 dự án
 
 - [Kế hoạch đã rà](planning/DANH-GIA-DEVORBIT-2026-12-20.md) và [cách theo dõi sau khi phát hành](planning/THEO-DOI-DEVORBIT.md). Mốc D0 bắt đầu khi có người dùng thử thật.
-- Bản dựng cho [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/) có mã `site-2026-12-20T03-55-45-052Z-2d9b15`. Xem trước bằng `node ./dist/artifacts/site-2026-12-20T03-55-45-052Z-2d9b15/preview.mjs 4572` rồi mở [trang thử](http://127.0.0.1:4572/DevOrbit/). Script kiểm checksum và bỏ thống kê khỏi preview.
-- Windows khóa thư mục live cũ. Đợt này dùng staging riêng tại `dist/olu-release-20261220/stage`. Bản trong `dist/staging` vẫn là bản trước. Khi phát hành tiếp, kiểm tra đúng mã artifact và thư mục đích trước khi push.
-- CI local đạt 379 test và 1.024 kiểm tra trình duyệt. Bản Pages đạt 958 kiểm tra smoke, 484 tệp khớp checksum. Bìa Our Little Universe mới có một JPG và năm WebP. Bằng chứng trong `dist/olu-release-20261220`, báo cáo trước khi thay bìa trong `dist/rollout-26/QA.md`. Thư mục dist chỉ có ở máy tạo bản dựng.
+- [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/) đã phát hành từ main `008fdcc`, nhánh gh-pages `001f1f0`, artifact `site-2026-12-20T06-00-09-831Z-e324f4`. [Bằng chứng phát hành](dist/phase38/PAGES.md) ghi nhận 385 test, 1.035 kiểm tra Edge, 1.004 mục smoke gồm link ngoài và 487 tệp khớp checksum. Staging khi đó là `dist/phase38/release-stage`.
 - Thư kem Our Little Universe đứng đầu, chỉ dùng ảnh đã ẩn danh và nội dung mẫu. Tiếp theo là PieWheel. Danh mục có CSS và JS riêng. Trang chi tiết dùng product.css. Gợi ý tìm kiếm, lời dẫn từng dự án và ví dụ minh họa trong apps/api/project-guides.js. Năm ảnh chia sẻ trong apps/public/share cần đi kèm mã nguồn.
 - Xem lại lưu tại trình duyệt. Tùy chọn lượt xem tách khỏi chia sẻ tương tác. Góp ý chỉ là bản nháp email. Chưa công bố CV, chưa có dữ liệu đo D7/D30 từ khách thật. Giữ riêng thông tin người dùng, không tự ý phát hành bản local.
 
 
-> **Báo cáo bàn giao cuối: `planning/QA-PHA7.md`** (Q01–Q20 20/20 PASS ở mức tự động/mô phỏng; chưa production-ready — xem §5; checklist 5 phút trên điện thoại ở §9 trước khi đăng Pages).
+> **Báo cáo lịch sử giai đoạn đầu, `planning/QA-PHA7.md`** (Q01–Q20 20/20 PASS ở mức tự động/mô phỏng; chưa production-ready — xem §5; checklist 5 phút trên điện thoại ở §9 trước khi đăng Pages).
 
 > Nguồn sự thật chi tiết theo từng mốc: `planning/STATUS.md`. File này chỉ tóm tắt để người/AI sau bắt nhịp nhanh.
 
@@ -70,7 +84,7 @@ Sửa nội dung sản phẩm qua API quản trị trên máy (`APP_MODE=local P
   - quét QR bằng điện thoại;
   - Safari thật;
   - trình đọc màn hình;
-  - cảnh báo SmartScreen khi chạy bản tải trên máy Windows khác (trang sản phẩm đã có hướng dẫn "More info → Run anyway").
+  - cảnh báo SmartScreen khi chạy bản tải trên máy Windows khác. Hướng dẫn bỏ qua cảnh báo thuộc bản cũ và đã gỡ khỏi nội dung công khai. Nếu không xác minh được tệp, hãy dừng lại.
 
 ## 5. Bước tiếp theo (chờ chủ dự án)
 

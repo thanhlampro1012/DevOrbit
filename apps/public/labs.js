@@ -17,6 +17,65 @@
   }
   function start(id) { milestone(id, 'start'); }
   function complete(id) { start(id); milestone(id, 'complete'); }
+  // Đổi ngày lúc 0 giờ và đổi thử thách vào thứ Hai, theo giờ Việt Nam.
+  const today = one('#today');
+  const active = Array.from(all('.lab-panel'), el => el.id);
+  let dayKey, weekKey, completed, currentGoal;
+  function calendar(now) {
+    const day = Math.floor((now + 7 * 3600000) / 86400000);
+    return { day, week:Math.floor((day - 4) / 7) }; // Ngày 5/1/1970 là thứ Hai.
+  }
+  const missions = {
+    'piewheel':w('Dùng menu vòng để đổi chữ trong một cử chỉ.', 'Change text with one radial menu gesture.'),
+    'happy-meal':w('Chọn một món vừa túi tiền bằng vòng quay.', 'Spin for a meal within budget.'),
+    'studyos':w('Nhớ đủ năm từ trong một bộ thẻ.', 'Master five words in a deck.'),
+    'signal':w('Hoàn thành năm lượt phản xạ để xem trung vị.', 'Finish five reaction rounds to see your median.')
+  };
+  let updateDaily;
+  let nextDayTimer;
+  function showMission() {
+    const link = one('#mission-link');
+    if (!link || !currentGoal) return;
+    const done = completed?.challenge === weekKey + '/' + currentGoal;
+    link.href = '#' + currentGoal;
+    link.textContent = done ? w('Thử lại','Play again') : w('Bắt đầu','Start');
+    one('#mission-description').textContent = missions[currentGoal];
+    one('#mission-status').textContent = done ? w('Đã hoàn thành tuần này', 'Completed this week') : '';
+  }
+  function renderCalendar(saved) {
+    if (!today) return;
+    const { day, week } = calendar(Date.now());
+    today.removeAttribute('aria-busy');
+    clearTimeout(nextDayTimer);
+    if (!document.hidden) {
+      nextDayTimer = setTimeout(() => renderCalendar(completed), (day + 1) * 86400000 - 7 * 3600000 - Date.now() + 50);
+    }
+    dayKey = day; weekKey = week;
+    currentGoal = active[week % active.length];
+    completed = saved || {};
+    showMission();
+    if (updateDaily) updateDaily();
+  }
+  function recordMission(kind, key) {
+    completed[kind] = key;
+    document.dispatchEvent(new CustomEvent('devorbit-mission', { detail:{ kind, key } }));
+  }
+  document.addEventListener('devorbit-calendar', e => renderCalendar(e.detail));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearTimeout(nextDayTimer);
+    else if (completed) renderCalendar(completed);
+  });
+  document.addEventListener('devorbit-lab', e => {
+    if (!completed) return;
+    if (calendar(Date.now()).day !== dayKey) renderCalendar(completed);
+    if (e.detail === currentGoal + '-complete') {
+      const key = weekKey + '/' + currentGoal;
+      if (completed.challenge !== key) {
+        recordMission('challenge', key);
+        showMission();
+      }
+    }
+  });
   const pad = one('.pie-pad');
   if (pad) {
     const out = one('#pie-out'), hub = one('.pie-hub'), commands = all('[data-command]', pad);
@@ -98,35 +157,28 @@
   }
   const flash = one('#flashcard');
   if (flash) {
-    const topics = [
-      [w('Phỏng vấn','Interviews'), ['strength','điểm mạnh'],['deadline','hạn chót'],['teamwork','làm việc nhóm'],['feedback','phản hồi'],['challenge','thử thách']],
-      [w('Du lịch','Travel'), ['fare','giá vé'],['departure','khởi hành'],['luggage','hành lý'],['platform','sân ga'],['itinerary','lịch trình']],
-      [w('Học tập','Studying'), ['review','ôn tập'],['assignment','bài tập'],['progress','tiến bộ'],['recall','nhớ lại'],['focus','tập trung']],
-      [w('Vũ trụ','Space'), ['orbit','quỹ đạo'],['gravity','trọng lực'],['galaxy','thiên hà'],['comet','sao chổi'],['planet','hành tinh']],
-      [w('Nấu ăn','Cooking'), ['recipe','công thức'],['chop','thái nhỏ'],['steam','hấp'],['seasoning','gia vị'],['portion','khẩu phần']],
-      [w('Âm nhạc','Music'), ['rhythm','nhịp điệu'],['melody','giai điệu'],['chorus','điệp khúc'],['lyrics','lời bài hát'],['rehearsal','buổi diễn tập']],
-      [w('Thành phố','City life'), ['crosswalk','vạch qua đường'],['traffic','giao thông'],['subway','tàu điện ngầm'],['alley','ngõ nhỏ'],['commute','đi làm hằng ngày']],
-      [w('Thiên nhiên','Nature'), ['stream','dòng suối'],['valley','thung lũng'],['waterfall','thác nước'],['breeze','gió nhẹ'],['sunrise','bình minh']]
+    const cards = [
+      [['strength','điểm mạnh'],['deadline','hạn chót'],['teamwork','làm việc nhóm'],['feedback','phản hồi'],['challenge','thử thách']],
+      [['fare','giá vé'],['departure','khởi hành'],['luggage','hành lý'],['platform','sân ga'],['itinerary','lịch trình']],
+      [['review','ôn tập'],['assignment','bài tập'],['progress','tiến bộ'],['recall','nhớ lại'],['focus','tập trung']],
+      [['orbit','quỹ đạo'],['gravity','trọng lực'],['galaxy','thiên hà'],['comet','sao chổi'],['planet','hành tinh']],
+      [['recipe','công thức'],['chop','thái nhỏ'],['steam','hấp'],['seasoning','gia vị'],['portion','khẩu phần']],
+      [['rhythm','nhịp điệu'],['melody','giai điệu'],['chorus','điệp khúc'],['lyrics','lời bài hát'],['rehearsal','buổi diễn tập']],
+      [['crosswalk','vạch qua đường'],['traffic','giao thông'],['subway','tàu điện ngầm'],['alley','ngõ nhỏ'],['commute','đi làm hằng ngày']],
+      [['stream','dòng suối'],['valley','thung lũng'],['waterfall','thác nước'],['breeze','gió nhẹ'],['sunrise','bình minh']]
     ];
-    // Mốc thứ Hai tại Việt Nam. Dùng chung tuần cho cả hai ngôn ngữ.
-    const monday = Date.UTC(2026, 11, 13, 17), span = 604800000;
-    const week = Math.floor((Date.now() - monday) / span);
     const topic = one('#deck-topic'), result = one('#deck-out'), restart = one('#restart-deck');
-    const next = new Date(monday + (week + 1) * span + 7 * 3600000);
-    const day = next.toLocaleDateString(w('vi-VN','en-GB'), { timeZone:'UTC', day:'numeric', month:'short' });
-    const topicIndex = i => ((week + i) % topics.length + topics.length) % topics.length;
-    for (let i = 0; i < topics.length; i++) {
-      const k = topicIndex(-i);
-      const opt = element('option', '', (i ? '' : w('Tuần này · ', 'This week · ')) + topics[k][0]);
-      opt.value = k;
-      topic.append(opt);
-    }
+    const next = element('small', 'deck-next', '');
+    result.after(next);
     const challenge = element('p', 'deck-challenge', w('Thử nhớ 4/5 từ ngay lượt đầu', 'Recall 4 of 5 words on your first try'));
     topic.closest('label').before(challenge);
-    result.after(element('small', 'deck-next', w('Bộ kế tiếp · ', 'Next deck · ') + topics[topicIndex(1)][0] + ' · ' + day + w(' (giờ Việt Nam)', ' (Vietnam time)')));
     flash.setAttribute('aria-describedby', 'deck-out');
     const missed = new Set();
-    let queue, flipped, total;
+    let queue, flipped, total, started;
+    function save() {
+      const detail = queue.length ? { v:1, topic:Number(topic.value), week:started, queue:[...queue], missed:[...missed], flipped } : null;
+      document.dispatchEvent(new CustomEvent('devorbit-progress', { detail }));
+    }
     const render = () => {
       one('#deck-count').textContent = (total - queue.length) + ' / ' + total + w(' đã nhớ', ' mastered');
       one('.deck-status progress').value = total - queue.length;
@@ -134,30 +186,86 @@
       flash.hidden = !queue.length;
       all('[data-rate]').forEach(el => { el.disabled = !flipped; el.hidden = !queue.length; });
       if (queue.length) {
-        flash.textContent = queue[0][Number(flipped !== english)];
+        flash.textContent = cards[topic.value][queue[0]][Number(flipped !== english)];
         result.value = flipped ? w('Bạn nhớ từ này chưa?', 'Did you remember?') : w('Bấm vào thẻ để lật', 'Tap to flip');
         return;
       }
       const firstTry = total - missed.size;
       const lead = firstTry >= 4 ? w('Đạt thử thách!', 'Challenge complete!') : w('Hoàn thành bộ thẻ!', 'Deck finished!');
       result.value = lead + ' ' + firstTry + '/' + total + w(' từ đúng ngay lần đầu.', ' correct on the first try.')
-        + (missed.size ? w(' Ôn thêm · ', ' Review · ') + [...missed].join(', ') : '');
+        + (missed.size ? w(' Ôn thêm · ', ' Review · ') + [...missed].map(i => cards[topic.value][i][Number(english)]).join(', ') : '');
       complete('studyos');
     };
-    const reset = () => {
-      queue = topics[topic.value].slice(1);
-      total = queue.length;
-      missed.clear(); flipped = false; render();
+    // Xem lại chỉ giữ mã thẻ. Mỗi lần mở, lấy nội dung theo ngôn ngữ hiện tại.
+    let currentWeek;
+    function reset(deck) {
+      started = deck?.week ?? currentWeek;
+      total = cards[topic.value].length;
+      queue = deck ? [...deck.queue] : cards[topic.value].map((_, i) => i);
+      missed.clear();
+      deck?.missed.forEach(i => missed.add(i));
+      flipped = !!deck?.flipped;
+      render();
+    }
+    // Tận dụng 40 thẻ, mỗi ngày một từ và hai phương án nhiễu khác nhau.
+    const dailyWords = cards.flat();
+    const answers = one('#daily-choices');
+    answers.addEventListener('click', () => start('daily'), { once:true, capture:true });
+    updateDaily = () => {
+      const index = dayKey % dailyWords.length;
+      const [word, meaning] = dailyWords[index];
+      const done = completed.daily === dayKey;
+      one('#daily-word').textContent = english ? meaning : word;
+      const result = one('#daily-result');
+      result.textContent = done ? word + ' · ' + meaning + w(' · Hẹn bạn ngày mai!', ' · See you tomorrow!') : '';
+      answers.replaceChildren();
+      const choices = [index, (index + 9) % dailyWords.length, (index + 23) % dailyWords.length];
+      for (let i = 0; i < choices.length; i++) {
+        const id = choices[(i + dayKey) % choices.length];
+        const b = element('button', 'st-pill', dailyWords[id][english ? 0 : 1]);
+        b.type = 'button';
+        b.lang = english ? 'en' : 'vi';
+        b.disabled = done;
+        if (done && index === id) b.classList.add('correct');
+        b.onclick = () => {
+          if (calendar(Date.now()).day !== dayKey) { renderCalendar(completed); return; }
+          if (id !== index) {
+            result.textContent = w('Chưa đúng, thử lại nhé.', 'Try another meaning.');
+            b.disabled = true;
+            answers.querySelector('button:enabled')?.focus({preventScroll:true});
+            return;
+          }
+          recordMission('daily', dayKey);
+          updateDaily();
+          result.focus({preventScroll:true});
+        };
+        answers.append(b);
+      }
     };
-    topic.onchange = reset;
-    restart.onclick = () => { reset(); flash.focus(); };
-    flash.onclick = () => { start('studyos'); flipped = !flipped; render(); };
+    document.addEventListener('devorbit-study', e => {
+      const { topics, week, day, deck } = e.detail;
+      currentWeek = week;
+      const index = i => ((week + i) % topics.length + topics.length) % topics.length;
+      topic.replaceChildren();
+      for (let i = 0; i < topics.length; i++) {
+        const k = index(-i);
+        const opt = element('option', '', (i ? '' : w('Tuần này · ', 'This week · ')) + topics[k]);
+        opt.value = k;
+        topic.append(opt);
+      }
+      if (deck) topic.value = deck.topic;
+      next.textContent = w('Bộ kế tiếp · ', 'Next deck · ') + topics[index(1)] + ' · ' + day + w(' (giờ Việt Nam)', ' (Vietnam time)');
+      reset(deck);
+    });
+    topic.onchange = () => { reset(); save(); };
+    restart.onclick = () => { reset(); save(); flash.focus(); };
+    flash.onclick = () => { start('studyos'); flipped = !flipped; render(); save(); };
     all('[data-rate]').forEach(el => { el.onclick = () => {
+      if (!flipped || !queue.length) return;
       const card = queue.shift();
-      if (el.dataset.rate === '0') { missed.add(card[Number(english)]); queue.push(card); }
-      flipped = false; render(); (queue.length ? flash : restart).focus();
+      if (el.dataset.rate === '0') { missed.add(card); queue.push(card); }
+      flipped = false; render(); save(); (queue.length ? flash : restart).focus();
     }; });
-    reset();
   }
   const signal = one('#signal-start'), score = one('#signal-out');
   const rounds = one('#rounds'), remember = one('#remember-score'), best = one('#best-score');
@@ -171,26 +279,41 @@
     best.hidden = !record;
     best.textContent = w('Trung vị tốt nhất · ', 'Best median · ') + record + ' ms';
   }
-  function saveRecord() {
+  function syncRecord(action, median = 0) {
     try {
-      if (remember.checked) localStorage.setItem(storageKey, String(record));
-      else localStorage.removeItem(storageKey);
+      const stored = localStorage.getItem(storageKey);
+      const value = Number(stored);
+      record = Number.isSafeInteger(value) && value > 0 ? value : 0;
+      if (action === 'clear') {
+        localStorage.removeItem(storageKey);
+        record = 0;
+      } else if (action === 'enable' && stored === null) {
+        localStorage.setItem(storageKey, '0');
+      } else if (stored !== null && median > 0 && (!record || median < record)) {
+        // Tab khác có thể đã lập kỷ lục hoặc tắt lưu trong lúc chơi.
+        record = median;
+        localStorage.setItem(storageKey, String(record));
+      }
+      remember.checked = action === 'enable' || (action !== 'clear' && stored !== null);
+      showBest();
     } catch {
-      remember.checked = false;
+      remember.disabled = true; remember.checked = false;
       best.hidden = false;
       best.textContent = w('Máy này không lưu được kỷ lục.', 'Storage unavailable on this device.');
     }
   }
-  try {
-    const stored = localStorage.getItem(storageKey);
-    remember.checked = stored !== null;
-    record = Number(stored) > 0 ? Number(stored) : 0;
-  } catch { remember.disabled = true; }
-  remember.onchange = () => {
-    if (!remember.checked) record = 0;
-    showBest(); saveRecord();
-  };
-  showBest();
+  function submitRecord(median) {
+    if (!remember.checked) return;
+    const save = () => syncRecord('score', median);
+    if (navigator.locks) navigator.locks.request(storageKey, save).catch(save);
+    else save();
+  }
+  remember.onchange = () => syncRecord(remember.checked ? 'enable' : 'clear');
+  syncRecord();
+  window.addEventListener('pageshow', () => syncRecord());
+  window.addEventListener('storage', e => {
+    if (e.key === storageKey || e.key === null) syncRecord();
+  });
   function stopSignal(message) {
     clearTimeout(timer); timer = 0; litAt = 0; score.value = message;
     signal.classList.remove('lit', 'waiting'); signal.textContent = w('Thử lại','Retry');
@@ -202,8 +325,7 @@
       rounds.textContent = samples.length + '/5 · ' + samples.join(' · ') + ' ms';
       if (samples.length < 5) return stopSignal(elapsed + ' ms');
       const median = [...samples].sort((a,b) => a-b)[2];
-      const improved = !record || median < record;
-      if (remember.checked && improved) { record = median; showBest(); saveRecord(); }
+      submitRecord(median);
       complete('signal');
       waves?.classList.add('complete');
       return stopSignal(w('Trung vị · ', 'Median · ') + median + ' ms');
@@ -228,13 +350,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancelRound(); });
   function clearScores() {
     samples.length = 0; rounds.textContent = ''; remember.checked = false;
-    record = 0; stopSignal(''); showBest(); saveRecord();
+    stopSignal(''); syncRecord('clear');
   }
   one('#reset-signal').onclick = clearScores;
   document.addEventListener('devorbit-clear', clearScores);
-  window.addEventListener('storage', e => {
-    if (e.key === storageKey && e.newValue === null) {
-      remember.checked = false; record = 0; showBest();
-    }
-  });
 })();

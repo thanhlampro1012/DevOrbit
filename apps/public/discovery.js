@@ -35,6 +35,26 @@
   ]);
   const labs = one('.site-nav a[href$="/labs/"]')?.href;
   const isDemo = id => ['piewheel', 'studyos', 'happy-meal'].includes(id);
+  // ID của chủ đề và thẻ là vị trí trong bộ v1. Tăng v nếu đổi thứ tự.
+  const topics = [w('Phỏng vấn','Interviews'), w('Du lịch','Travel'), w('Học tập','Studying'), w('Vũ trụ','Space'),
+    w('Nấu ăn','Cooking'), w('Âm nhạc','Music'), w('Thành phố','City life'), w('Thiên nhiên','Nature')];
+  const monday = Date.UTC(2026, 11, 13, 17), span = 604800000; // Thứ Hai lúc 0 giờ ở Việt Nam.
+  const week = () => Math.floor((Date.now() - monday) / span);
+  function nextDeck() {
+    const next = new Date(monday + (week() + 1) * span + 7 * 3600000);
+    return next.toLocaleDateString(w('vi-VN','en-GB'), { timeZone:'UTC', day:'numeric', month:'short' });
+  }
+  function validDeck(d) {
+    const cards = a => Array.isArray(a) && a.length <= 5 && a.length === new Set(a).size
+      && a.every(id => Number.isInteger(id) && id >= 0 && id < 5);
+    if (!ids.has('studyos') || d?.v !== 1 || !Number.isInteger(d.week) || !Number.isInteger(d.topic)
+      || !topics[d.topic] || !cards(d.queue) || !d.queue.length || !cards(d.missed)) return;
+    return { v:1, week:d.week, topic:d.topic, queue:d.queue, missed:d.missed, flipped:d.flipped === true };
+  }
+  function deckLabel() {
+    const n = state.deck.queue.length;
+    return topics[state.deck.topic] + w(' · còn ' + n + ' từ', ' · ' + n + (n === 1 ? ' card left' : ' cards left'));
+  }
   let durable = true, snapshot = null;
   function load() {
     let data;
@@ -52,6 +72,10 @@
       if (sections.has(section) && (section !== 'labs' || isDemo(id))) positions[id] = section;
     }
     return { saved: valid(data.saved), recent, positions, history,
+      daily: history && Number.isInteger(data.daily) ? data.daily : undefined,
+      challenge: history && typeof data.challenge === 'string' && /^-?\d+\/(piewheel|studyos|happy-meal|signal)$/.test(data.challenge) ? data.challenge : undefined,
+      nominee: ids.has(data.nominee) ? data.nominee : '',
+      deck: recent.includes('studyos') ? validDeck(data.deck) : undefined,
       read: keys.filter(k => read.has(k)), vote: typeof data.vote === 'string' ? data.vote : '',
       stats: data.stats === true, start: data.start, last: data.last };
   }
@@ -85,14 +109,18 @@
     if (state.recent[0] === id && state.positions[id] === section) return;
     if (state.recent[0] !== id) {
       state.recent = [id, ...state.recent.filter(item => item !== id)];
-      if (state.recent.length > 8) delete state.positions[state.recent.pop()];
+      if (state.recent.length > 8) {
+        const oldest = state.recent.pop();
+        delete state.positions[oldest];
+        if (oldest === 'studyos') delete state.deck;
+      }
     }
     if (section) state.positions[id] = section;
     else delete state.positions[id];
     persist();
   }
   function continuation(p) {
-    const section = state.positions[p.id];
+    const section = p.id === 'studyos' && state.deck ? 'labs' : state.positions[p.id];
     if (section === 'labs') return labs ? labs + '#' + p.id : p.u;
     return p.u + (section ? '#' + section : '');
   }
@@ -127,12 +155,40 @@
 
   const lib = one('.library');
   const grid = one('.lab-grid');
+  function restoreDeck() {
+    if (grid) document.dispatchEvent(new CustomEvent('devorbit-study', {
+      detail:{ topics, week:week(), day:nextDeck(), deck:state.deck }
+    }));
+  }
+  function refreshCalendar() {
+    document.dispatchEvent(new CustomEvent('devorbit-calendar', { detail:{ daily:state.daily, challenge:state.challenge } }));
+  }
   if (grid) {
+    restoreDeck();
+    refreshCalendar();
+    document.addEventListener('devorbit-mission', e => {
+      const { kind, key } = e.detail;
+      if (kind !== 'daily' && kind !== 'challenge') return;
+      if (state.history) { state[kind] = key; persist(); }
+      if (events.has(kind + '-complete')) return;
+      events.add(kind + '-complete');
+      metric(kind + '-complete');
+    });
+    document.addEventListener('devorbit-progress', e => {
+      if (!state.history || !ids.has('studyos')) return;
+      state.deck = validDeck(e.detail);
+      remember('studyos', 'labs');
+      persist();
+    });
     const events = new Set();
     grid.addEventListener('click', () => metric('playground'), { once: true });
     document.addEventListener('devorbit-lab', e => {
-      const match = /^(piewheel|happy-meal|studyos|signal)-(start|complete)$/.exec(e.detail);
+      const match = /^(piewheel|happy-meal|studyos|signal|daily)-(start|complete)$/.exec(e.detail);
       if (!match) return;
+      if (match[1] === 'daily') {
+        if (match[2] === 'start') metric('daily-start');
+        return;
+      }
       const p = ids.get(match[1]);
       if (p && isDemo(p.id)) remember(p.id, 'labs');
       // Ghi nhớ lần thử gần nhất, nhưng chỉ đếm một lần cho mỗi hoạt động.
@@ -275,7 +331,7 @@
       const a = make('a', '', p.n);
       const pending = counts.get(p) || 0;
       const action = sections.get(state.positions[p.id]);
-      const info = action ? w('Tiếp tục · ', 'Resume · ') + action : p.pf;
+      const info = p.id === 'studyos' && state.deck ? deckLabel() : action ? w('Mở lại · ', 'Reopen · ') + action : p.pf;
       a.append(make('small', '', key ? (label || p.st) : info + (pending ? ' · ' + pending + w(' tin mới',' new') : '')));
       a.href = key ? p.u + '#release-' + entry.i : continuation(p);
       if (p.thumb) {
@@ -303,6 +359,32 @@
     one('#stats-pref', lib).checked = !!state.stats && !blocked;
     if (!durable) one('.lib-status', lib).textContent = w('Không thể lưu lâu dài trên trình duyệt này.', 'Storage is unavailable. Changes are temporary.');
   }
+  // Dùng chung danh sách chưa đọc với Tin mới. Chỉ thay phần gợi ý khi có tin liên quan.
+  const picks = one('.cl-page .release-picks');
+  const originalPicks = picks && Array.from(picks.childNodes);
+  function updatePicks(news) {
+    if (!picks || (!news.length && picks.firstChild === originalPicks[0])) return;
+    const shown = new Set(), rows = make('ul');
+    const links = new Map(all('.cl-name').map(a => [a.href, a]));
+    for (const { p, i, label } of news) {
+      if (shown.has(p.id)) continue;
+      const release = links.get(p.u + '#release-' + i);
+      const action = release?.closest('.cl-body').querySelector('.cl-try');
+      if (!action) continue;
+      shown.add(p.id);
+      const row = make('li'), link = make('a');
+      link.href = action.href;
+      link.append(make('strong', '', p.n), make('small', '', label), make('span', '', action.textContent));
+      row.append(link); rows.append(row);
+      if (shown.size === 3) break;
+    }
+    if (!shown.size) {
+      if (picks.firstChild !== originalPicks[0]) picks.replaceChildren(...originalPicks);
+      return;
+    }
+    picks.replaceChildren(make('h2', '', w('Có gì mới với dự án của bạn?', 'What’s new in your saved projects?')), rows,
+      button(w('Xem tin mới', 'View updates') + ' →', () => openLibrary('new'), 'news-open'));
+  }
   function refresh() {
     if (!lib) return;
     one('.lib-status', lib).textContent = '';
@@ -310,17 +392,24 @@
       const p = ids.get(el.dataset.product);
       if (p && !lib.contains(el) && el.getAttribute('aria-pressed') !== String(isSaved(p))) decorate(el, p);
     });
-    const latest = unread().reduce((last, r) => isSaved(r.p) && (!last || r.date > last.date) ? r : last, null);
+    const updates = unread().filter(r => isSaved(r.p)).sort((a, b) => b.date.localeCompare(a.date));
+    const latest = updates[0];
+    updatePicks(updates);
     one('.lib-open').classList.toggle('has-news', !!latest);
     const slot = one('.return-slot');
     if (slot) {
       slot.replaceChildren();
-      if (latest) {
+      if (state.deck && labs) {
+        const a = make('a', 'latest-link study-link');
+        a.href = labs + '#studyos';
+        a.append(make('strong', '', deckLabel()), make('span', '', w('Học tiếp', 'Resume') + ' →'));
+        slot.append(a, make('small', 'next-deck', w('Bộ mới ngày ', 'Next deck on ') + nextDeck()));
+      } else if (latest) {
         const label = latest.p.n + w(' có cập nhật mới', ' has an update');
         slot.append(button(label + ' →', () => openLibrary('new'), 'news-open'));
       } else if (state.history && state.recent.length) {
         const p = ids.get(state.recent[0]);
-        const a = make('a', 'latest-link', w('Tiếp tục với ', 'Continue with ') + p.n + ' →');
+        const a = make('a', 'latest-link', w('Mở lại ', 'Reopen ') + p.n + ' →');
         a.href = continuation(p); slot.append(a);
       }
     }
@@ -346,7 +435,11 @@
     const clearHistory = one('[data-clear-history]', lib), question = one('p', confirm);
     const fullQuestion = question.textContent;
     let historyOnly;
-    function forgetHistory() { state.recent = []; state.positions = {}; }
+    function forgetHistory() {
+      state.recent = []; state.positions = {};
+      delete state.deck; delete state.challenge; delete state.daily;
+      restoreDeck(); refreshCalendar();
+    }
     one('#history-pref', lib).onchange = e => {
       confirm.hidden = true;
       state.history = e.target.checked;
@@ -367,7 +460,7 @@
     clear.onclick = clearHistory.onclick = e => {
       historyOnly = e.currentTarget === clearHistory;
       question.textContent = historyOnly
-        ? w('Xóa lịch sử xem và vị trí đọc? Dự án đã lưu và kỷ lục Labs vẫn được giữ.', 'Clear viewing history and reading positions? Saved projects and Labs scores will stay.')
+        ? w('Xóa lịch sử xem, vị trí đọc và tiến độ học? Dự án đã lưu và kỷ lục Labs vẫn được giữ.', 'Clear viewing history, reading positions and study progress? Saved projects and Labs scores will stay.')
         : fullQuestion;
       confirm.hidden = false;
       one('[data-cancel-clear]', lib).focus();
@@ -384,7 +477,7 @@
       clear.focus();
       try { localStorage.removeItem('devorbit.signal.v1'); } catch { durable = false; }
       document.dispatchEvent(new Event('devorbit-clear'));
-      state = initial(); state.history = false; persist(); refresh();
+      state = initial(); state.history = false; restoreDeck(); refreshCalendar(); persist(); refresh();
       syncVote();
       if (durable) one('.lib-status', lib).textContent = w('Đã xóa mục đã lưu, lịch sử và tùy chọn.', 'Saved items, history and preferences cleared.');
     };
@@ -404,51 +497,47 @@
     revealRelease();
     window.addEventListener('hashchange', revealRelease);
     refresh();
-    function sync() { if (durable) { state = load(); refresh(); syncVote(); } }
-    window.addEventListener('storage', e => { if (e.key === storageKey || e.key === 'devorbit.noViews') sync(); });
+    function sync() {
+      if (!durable) return;
+      const previous = state;
+      state = load();
+      if (grid && (JSON.stringify(previous.deck) !== JSON.stringify(state.deck) || previous.history !== state.history)) restoreDeck();
+      if (grid && (previous.daily !== state.daily || previous.challenge !== state.challenge || previous.history !== state.history)) refreshCalendar();
+      refresh(); syncVote();
+    }
+    window.addEventListener('storage', e => { if (!e.key || e.key === storageKey || e.key === 'devorbit.noViews') sync(); });
     window.addEventListener('pageshow', e => { if (e.persisted) sync(); });
   }
 
+  let syncVote = () => {};
   const feedback = one('.feedback');
-  function syncVote() {
-    if (!feedback) return;
-    all('[name="idea"]', feedback).forEach(el => { el.checked = el.value === state.vote; });
-    one('[role="status"]', feedback).textContent = '';
-    const draft = one('[data-feedback]', feedback);
-    if (draft) draft.href = draft.dataset.feedback;
-  }
   if (feedback) {
-    if (location.hash === '#vote') feedback.open = true;
-    window.addEventListener('hashchange', () => { if (location.hash === '#vote') feedback.open = true; });
-    const mail = one('[data-feedback]', feedback);
-    const status = one('[role="status"]', feedback);
-    const message = () => {
-      const choice = one('input:checked + span', feedback);
-      return [choice && 'DevOrbit Labs · ' + choice.textContent, one('textarea', feedback).value.trim()].filter(Boolean).join('\n\n');
-    };
-    one('.feedback-input', feedback).hidden = false;
-    syncVote();
-    one('textarea', feedback).oninput = () => { status.textContent = ''; };
-    all('input', feedback).forEach(el => {
-      el.onchange = () => {
-        state.vote = el.value; persist();
-        status.textContent = mail ? w('Đã chọn trên máy này. Mở email và nhấn Gửi để Lâm nhận được.', 'Saved on this device. Open your email app and press Send to share it.') : w('Đã chọn. Sao chép để chia sẻ.', 'Selected. Copy to share.');
-      };
-    });
-    if (mail) mail.onclick = () => {
-      mail.href = mail.dataset.feedback + '?subject=DevOrbit%20Labs&body=' + encodeURIComponent(message());
-      metric('feedback-draft');
-    };
-    const copy = one('[data-copy-vote]', feedback);
-    copy.hidden = false;
-    copy.onclick = async () => {
-      const text = message();
-      if (!text) { status.textContent = w('Chọn ý tưởng hoặc viết góp ý.', 'Pick an idea or enter feedback.'); return; }
-      try {
-        await navigator.clipboard.writeText(text);
-        status.textContent = w('Đã sao chép.', 'Copied.');
-      } catch { status.textContent = text; }
-    };
+    import(one('#updates-module').href).then(m => {
+      syncVote = m.enableFeedback({
+        feedback, one, all, w, metric, read: () => state,
+        change: (vote, nominee) => {
+          state.vote = vote; state.nominee = ids.has(nominee) ? nominee : '';
+          persist();
+          return durable;
+        }
+      });
+    }, () => {});
+  }
+
+  // Đổi mỗi tuần theo giờ Việt Nam, giữ nguyên hai vị trí chủ trang đã ghim.
+  const spotlight = one('.spotlight');
+  if (spotlight) {
+    const pins = new Set(all('.feature h3 a').map(a => a.href));
+    const available = products.filter(p => !pins.has(p.u));
+    if (available.length) {
+      const p = available[((week() % available.length) + available.length) % available.length];
+      const card = all('.grid.bento h3 a').find(a => a.href === p.u)?.closest('.card');
+      const target = make('a', '', p.n + ' →');
+      target.href = p.u;
+      spotlight.append(target);
+      if (card) spotlight.append(make('span', '', one('.card-sum', card).textContent));
+      spotlight.hidden = false;
+    }
   }
 
   const links = one('.catalog-links');
@@ -462,87 +551,20 @@
       choice.click();
       metric('surprise');
     });
-    links.hidden = false;
     links.append(random);
-    const empty = one('.catalog .empty') || one('.grid.bento + .empty');
-    if (empty) {
-      const update = () => { random.hidden = !empty.hidden; };
-      update();
-      new MutationObserver(update).observe(empty, { attributes: true, attributeFilter: ['hidden'] });
-    }
+    links.hidden = all('.grid.bento > .card:not([hidden]) .quick-open').length < 2;
   }
 
   const universe = one('.universe');
   if (universe) {
-    const pick = one('#star-pick'), map = one('.star-map'), stage = one('.star-stage');
-    const viewport = make('div', 'map-window');
-    stage.insertBefore(viewport, map); viewport.append(map);
-    const tools = make('div', 'map-buttons');
-    stage.append(tools);
-    let zoom = 1, x = 0, y = 0, drag = null, tour = 0;
-    function redraw() {
-      const bound = Math.max(0, map.offsetWidth * (zoom - 1) / 2);
-      x = Math.max(-bound, Math.min(x, bound)); y = Math.max(-bound, Math.min(y, bound));
-      map.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')';
-      viewport.classList.toggle('zoomed', zoom > 1);
-    }
-    const changeZoom = delta => { zoom = Math.max(1, Math.min(2.5, zoom + delta)); redraw(); };
-    function choose(i) { pick.selectedIndex = i; pick.dispatchEvent(new Event('change')); }
-    function endTour() {
-      clearInterval(tour); tour = 0;
-      tourBtn.textContent = w('Tham quan','Tour');
-      tourBtn.setAttribute('aria-pressed', 'false');
-    }
-    const tourBtn = button(w('Tham quan','Tour'), () => {
-      if (tour) return endTour();
-      changeZoom(-2);
-      tourBtn.setAttribute('aria-pressed','true');
-      tourBtn.textContent = w('Dừng', 'Stop');
-      tour = setInterval(() => choose((pick.selectedIndex + 1) % pick.length), 5000);
-    });
-    const smaller = button('−', () => changeZoom(-.5)), larger = button('+', () => changeZoom(.5));
-    smaller.setAttribute('aria-label',w('Thu nhỏ', 'Zoom out')); larger.setAttribute('aria-label',w('Phóng to', 'Zoom in'));
-    tools.append(smaller, larger, button(w('Đặt lại','Reset'), () => changeZoom(-2)),
-      button(w('Ngẫu nhiên','Random'), () => {
-        endTour(); changeZoom(-2);
-        choose((pick.selectedIndex + 1 + Math.floor(Math.random() * Math.max(1, pick.length - 1))) % pick.length);
-      }), tourBtn);
-    viewport.onpointerdown = e => {
-      if (zoom <= 1 || e.target.closest('button')) return;
-      drag = [e.clientX - x, e.clientY - y]; viewport.setPointerCapture(e.pointerId);
+    const trigger = one('.universe-open');
+    const enableMap = async () => {
+      try {
+        const m = await import(universe.dataset.tools);
+        m.initMap({ universe, one, all, make, button, w, byUrl, unread, pageDay,
+          visited: id => state.recent.includes(id) });
+      } catch { trigger.addEventListener('click', enableMap, { once:true }); }
     };
-    viewport.onpointermove = e => { if (drag) { x = e.clientX - drag[0]; y = e.clientY - drag[1]; redraw(); } };
-    viewport.onlostpointercapture = () => { drag = null; };
-    viewport.addEventListener('focusin', () => changeZoom(-2));
-    pick.addEventListener('change', e => { if (e.isTrusted) { endTour(); changeZoom(-2); } });
-    viewport.addEventListener('click', endTour);
-    universe.addEventListener('close', () => { endTour(); changeZoom(-2); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) endTour(); });
-    const panel = one('.star-panel');
-    const triggers = new Map();
-    for (const b of all('.card .quick-open')) {
-      const href = one('h3 a', b.closest('.card'))?.href;
-      if (href && !triggers.has(href)) triggers.set(href, b);
-    }
-    const show = button(w('Xem nhanh','Quick view'), () => {
-      const trigger = triggers.get(pick.value);
-      if (trigger) { endTour(); trigger.click(); }
-    });
-    panel.append(show);
-    const decorateMap = () => {
-      const recent = new Set(unread().map(r => r.p));
-      all('.star-node', map).forEach((node,i) => {
-        const p = byUrl.get(pick.options[i].value);
-        if (!p) return;
-        node.classList.toggle('visited', state.recent.includes(p.id));
-        const age = pageDay() - Date.parse(p.updates[0]?.[0].split('/')[1]) / 86400000;
-        node.classList.toggle('fresh', (age >= 0 && age < 14) || recent.has(p));
-        node.classList.toggle('ringed', i % 3 === 1);
-      });
-      show.hidden = !triggers.has(pick.value);
-    };
-    one('.universe-open').addEventListener('click', () => requestAnimationFrame(decorateMap));
-    pick.addEventListener('change', decorateMap);
-    viewport.addEventListener('click', decorateMap);
+    trigger.addEventListener('click', enableMap, { once:true });
   }
 })();

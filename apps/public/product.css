@@ -1,3 +1,58 @@
+/* ---------- Trang chi tiết: nền là chính ảnh bìa, phóng lớn + làm mờ như poster phim ---------- */
+.product { position:relative; isolation:isolate; }
+.backdrop { position:absolute; z-index:-1; top:-120px; left:50%; width:100vw; translate:-50% 0; height:min(115vh,1050px);
+  overflow:hidden; pointer-events:none; -webkit-mask-image:linear-gradient(#000 35%, transparent); mask-image:linear-gradient(#000 35%, transparent); }
+.backdrop img { width:100%; height:100%; object-fit:cover; filter:blur(22px) saturate(1.3); opacity:.58; transform:scale(1.12); }
+.backdrop::after { content:""; position:absolute; inset:0; background:radial-gradient(70% 55% at 70% 10%, rgba(var(--tone),.28), transparent 70%), linear-gradient(transparent 60%, var(--bg)); }
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop img { animation:bdIn .7s var(--ease-out) both; }
+}
+@keyframes bdIn { from { opacity:0; transform:scale(1.18); } }
+
+/* Sản phẩm tiếp theo + link về sản phẩm trước */
+
+/* Gợi ý phím tắt: chỉ khi có JS (phím chạy được) và có bàn phím/chuột */
+.kbd { display:none; }
+@media (hover:hover) and (pointer:fine) {
+  html.kbd-js .kbd { display:inline-grid; place-items:center; min-width:1.6em; height:1.6em; margin-left:6px; padding:0 .35em; border-radius:6px;
+    border:1px solid var(--glass-edge); background:rgba(255,255,255,.06); color:var(--fg-strong); font:600 .8rem/1 ui-monospace,SFMono-Regular,Consolas,monospace; }
+}
+
+/* Trước / tiếp theo: hai thẻ nhỏ cạnh nhau thay cho thẻ lớn trống chữ */
+.pn { display:grid; gap:12px; margin:40px 0 0; }
+@media (min-width:640px) { .pn { grid-template-columns:1fr 1fr; } .pn-next { grid-column:2; text-align:right; flex-direction:row-reverse; } }
+.pn a { display:flex; align-items:center; gap:14px; min-height:44px; padding:10px; border-radius:16px; text-decoration:none; color:var(--fg-strong);
+  background:rgba(45,51,59,.55); box-shadow:0 0 0 1px rgba(205,217,229,.1); transition:box-shadow .3s var(--ease-out), transform .3s var(--ease-out); }
+.pn a:hover { box-shadow:0 0 0 1px rgba(var(--tone),.6), 0 18px 40px -20px rgba(var(--tone),.7); transform:translateY(-2px); }
+.pn a:focus-visible { outline:2px solid var(--link); outline-offset:3px; }
+.pn img { width:120px; aspect-ratio:16/9; object-fit:cover; border-radius:10px; flex:none; }
+.pn span { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.pn small { color:var(--muted); font:600 .8rem/1.3 ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace; }
+.pn b { font-size:1.05rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (prefers-reduced-motion:reduce) { .pn a, .pn a:hover { transition:none; transform:none; } }
+
+/* "Liên quan" 2 thẻ: hai cột đều, không để trống ô thứ ba */
+@media (min-width:1000px) { .grid.c2 { grid-template-columns:repeat(2,1fr); } }
+
+/* Thông số kỹ thuật: danh sách khóa–giá trị, 1 cột trên điện thoại, 2 cột (nhãn | giá trị) từ 640px */
+.specs { margin:0; display:grid; gap:0; border-radius:16px; overflow:hidden; background:var(--surface); box-shadow:var(--surface-shadow), 0 0 0 1px var(--surface-edge); }
+.specs > div { display:grid; gap:4px; padding:12px 16px; border-top:1px solid rgba(205,217,229,.08); }
+.specs > div:first-child { border-top:0; }
+.specs dt { color:var(--muted); font:600 .8rem/1.4 ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace; }
+.specs dd { margin:0; color:var(--fg-strong); overflow-wrap:anywhere; }
+@media (min-width:640px) { .specs > div { grid-template-columns:180px 1fr; align-items:baseline; gap:16px; } }
+
+/* Nút chép SHA-256 cạnh mã băm (chỉ khi có JS) */
+.copy-sha { display:inline-flex; align-items:center; gap:6px; min-height:36px; margin:6px 0 2px; padding:6px 12px; border-radius:999px; cursor:pointer;
+  font:inherit; font-size:.8rem; font-weight:600; line-height:1.2; color:var(--fg-strong); background:var(--glass); border:1px solid var(--glass-edge); }
+.sha-cell { min-width:0; }
+.copy-sha { white-space:nowrap; }
+.copy-sha:hover { border-color:rgba(143,188,249,.6); }
+.copy-sha[hidden] { display:none; }
+
+.product-hint { color:var(--fg-strong); font-size:.96rem; max-width:55ch; }
+.p-hero .product-hint + .actions { margin-top:12px; }
+
 /* Các khối chỉ có ở trang dự án. */
 .features { list-style:none; padding:0; display:grid; gap:12px; }
 @media (min-width:640px) { .features { grid-template-columns:repeat(2,1fr); } }

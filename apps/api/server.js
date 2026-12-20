@@ -20,7 +20,7 @@ import { hasClip } from './discovery.js';
 import { minifyAsset } from '../../packages/domain/minify.js';
 import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDiscovery, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, relatedProducts, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath, sharePages } from './public-site.js';
+import { renderCatalog, renderDiscovery, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, relatedProducts, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath, sharePages, SHOW_CV } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -36,7 +36,7 @@ const ADMIN_DIR = fileURLToPath(new URL('../admin/', import.meta.url));
 // Module của Admin (apps/admin/js/*.js) phục vụ tại /admin-js/<tên>.js — danh sách cố định lúc khởi động, không nhận đường dẫn tùy ý.
 const ADMIN_MODULES = Object.fromEntries(readdirSync(join(ADMIN_DIR, 'js')).filter(f => /^[a-z-]+\.js$/.test(f)).map(f => ['/admin-js/' + f, [join(ADMIN_DIR, 'js'), f]]));
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
-const PUBLIC_ASSETS = ['sky.js', 'catalog.js', 'catalog.css', 'product.css', 'samples.css', 'samples.js', 'labs.css', 'labs.js', 'discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
+const PUBLIC_ASSETS = ['sky.js', 'catalog.js', 'catalog.css', 'orbit.css', 'orbit.js', 'dialogs.css', 'map.js', 'command.js', 'updates.js', 'updates.css', 'profile.css', 'product.js', 'product.css', ...(SHOW_CV ? ['profile.js'] : []), 'stories.css', 'video.js', 'samples.css', 'samples.js', 'labs.css', 'labs.js', 'discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
 const PUBLIC_ROUTES = Object.fromEntries(PUBLIC_ASSETS.map(file => ['/' + file, [PUBLIC_DIR, file]]));
 
 export function createApp(config, { dbFile, seed = true, adapter, linkChecker, mediaResolver } = {}) {
@@ -234,7 +234,17 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const csp = publicCsp(used, ep ? [new URL(ep).origin] : [], { speculation: usesPrefetch(config.publicBaseUrl) })
       .split('; ').filter(d => !d.startsWith('frame-ancestors')).join('; ');
     const meta = `<meta http-equiv="Content-Security-Policy" content="${h(csp)}">`;
-    for (const [p, c] of files) if (p.endsWith('.html')) files.set(p, String(c).replace('<meta charset="utf-8">', '<meta charset="utf-8">' + meta));
+    // Danh mục lặp rất nhiều đường dẫn ảnh. Giữ nguyên thư mục con của Pages và URL chia sẻ.
+    const origin = new URL(config.publicBaseUrl).origin;
+    for (const [path, content] of files) {
+      if (!path.endsWith('.html')) continue;
+      let page = String(content).replace('<meta charset="utf-8">', '<meta charset="utf-8">' + meta);
+      if (page.includes('id="catalog-module"')) {
+        page = page.replace(/\b(?:srcset|data-cover|src)="[^"]*"/g, attr =>
+          attr.replaceAll(origin + '/', '/'));
+      }
+      files.set(path, page);
+    }
     return media;
   }
 

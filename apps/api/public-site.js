@@ -2,10 +2,13 @@
 // Đầu vào CHỈ là nội dung đã qua projectPublic (đã duyệt, đã lọc trường) + bản tải đã kiểm link.
 // HTML đọc được khi tắt JavaScript; /public.js chỉ tăng cường (video bấm mới tải, lightbox phím/vuốt).
 import { esc as h, primaryCta, normalize as defaultNormalize } from '../../packages/domain/rules.js';
+import { resume } from './portfolio.js';
 import { demos, withClip, releases, latestLink, library, scene, homeLinks, homeTrial, playground, journal, plans } from './discovery.js';
 import { guide, downloadLabel, displayCopy, sample, sampleLabel } from './project-guides.js';
 import { qrSvg } from '../../packages/domain/qr.js';
 
+// Giữ bản CV ở dạng nháp cho tới khi tác giả duyệt.
+export const SHOW_CV = false;
 export const sharePages = ['home', 'uses', 'changelog', 'labs', 'devlog'];
 const shareImage = (base, page) => abs(base, '/assets/share/' + page + '.jpg');
 
@@ -142,14 +145,14 @@ function fmtDate(d, lang) {
 }
 // Chữ sản phẩm theo ngôn ngữ: chồng bản dịch (đã duyệt) lên bản gốc; ảnh/mục thay đổi khớp theo thứ tự.
 export function localize(p, lang) {
-  if (L(lang) !== 'en' || !p?.en) return displayCopy(p);
+  if (L(lang) !== 'en' || !p?.en) return displayCopy(p, lang);
   const t = p.en;
   const out = { ...p };
   for (const k of ['name', 'category', 'summary', 'body', 'videoCaption', 'features', 'gettingStarted', 'requirements', 'limits', 'faq', 'stack']) if (t[k] != null) out[k] = t[k];
   if (t.caseStudy) out.caseStudy = { ...(p.caseStudy || {}), ...t.caseStudy };
   if (t.media) out.media = p.media.map((m, i) => ({ ...m, description: t.media[i] || m.description }));
   if (t.changelog) out.changelog = p.changelog.map((c, i) => ({ ...c, notes: t.changelog[i] || c.notes }));
-  return displayCopy(out);
+  return displayCopy(out, lang);
 }
 const CTA_EN = { 'Dùng thử': 'Try it', 'Tải cho Windows': 'Download for Windows', 'Tải xuống': 'Download', 'Xem video': 'Watch video' };
 const ctaText = (cta, lang) => (L(lang) === 'en' ? CTA_EN[cta.label] || cta.label : cta.label);
@@ -204,11 +207,11 @@ function productOrbits(items, base, lang = 'vi') {
   const rings = orbitRings(items);
   const spans = rings.map((list, r) => {
     const shown = list.slice(0, RING_MAX);
-    return `<span class="r${r}${shown.length ? ' on' : ''}">${shown.map((p, i) => `<i class="arm a${(Math.round(i * 24 / shown.length) + r * 5) % 24}"><a class="sat pf-${h(p.platform)}" href="${h(link(base, lang, pPath(p.slug)))}" tabindex="-1" data-slug="${h(p.slug)}" data-sum="${h(clip(p.summary, 96))}" data-pf="${h(platformLabel(p.platform, lang))}" data-st="${h(statusLabel(p.status, lang))}" data-tone="${h(p.tone || 'blue')}"${p.cover ? ` data-cover="${h(previewCover(p.cover, 160))}"` : ''}><b>${h(p.name)}</b></a></i>`).join('')}</span>`;
+    return `<span class="r${r}${shown.length ? ' on' : ''}">${shown.map((p, i) => `<i class="arm a${(Math.round(i * 24 / shown.length) + r * 5) % 24}"><a class="sat pf-${h(p.platform)}" href="${h(link(base, lang, pPath(p.slug)))}" tabindex="-1" data-slug="${h(p.slug)}"><b>${h(p.name)}</b></a></i>`).join('')}</span>`;
   }).join('');
   const label = r => RINGS[r].filter(k => rings[r].some(p => p.platform === k)).map(k => platformLabel(k, lang)).join(' · ');
   const key = rings.map((list, r) => list.length ? `<li class="pf-${RINGS[r][0]}">${h(label(r))} <b>${list.length}</b></li>` : '').join('');
-  return `<div class="orbits live" aria-hidden="true">${spans}<b class="planet"></b><ul class="orbit-key"><li class="cap">${T[L(lang)].orbitCap}</li>${key}</ul></div>`;
+  return `<div class="orbits live" aria-hidden="true" data-script="${h(assetUrl(base, 'orbit.js'))}" data-style="${h(assetUrl(base, 'orbit.css'))}">${spans}<b class="planet"></b><ul class="orbit-key"><li class="cap">${T[L(lang)].orbitCap}</li>${key}</ul></div>`;
 }
 // Favicon nhúng (data: — CSP img-src cho phép), không thêm tệp/không request /favicon.ico 404.
 const FAVICON = `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>`
@@ -241,8 +244,11 @@ function horizonCta(profile, gh, author, t) {
 }
 const SEARCH_BTN = (t) => `<button class="site-search-btn" type="button" hidden aria-label="${h(t.quickSearch)}" title="${h(t.quickSearch)} (Ctrl+K)" data-ph="${h(t.quickSearchPh)}" data-empty="${h(t.quickSearchEmpty)}" data-hint="${h(t.quickSearchHint)}" data-close="${h(t.close)}">${ICON_SEARCH}</button>`;
 function searchKey(p, normalize) {
-  const terms = [p.name, guide(p.slug).aliases, platformLabel(p.platform, 'vi'), p.summary, p.category, ...(p.stack || []), ...techNames(p)];
-  return normalize(terms.filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
+  const game = p.platform === 'game' && /roblox/i.test([p.category, p.summary, ...(p.stack || [])].join(' '));
+  // Cho phép ghép từ trong tên, từ khóa và công nghệ. Phần mô tả sau dấu phân cách chỉ khớp theo cụm.
+  const terms = [p.name, guide(p.slug).aliases, game && 'tro choi roblox game roblox',
+    platformLabel(p.platform, 'vi'), p.category, ...(p.stack || []), ...techNames(p)];
+  return normalize(terms.filter(Boolean).join(' ') + ' ; ' + (p.summary || '')).replace(/\s+/g, ' ').trim();
 }
 
 function searchEmbed(items, base, lang, path) {
@@ -258,15 +264,17 @@ function searchEmbed(items, base, lang, path) {
   return `<script type="application/json" id="pub-search">${JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')}</script>`;
 }
 function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null, tone = '', author = '', lang = 'vi', alt = true, canon = true, profile = null, showCredits = true, searchItems = null, sampleSlug = '' }) {
-  const gh = ghProfile(base), t = T[L(lang)], canonical = link(base, lang, path), other = link(base, t.switchTo, path);
+  const gh = ghProfile(base), t = T[L(lang)], canonical = link(base, lang, path);
   const activeNav = p => path === p || (p === '/' && path.startsWith('/c/'));
-  const sectionCss = path.startsWith('/p/') ? 'product.css' : activeNav('/') && canon ? 'catalog.css' : '';
+  const sectionCss = activeNav('/devlog/') ? 'stories.css' : path.startsWith('/p/') ? 'product.css' : activeNav('/uses/') ? 'profile.css' :
+    activeNav('/changelog/') ? 'updates.css' : activeNav('/') && canon ? 'catalog.css' : '';
   const sampleAssets = sampleSlug
     ? `<link rel="stylesheet" href="${h(assetUrl(base, 'samples.css'))}">` +
       (['voice-studio', 'horizon-somewhere-away'].includes(sampleSlug) ? `<script defer src="${h(assetUrl(base, 'samples.js'))}"></script>` : '')
     : '';
   const pageAssets = activeNav('/labs/')
     ? `<link rel="stylesheet" href="${h(assetUrl(base, 'labs.css'))}"><script defer src="${h(assetUrl(base, 'labs.js'))}"></script>`
+    : activeNav('/changelog/') ? `<link id="updates-module" rel="modulepreload" href="${h(assetUrl(base, 'updates.js'))}">`
     : activeNav('/') && canon ? `<link id="catalog-module" rel="modulepreload" href="${h(assetUrl(base, 'catalog.js'))}">` : '';
   const meta = [
     `<title>${h(title)}</title>`,
@@ -288,6 +296,17 @@ function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'i
     // Nhiều khối (ứng dụng + breadcrumb): mỗi khối một thẻ script riêng.
     ...[].concat(jsonLd || []).map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`)
   ].filter(Boolean).join('\n');
+  // GitHub Pages dùng chung 404.html. Dựng sẵn cả hai ngôn ngữ bằng cùng bộ điều hướng.
+  function frame(lang, body) {
+    const t = T[L(lang)], other = link(base, t.switchTo, path);
+    return `<a class="skip" href="#main">${t.skip}</a>
+<div class="cosmos" aria-hidden="true" data-sky="${h(assetUrl(base, 'sky.js'))}"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
+${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
+<header class="site"><div class="bar"><a class="brand" href="${h(link(base, lang, '/'))}">${LOGO}<span>DevOrbit</span><span class="brand-sub">${t.brandSub}</span></a>
+<button class="nav-expand" type="button" aria-expanded="false" aria-controls="main-nav nav-tools" hidden>${L(lang) === 'en' ? 'More' : 'Thêm'}</button><nav class="site-nav" id="main-nav" aria-label="${t.mainNav}"><a href="${h(link(base, lang, '/'))}#danh-muc"${activeNav('/') ? ' aria-current="page"' : ''}>${t.products}</a>${!preview ? `<a href="${h(link(base, lang, '/changelog/'))}"${activeNav('/changelog/') ? ' aria-current="page"' : ''}>${t.changelogNav}</a><a href="${h(link(base, lang, '/uses/'))}"${activeNav('/uses/') ? ' aria-current="page"' : ''}>${t.usesNav}</a>` : ''}<a href="${h(link(base, lang, '/labs/'))}"${activeNav('/labs/') ? ' aria-current="page"' : ''}>Labs</a><button type="button" class="lib-open" aria-haspopup="dialog" hidden><span aria-hidden="true">★</span><span>${L(lang) === 'en' ? 'Revisit' : 'Xem lại'}</span></button></nav><div class="nav-tools" id="nav-tools">${!preview && searchItems?.length ? SEARCH_BTN(t) : ''}${alt && !preview ? `<a class="lang" href="${h(other)}" hreflang="${t.switchTo}" lang="${t.switchTo}" aria-label="${t.switchLabel}"><span>${t.switchShort}</span></a>` : ''}${THEME_BTN(t)}</div></div></header>
+<main id="main" tabindex="-1">${body}${showCredits && !preview ? horizonCta(profile, gh, author, t) : ''}</main>
+<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${!preview ? ` · <a href="${h(link(base, lang, '/changelog/'))}">${t.changelogNav}</a> · <a href="${h(link(base, lang, '/uses/'))}">${t.usesNav}</a> · <a href="${h(link(base, lang, '/devlog/'))}">${L(lang) === 'en' ? 'Devlog' : 'Hậu trường'}</a> · <a href="${h(link(base, lang, '/feed.xml'))}">RSS</a>` : ''}</p></footer>`;
+  }
   // Pha 4: public.js (defer) KHÔNG chặn vẽ nữa. Handler pagereveal/pageswap nằm trong theme.js — script chặn rất nhỏ trong <head>,
   // nên vẫn có mặt trước lần vẽ đầu (bắt reject của 3 promise chuyển cảnh => không lỗi console ViewTransition).
   return `<!doctype html><html lang="${L(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -296,14 +315,8 @@ ${FAVICON}
 <link rel="stylesheet" href="${h(assetUrl(base, 'public.css'))}">
 ${sectionCss ? `<link rel="stylesheet" href="${h(assetUrl(base, sectionCss))}">` : ''}
 ${!preview ? `<link rel="stylesheet" href="${h(assetUrl(base, 'discovery.css'))}">${pageAssets}${sampleAssets}<script defer src="${h(assetUrl(base, 'discovery.js'))}"></script>` : ''}
-<script src="${h(assetUrl(base, 'theme.js'))}"></script><script src="${h(assetUrl(base, 'public.js'))}" defer></script>${preview ? '' : prefetchRules(base)}</head>
-<body id="top"${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}${COUNTER && !preview ? ` data-gc="${h(COUNTER + '/count')}"` : ''}><a class="skip" href="#main">${t.skip}</a>
-<div class="cosmos" aria-hidden="true" data-sky="${h(assetUrl(base, 'sky.js'))}"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="amb"></i></div><div class="progress" aria-hidden="true"></div>
-${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công bố] Bản xem thử, khách chưa nhìn thấy.</p>' : ''}
-<header class="site"><div class="bar"><a class="brand" href="${h(link(base, lang, '/'))}">${LOGO}<span>DevOrbit</span><span class="brand-sub">${t.brandSub}</span></a>
-<button class="nav-expand" type="button" aria-expanded="false" aria-controls="main-nav nav-tools" hidden>${L(lang) === 'en' ? 'More' : 'Thêm'}</button><nav class="site-nav" id="main-nav" aria-label="${t.mainNav}"><a href="${h(link(base, lang, '/'))}#danh-muc"${activeNav('/') ? ' aria-current="page"' : ''}>${t.products}</a>${!preview ? `<a href="${h(link(base, lang, '/changelog/'))}"${activeNav('/changelog/') ? ' aria-current="page"' : ''}>${t.changelogNav}</a><a href="${h(link(base, lang, '/uses/'))}"${activeNav('/uses/') ? ' aria-current="page"' : ''}>${t.usesNav}</a>` : ''}<a href="${h(link(base, lang, '/labs/'))}"${activeNav('/labs/') ? ' aria-current="page"' : ''}>Labs</a><button type="button" class="lib-open" aria-haspopup="dialog" hidden><span aria-hidden="true">★</span><span>${L(lang) === 'en' ? 'Revisit' : 'Xem lại'}</span></button></nav><div class="nav-tools" id="nav-tools">${!preview && searchItems?.length ? SEARCH_BTN(t) : ''}${alt && !preview ? `<a class="lang" href="${h(other)}" hreflang="${t.switchTo}" lang="${t.switchTo}" aria-label="${t.switchLabel}"><span>${t.switchShort}</span></a>` : ''}${THEME_BTN(t)}</div></div></header>
-<main id="main" tabindex="-1">${body}${showCredits && !preview ? horizonCta(profile, gh, author, t) : ''}</main>
-<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${!preview ? ` · <a href="${h(link(base, lang, '/changelog/'))}">${t.changelogNav}</a> · <a href="${h(link(base, lang, '/uses/'))}">${t.usesNav}</a> · <a href="${h(link(base, lang, '/devlog/'))}">${L(lang) === 'en' ? 'Devlog' : 'Hậu trường'}</a> · <a href="${h(link(base, lang, '/feed.xml'))}">RSS</a>` : ''}</p></footer>${!preview ? searchEmbed(searchItems, base, lang, canon ? path : '') + (searchItems?.length ? library(lang) : '') : ''}</body></html>`;
+<script src="${h(assetUrl(base, 'theme.js'))}"></script><script src="${h(assetUrl(base, 'public.js'))}" defer></script>${SHOW_CV && activeNav('/uses/') ? `<script defer src="${h(assetUrl(base, 'profile.js'))}"></script>` : ''}${path.startsWith('/p/') ? `<script defer src="${h(assetUrl(base, 'product.js'))}"></script>` : ''}${body.includes('class="video-poster"') ? `<script defer src="${h(assetUrl(base, 'video.js'))}"></script>` : ''}${preview ? '' : prefetchRules(base)}</head>
+<body id="top" data-command="${h(assetUrl(base, 'command.js'))}" data-dialogs="${h(assetUrl(base, 'dialogs.css'))}"${tone ? ` class="tone-${h(tone)}"` : ''}${analytics && !preview ? ` data-analytics="${h(analytics.endpoint)}" data-slug="${h(analytics.slug)}"` : ''}${COUNTER && !preview ? ` data-gc="${h(COUNTER + '/count')}"` : ''}>${frame(lang, body)}${!canon && lang === 'vi' ? `<template id="missing-en" data-title="${h(T.en.notFound)} · DevOrbit" data-description="${h(T.en.gone)}" data-rss="${h(T.en.rssTitle)}">${frame('en', missingPage(base, 'en'))}</template>` : ''}${!preview ? searchEmbed(searchItems, base, lang, canon ? path : '') + (searchItems?.length ? library(lang) : '') : ''}</body></html>`;
 }
 
 // Dòng mã nhỏ trên thẻ: phiên bản mới nhất (nếu có) + 2 công nghệ đầu — chỉ dữ liệu đã duyệt.
@@ -369,7 +382,7 @@ function aboutBlock(items, profile, lang = 'vi', base = '') {
   if (!groups.length && !about.length) return '';
   const tech = groups.length ? `<div class="tech">${groups.map(([g, l]) => `<div><h3>${h(g === 'Ứng dụng máy tính' ? t.desktop : g)}</h3><ul class="chips">${l.map(([name, n]) =>
     `<li data-q="${h(name)}">${h(name)} <span class="n">${t.projects(n)}</span></li>`).join('')}</ul></div>`).join('')}</div>` : '';
-  const more = base ? `<p class="about-more"><a class="btn ghost" href="${h(link(base, lang, '/uses/'))}">${t.usesMore}</a></p>` : '';
+  const more = base ? `<p class="about-more"><a class="btn ghost" href="${h(link(base, lang, '/uses/'))}">${t.usesMore}</a>${SHOW_CV && about.length ? ` <a class="btn ghost" href="${h(link(base, lang, '/uses/'))}#cv">${L(lang)==='en'?'View CV':'Xem CV'}</a>` : ''}</p>` : '';
   return `<section class="about" aria-labelledby="ve-minh"><h2 id="ve-minh">${about.length ? t.aboutMe : t.techUsed}</h2>
     ${bio(about)}${tech ? `<p class="tech-hint" hidden>${t.techHint}</p>` + tech : ''}${more}</section>`;
 }
@@ -431,7 +444,7 @@ export function relatedProducts(pub, items, prev, next) {
 
 function quickButton(p, lang) {
   const t = T[L(lang)];
-  const video = p.video && !p.video.startsWith('youtube:') ? ` data-clip="${h(p.video)}"` : '';
+  const video = p.video && !p.video.startsWith('youtube:') ? ` data-clip="${h(p.video)}"${p.slug === 'piewheel' ? ' data-click-only' : ''}` : '';
   const v = (p.changelog || []).find(c => c.version)?.version;
   const specs = [v ? 'v' + v.replace(/^v/i, '') : '', ...(p.stack || []).slice(0, 4)].filter(Boolean);
   const specAttr = specs.length ? ` data-specs="${h(JSON.stringify(specs))}"` : '';
@@ -443,11 +456,11 @@ function universeDialog(items, base, lang) {
   const t = T[L(lang)];
   const rings = orbitRings(items);
   const options = rings.map((ring, i) => ring.map(p =>
-    `<option value="${h(link(base, lang, pPath(p.slug)))}" data-ring="${i}" data-platform="${h(p.platform)}" data-info="${h(platformLabel(p.platform, lang) + ' · ' + statusLabel(p.status, lang))}" data-summary="${h(p.summary)}" data-cover="${h(previewCover(p.cover, 480) || '')}">${h(p.name)}</option>`
+    `<option value="${h(link(base, lang, pPath(p.slug)))}" data-ring="${i}" data-platform="${h(p.platform)}" data-cover="${h(previewCover(p.cover, 480) || '')}">${h(p.name)}</option>`
   ).join('')).join('');
   const label = r => RINGS[r].filter(k => rings[r].some(p => p.platform === k)).map(k => platformLabel(k, lang)).join(' · ');
   const legend = rings.map((list, r) => list.length ? `<li class="pf-${RINGS[r][0]}">${h(label(r))} <b>${list.length}</b></li>` : '').join('');
-  return `<dialog class="universe" aria-labelledby="universe-title">
+  return `<dialog class="universe" data-tools="${h(assetUrl(base, 'map.js'))}" aria-labelledby="universe-title">
     <div class="preview-head"><strong id="universe-title">${t.universe}</strong><button type="button" class="preview-close" autofocus>${t.close}</button></div>
     <div class="universe-body"><div class="star-stage"><div class="star-map"><b class="planet" aria-hidden="true"></b></div>${legend ? `<ul class="star-legend" aria-label="${h(t.universeLegend)}">${legend}</ul>` : ''}</div>
     <div class="star-panel"><label for="star-pick">${t.pick}</label><select id="star-pick">${options}</select>
@@ -544,12 +557,17 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   // Pha 4: chỉ mục tìm có cả công nghệ (stack + tên chuẩn của chip "Công nghệ đã dùng") => tìm "Rust", ".NET", "Godot" ra ngay.
   const key = p => searchKey(p, normalize);
   const inCat = sorted.filter(p => !cat || p.platform === cat);
-  const words = nq.split(/[\s-]+/).filter(Boolean);
+  // Cùng quy tắc với rank trong public.js. Tránh ghép “tiếng Việt” và “thu chi” thành “viết thư”.
+  const phrase = nq.replace(/-/g, ' ');
+  const parts = [...new Set(phrase.split(' ').filter(Boolean))];
   const hit = p => {
+    if (!nq) return true;
     const k = key(p);
-    if (!nq || k.includes(nq)) return true;
-    const tokens = new Set(k.split(/[^a-z0-9+#.]+/));
-    return words.length > 1 && words.every(word => tokens.has(word));
+    if (/^(ai|it|ui|ux|vr|ar)$/.test(nq)) return k.split(/[^a-z0-9]+/).includes(nq);
+    if (k.includes(nq) || (phrase !== nq && k.includes(phrase))) return true;
+    if (parts.length < 2) return false;
+    const tokens = new Set(k.split(' ; ', 1)[0].split(/[^a-z0-9+#.]+/));
+    return parts.every(word => tokens.has(word));
   };
   const shown = inCat.filter(hit).length;
   // Trang chủ đang hiện banner => thẻ của sản phẩm nổi bật ẩn khỏi lưới bento (không lặp), vẫn ở trong lưới để tìm/lọc ra được.
@@ -606,7 +624,7 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
     : `<section class="hero${items.length ? ' orbiting' : ''}"${items.length ? ` data-orbit-hint="${h(t.orbitHint)}"` : ''}>${items.length ? productOrbits(items, base, lang) : ORBITS}<p class="eyebrow">${t.eyebrow}</p><h1 class="glow-title">${h(author || t.products)}</h1><p class="role">${h(tagline)}</p>${heroActions}<div class="return-slot"></div><span class="cue" aria-hidden="true"></span></section>`;
   const body = `${intro}
   ${showPins ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">${t.featured}</h2>${featured.map((p, i) => poster(p, base, i % 2 ? ' alt' : '', lang, i === 0)).join('')}</section>` : ''}
-  ${showPins ? homeTrial(items, url, lang) : ''}
+  ${showPins ? homeTrial(items, url, lang) : ''}${showPins && items.length > featured.length ? `<aside class="spotlight" hidden><strong>${en ? 'Project of the week' : 'Dự án tuần này'}</strong></aside>` : ''}
   <section aria-labelledby="danh-muc" class="catalog"><h2 id="danh-muc">${t.catalog}</h2>${cat ? '' : stats}
   <div class="catalog-bar">
   <nav aria-label="${t.filterBy}"><ul class="filters">${filters}</ul></nav>
@@ -860,10 +878,15 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
     analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null, tone: pub.tone || 'blue', author, lang, profile, searchItems: allItems, sampleSlug: example ? pub.slug : '' });
 }
 
+function missingPage(base, lang) {
+  const t = T[L(lang)];
+  return `<section class="hero" data-missing>${ORBITS}<p class="eyebrow">${t.lost}</p><h1 class="glow-title">404</h1><p>${t.gone}</p><p><a class="btn" href="${h(link(base, lang, '/'))}">${t.home}</a> <a class="btn ghost" href="${h(link(base, lang, '/'))}#danh-muc">${t.catalog}</a> <a class="btn ghost" href="${h(link(base, lang, '/labs/'))}">Labs</a></p></section>`;
+}
+
 export function render404(base, lang = 'vi') {
   const t = T[L(lang)];
   return shell({ title: t.notFound + ' · DevOrbit', desc: t.gone, path: '/', base, robots: 'noindex', lang, alt: false, canon: false, showCredits: false,
-    body: `<section class="hero" data-missing>${ORBITS}<p class="eyebrow">${t.lost}</p><h1 class="glow-title">404</h1><p>${t.gone}</p><p><a class="btn" href="${h(link(base, lang, '/'))}">${t.home}</a> <a class="btn ghost" href="${h(link(base, lang, '/'))}#danh-muc">${t.catalog}</a> <a class="btn ghost" href="${h(link(base, lang, '/labs/'))}">Labs</a></p></section>` });
+    body: missingPage(base, lang) });
 }
 
 // Trang /uses/ (và /en/uses/): tổng hợp công nghệ thật từ sản phẩm đã duyệt + nhật ký gần đây + mục `uses` tùy chọn trong site-profile.
@@ -897,16 +920,19 @@ export function renderUses({ items: raw, author, base, profile = null, lang = 'v
   const stackHtml = groups.length ? `<section class="about" aria-labelledby="uses-stack"><h2 id="uses-stack">${t.techUsed}</h2><div class="tech">${groups.map(([g, l]) =>
     `<div><h3>${h(g === 'Ứng dụng máy tính' ? t.desktop : g)}</h3><ul class="chips">${l.map(([name, n]) =>
       `<li><a class="chip-link" href="${h(link(base, lang, '/'))}?q=${encodeURIComponent(name)}#danh-muc">${h(name)} <span class="n">${t.projects(n)}</span></a></li>`).join('')}</ul></div>`).join('')}</div></section>` : '';
-  const nowHtml = recent.length ? `<section aria-labelledby="uses-now"><h2 id="uses-now">${t.usesNow}</h2><ul class="uses-now">${recent.map(({ p, c }) =>
-    `<li class="tone-${h(p.tone || 'blue')}"><time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time><div class="uses-now-body"><a href="${h(link(base, lang, pPath(p.slug)))}#thay-doi">${h(p.name)}</a>${c.version ? ` <span class="ver-pill">v${h(c.version.replace(/^v/i, ''))}</span>` : ''}<p>${h(clip(c.notes, 100))}</p></div></li>`).join('')}</ul></section>` : '';
+  const renderUpdate = ({ p, c }) =>
+    `<li class="tone-${h(p.tone || 'blue')}"><time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time><div class="uses-now-body"><a href="${h(link(base, lang, pPath(p.slug)))}#thay-doi">${h(p.name)}</a>${c.version ? ` <span class="ver-pill">v${h(c.version.replace(/^v/i, ''))}</span>` : ''}<p>${h(clip(c.notes, 100))}</p></div></li>`;
+  const nowHtml = recent.length ? `<section aria-labelledby="uses-now"><h2 id="uses-now">${t.usesNow}</h2><ul class="uses-now">${recent.map(renderUpdate).join('')}</ul></section>` : '';
   const proof = proofLinks(items, base, lang);
+  const background = bio(about);
+  const cv = SHOW_CV ? resume({ items, author, lang, profile, renderUpdate, url: tail => link(base, lang, '/' + tail), background }) : '';
   const body = `<article class="uses-page">${crumbNav}
     <header class="uses-head sky-head">${scene('chart')}<p class="eyebrow">DevOrbit</p><h1 class="glow-title">${h(author || t.usesNav)}</h1>
     <p class="lead">${h((L(lang) === 'en' && profile?.en?.tagline) || profile?.tagline || t.usesDesc)}</p>
     ${contactList(profile?.contacts, lang)}
-    ${proof ? `<a class="btn ghost" href="#proof">${L(lang) === 'en' ? 'See design decisions' : 'Xem cách mình làm sản phẩm'} ↓</a>` : ''}</header>
-    ${proof}
-    ${about.length ? `<section class="about" aria-labelledby="uses-bio"><h2 id="uses-bio">${L(lang) === 'en' ? 'Background' : 'Học vấn và kinh nghiệm'}</h2>${bio(about)}</section>` : ''}
+    <div class="uses-actions">${cv ? `<a class="btn primary" href="#cv">${L(lang) === 'en' ? 'View CV' : 'Xem CV'}</a>` : ''}
+    ${proof ? `<a class="btn ghost" href="#proof">${L(lang) === 'en' ? 'See design decisions' : 'Xem cách mình làm sản phẩm'} ↓</a>` : ''}</div></header>
+    ${proof}${cv || (background ? `<section class="about" aria-labelledby="uses-bio"><h2 id="uses-bio">${L(lang) === 'en' ? 'Background' : 'Học vấn và kinh nghiệm'}</h2>${background}</section>` : '')}
     ${toolsHtml}${stackHtml}${nowHtml}</article>`;
   return shell({ title: `${t.usesNav} · ${author || 'DevOrbit'}`, desc: t.usesDesc, path: '/uses/', base, image: shareImage(base, 'uses'), jsonLd: crumbLd, body, author, lang, profile, searchItems: raw });
 }
@@ -937,9 +963,26 @@ export function renderDiscovery({ page, items: raw, author, base, profile, lang 
   const path = '/' + page + '/', url = tail => link(base, lang, '/' + tail);
   const items = raw.map(p => localize(p, lang));
   const body = `<article class="discovery-page"><header class="sky-head">${scene(labs ? 'signal' : 'orbit')}<p class="eyebrow">${labs ? (en ? 'Hands-on demos' : 'Thử trực tiếp') : 'Devlog'}</p><h1 class="glow-title">${title}</h1><p class="lead">${desc}</p></header>
-    ${labs ? playground(items, url, lang) : journal(items, url, lang, author, (cover, description = '') => pic(cover, ` alt="${h(description)}" loading="lazy" decoding="async"`, 'auto, (min-width:800px) 480px, 92vw'))}</article>`;
+    ${labs ? playground(items, url, lang) : journal(items, url, lang, author, base, (cover, description = '') => pic(cover, ` alt="${h(description)}" loading="lazy" decoding="async"`, 'auto, (min-width:800px) 480px, 92vw'))}</article>`;
   return shell({ title: labs ? title + (en ? ' · Interactive demos' : ' · Dùng thử trực tuyến') : title, desc, path, body, base, lang, author, profile, searchItems: raw, image: shareImage(base, page),
     jsonLd: { '@context': 'https://schema.org', '@type': labs ? 'CollectionPage' : 'Blog', name: title, url: link(base, lang, path) } });
+}
+
+function releaseAction(p, base, lang) {
+  const en = L(lang) === 'en';
+  if (demos.includes(p.slug)) {
+    const labels = {
+      piewheel: en ? 'Drag to change case' : 'Kéo để đổi chữ hoa',
+      studyos: en ? 'Review five words' : 'Ôn thử 5 từ',
+      'happy-meal': en ? 'Pick a meal on a budget' : 'Quay chọn món theo ngân sách'
+    };
+    return { href:link(base, lang, '/labs/') + '#' + p.slug, label:labels[p.slug] };
+  }
+  const label = p.slug === 'voice-studio'
+    ? (en ? 'Compare the original and the echo' : 'Nghe thử bản gốc và bản có tiếng vọng')
+    : sampleLabel(p.slug, lang);
+  const href = link(base, lang, pPath(p.slug));
+  return { href:label ? href + '#sample' : href, label };
 }
 
 function releasePitch(p, entry, lang) {
@@ -960,9 +1003,9 @@ export function renderChangelog({ items: raw, author, base, profile = null, lang
   const crumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
   const entries = [];
   for (const p of items) {
-    for (const c of p.changelog || []) {
+    for (const [i, c] of releases(p).entries()) {
       if (!c.date && !c.version) continue;
-      entries.push({ p, c, date: c.date || '' });
+      entries.push({ p, c, i, date: c.date || '' });
     }
   }
   entries.sort((a, b) => b.date.localeCompare(a.date) || a.p.name.localeCompare(b.p.name, 'vi'));
@@ -991,17 +1034,18 @@ export function renderChangelog({ items: raw, author, base, profile = null, lang
     if (highlights.length === 3) break;
   }
   const monthNav = [...groups.keys()].map(ym => `<a href="#month-${h(ym)}">${h(monthLabel(ym))}</a>`).join(' ');
-  const groupsHtml = [...groups].map(([ym, list], i) => `<details id="month-${h(ym)}" class="cl-group"${i ? '' : ' open'}><summary class="cl-month">${h(monthLabel(ym))}</summary><ol class="cl-list">${list.map(({ p, c }) => {
-    const href = link(base, lang, pPath(p.slug)) + '#thay-doi';
+  const groupsHtml = [...groups].map(([ym, list], i) => `<details id="month-${h(ym)}" class="cl-group"${i ? '' : ' open'}><summary class="cl-month">${h(monthLabel(ym))}</summary><ol class="cl-list">${list.map(({ p, c, i }) => {
+    const href = link(base, lang, pPath(p.slug)) + '#release-' + i;
+    const action = releaseAction(p, base, lang);
     const ver = c.version ? 'v' + c.version.replace(/^v/i, '') : '';
     const thumb = p.cover ? `<span class="log-mini" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" decoding="async" width="96" height="54"', '96px')}</span>` : `<span class="log-mini log-mini-ch" aria-hidden="true">${h(p.name.slice(0, 1))}</span>`;
-    return `<li class="cl-item tone-${h(p.tone || 'blue')}" data-pf="${h(p.platform)}" data-slug="${h(p.slug)}"${ver ? ' data-versioned' : ''}>${thumb}<div class="cl-body"><p class="cl-meta"><a class="cl-name" href="${h(href)}">${h(p.name)}</a>${ver ? ` <span class="ver-pill">${h(ver)}</span>` : ''} ${badge(platformLabel(p.platform, lang))}${c.date ? ` <time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''}</p><p class="cl-note">${h(c.notes)}</p></div></li>`;
+    return `<li class="cl-item tone-${h(p.tone || 'blue')}" data-pf="${h(p.platform)}" data-slug="${h(p.slug)}"${ver ? ' data-versioned' : ''}>${thumb}<div class="cl-body"><p class="cl-meta"><a class="cl-name" href="${h(href)}">${h(p.name)}</a>${ver ? ` <span class="ver-pill">${h(ver)}</span>` : ''} ${badge(platformLabel(p.platform, lang))}${c.date ? ` <time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''}</p><p class="cl-note">${h(c.notes)}</p>${action.label ? `<a class="cl-try" href="${h(action.href)}">${h(action.label)} →</a>` : ''}</div></li>`;
   }).join('')}</ol></details>`).join('');
   const body = `<article class="cl-page">${crumbNav}
     <header class="uses-head sky-head">${scene('orbit')}<p class="eyebrow">${h(author || 'DevOrbit')}</p><h1 class="glow-title">${t.changelogTitle}</h1>
     <p class="lead">${t.changelogDesc}</p>
-    <div class="cl-head-actions"><span class="badge">${h(t.changelogCount(entries.length))}</span><a class="btn ghost" href="${h(link(base, lang, '/feed.xml'))}">${t.rssSub}</a>${items.length ? `<a class="btn ghost" href="#roadmap">${t.roadmap}</a>` : ''}<a class="btn ghost" href="${h(link(base, lang, '/devlog/'))}">${L(lang) === 'en' ? 'Devlog' : 'Hậu trường'}</a></div></header>
-    ${highlights.length ? `<section class="release-picks"><h2>${L(lang) === 'en' ? 'What to try next' : 'Đáng thử gần đây'}</h2><ul>${highlights.map(({ p, c }) => `<li><a href="${h(link(base, lang, pPath(p.slug)))}"><strong>${h(p.name)} →</strong><span>${h(releasePitch(p, c, lang))}</span></a></li>`).join('')}</ul></section>` : ''}
+    <div class="cl-head-actions"><span class="badge">${h(t.changelogCount(entries.length))}</span><a class="btn ghost" href="${h(link(base, lang, '/feed.xml'))}">${t.rssSub}</a>${items.length ? `<a class="btn ghost" href="#roadmap">${t.roadmap}</a><a class="btn ghost" href="#vote">${L(lang) === 'en' ? 'Suggest a project' : 'Đề xuất dự án'}</a>` : ''}<a class="btn ghost" href="${h(link(base, lang, '/devlog/'))}">${L(lang) === 'en' ? 'Devlog' : 'Hậu trường'}</a></div></header>
+    ${highlights.length ? `<section class="release-picks"><h2>${L(lang) === 'en' ? 'What to try next' : 'Đáng thử gần đây'}</h2><ul>${highlights.map(({ p, c }) => `<li><a href="${h(releaseAction(p, base, lang).href)}"><strong>${h(p.name)} →</strong><span>${h(releasePitch(p, c, lang))}</span></a></li>`).join('')}</ul></section>` : ''}
     <h2 id="timeline">${t.timeline}</h2>
     ${groups.size > 1 ? `<nav class="month-nav" aria-label="${t.timeline}">${monthNav}</nav>` : ''}
     ${filterBar}

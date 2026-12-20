@@ -1,23 +1,23 @@
 // Nhu cầu và lời dẫn biên tập cho những dự án đã có. Link, media và trạng thái
 // luôn lấy từ phiên bản công khai, không suy ra từ tên hay từ khóa.
 const guides = {
-  'our-little-universe': ['thu tay la thu ki niem nhat ky doi couple diary love letter memories', 'Chỉ hiển thị ảnh mẫu đã ẩn danh. Nội dung thật được giữ riêng.', 'Only anonymized sample screens are shown. The diary stays private.'],
+  'our-little-universe': ['viet thu gui thu la thu thu tay thu tinh thu hen gio thu cho nguoi yeu no hong ki niem nhat ky doi couple diary love letter memories', 'Chỉ hiển thị ảnh mẫu đã ẩn danh. Nội dung thật được giữ riêng.', 'Only anonymized sample screens are shown. The diary stays private.'],
   piewheel: ['pie wheel macos mac phim tat menu tron menu chuot tien ich mac shortcut radial menu', 'Chạm hoặc kéo đến một lệnh để thử đổi chữ.', 'Tap or drag to a command to transform text.'],
   studyos: ['app cho sinh vien on thi the ghi nho flashcards study planner student', 'Ôn thử một bộ thẻ và xem lại những từ chưa nhớ.', 'Review a deck and repeat the words you missed.'],
-  'linh-lam-english': ['hoc tieng anh hoc tu vung hoc tu moi tu vung tieng anh study english vocabulary learn english ielts', 'Bắt đầu với buổi học hôm nay, rồi xem lịch ôn 7 ngày.', 'Start with today’s words and check your seven-day review schedule.', 'Mở sổ từ vựng', 'Open vocabulary book'],
-  'happy-meal': ['do an hom nay an gi quan an goi y mon an food meal picker saigon', 'Thử tìm một bữa ăn với 35.000 ₫. Hãy hỏi lại giá tại quán.', 'Try a meal for 35,000 ₫. Check current prices with the restaurant.', 'Tìm món theo ngân sách', 'Find a meal on a budget'],
-  'make-tour-plan': ['du lich di choi len lich trinh ke hoach chuyen di trip planner travel itinerary', 'Thử lập lịch một ngày ở Đà Lạt, từ bữa sáng tới chuyến xe về.', 'Plan a day in Da Lat, from breakfast to the ride home.', 'Lên lịch chuyến đi', 'Plan a trip'],
-  'money-management': ['quan ly tien quan ly chi tieu tai chinh budget tracker expenses money', 'Thử tạo ví mẫu và ghi một khoản chi trước khi dùng số liệu thật.', 'Try a sample wallet and record a fictional expense first.', 'Mở sổ thu chi', 'Open expense tracker'],
-  'remote-intern-finder': ['tim viec tuyen dung viec lam tu xa tim thuc tap remote jobs internship', 'Xem ngày đăng và đối chiếu tin với trang tuyển dụng của công ty.', 'Check the posting date and the employer’s own careers page.', 'Tìm vị trí thực tập', 'Find internships'],
-  'desktop-pet': ['thu cung thu ao ban dong hanh virtual pet pixel pet', 'Xem cách người bạn pixel ở cạnh cửa sổ làm việc.', 'See how the pixel pet fits into your workspace.'],
-  'voice-studio': ['am thanh thu am giong noi doi giong voice changer audio mic', 'Chọn bản đầy đủ nếu máy chưa có .NET Desktop Runtime.', 'Choose the standalone build if you don’t have .NET Desktop Runtime.'],
-  'motion-control-studio': ['dieu khien bang tay cu chi camera hand gestures webcam', 'Ứng dụng cần webcam. Phần thử bên dưới chỉ dùng nút bấm.', 'The app needs a webcam. The sample below uses buttons only.'],
+  'linh-lam-english': ['app hoc tieng anh ung dung hoc tieng anh ung dung hoc tu vung tieng anh hoc tu moi study english vocabulary learn english ielts', 'Bắt đầu với buổi học hôm nay, rồi xem lịch ôn 7 ngày.', 'Start with today’s words and check your seven-day review schedule.', 'Mở sổ từ vựng', 'Open vocabulary book'],
+  'happy-meal': ['do an hom nay an gi random mon an quan an goi y mon an food meal picker saigon', 'Thử tìm một bữa ăn với 35.000 ₫. Hãy hỏi lại giá tại quán.', 'Try a meal for 35,000 ₫. Check current prices with the restaurant.', 'Tìm món theo ngân sách', 'Find a meal on a budget'],
+  'make-tour-plan': ['tao lich trinh du lich len lich du lich di choi len lich trinh ke hoach chuyen di trip planner travel itinerary', 'Thử lập lịch một ngày ở Đà Lạt, từ bữa sáng tới chuyến xe về.', 'Plan a day in Da Lat, from breakfast to the ride home.', 'Lên lịch chuyến đi', 'Plan a trip'],
+  'money-management': ['quan ly tien quan ly chi tieu theo doi chi tieu quan ly tai chinh budget tracker expenses money', 'Thử tạo ví mẫu và ghi một khoản chi trước khi dùng số liệu thật.', 'Try a sample wallet and record a fictional expense first.', 'Mở sổ thu chi', 'Open expense tracker'],
+  'remote-intern-finder': ['tim viec it lam viec tu xa tim viec tu xa tuyen dung viec lam tu xa tim thuc tap remote jobs internship', 'Xem ngày đăng và đối chiếu tin với trang tuyển dụng của công ty.', 'Check the posting date and the employer’s own careers page.', 'Tìm vị trí thực tập', 'Find internships'],
+  'desktop-pet': ['thu cung tren man hinh win 11 windows 11 thu ao ban dong hanh virtual pet pixel pet', 'Xem cách người bạn pixel ở cạnh cửa sổ làm việc.', 'See how the pixel pet fits into your workspace.'],
+  'voice-studio': ['am thanh thu am giong noi doi giong noi win 11 voice changer audio mic', 'Chọn bản đầy đủ nếu máy chưa có .NET Desktop Runtime.', 'Choose the standalone build if you don’t have .NET Desktop Runtime.'],
+  'motion-control-studio': ['dieu khien may tinh bang tay dieu khien bang cu chi camera hand gestures webcam win 11', 'Ứng dụng cần webcam. Phần thử bên dưới chỉ dùng nút bấm.', 'The app needs a webcam. The sample below uses buttons only.'],
   'horizon-somewhere-away': ['chuyen tau thu gian tap trung focus train relax chill', 'Ngồi bên cửa sổ tàu và xem góc học tập ven biển miền Trung.', 'Take a window seat and see the study desk on a coastal train.'],
   'eclipse-ascension': ['danh boss cuop don boss fight action combat', 'Xem cách né đòn và dùng kỹ năng của boss để phản công.', 'See how to dodge and counter with a boss skill.'],
-  'night-bus-express': ['xe buyt sinh ton bus survival co op', 'Cùng lái xe qua đêm và giữ cho cả nhóm sống sót.', 'Drive through the night and keep the crew alive.'],
-  'night-shift-anomaly': ['kinh di tim diem khac biet horror spot the difference co op', 'Quan sát căn phòng và tìm chi tiết đã đổi sau mỗi lượt.', 'Watch the room for changes between rounds.'],
+  'night-bus-express': ['xe buyt sinh ton bus survival game choi cung ban be game co op game', 'Cùng lái xe qua đêm và giữ cho cả nhóm sống sót.', 'Drive through the night and keep the crew alive.'],
+  'night-shift-anomaly': ['game kinh di tim diem khac biet horror spot the difference game co op game', 'Quan sát căn phòng và tìm chi tiết đã đổi sau mỗi lượt.', 'Watch the room for changes between rounds.'],
   'draw-weld-cart-survival': ['ve xe dong xe car builder vehicle physics', 'Vẽ từng phần, hàn thành xe rồi thử chạy.', 'Draw the parts, weld them together and test the cart.'],
-  'ragdoll-delivery-chaos': ['giao hang khieng hang choi cung ban delivery co op', 'Phối hợp với đồng đội để khiêng hàng qua chướng ngại vật.', 'Work together to carry a package past obstacles.']
+  'ragdoll-delivery-chaos': ['giao hang khieng hang game choi cung ban be delivery game co op game', 'Phối hợp với đồng đội để khiêng hàng qua chướng ngại vật.', 'Work together to carry a package past obstacles.']
 };
 
 export function guide(slug, lang) {
@@ -28,7 +28,7 @@ export function guide(slug, lang) {
 
 // Giới hạn các cụm từ cũ trên bản công khai, kể cả RSS và chỉ mục tìm kiếm.
 // Nội dung biên tập mới không chứa những cụm này vẫn giữ nguyên.
-export function displayCopy(p) {
+export function displayCopy(p, lang = 'vi') {
   if ((p?.slug === 'desktop-pet' || p?.slug === 'piewheel') && p.faq?.length) {
     // Giữ thông tin ký số của từng bản, thay câu hướng dẫn cũ trong FAQ đã xuất bản.
     const caution = answer => answer
@@ -42,7 +42,9 @@ export function displayCopy(p) {
   const summary = /lừa đảo/.test(p.summary)
     ? 'Tìm thực tập và việc IT từ xa, lưu bộ lọc và theo dõi từng đơn ứng tuyển trên bảng Kanban.'
     : /scam|fraud/i.test(p.summary) ? 'Find internships and remote IT jobs, save filters and track applications on a Kanban board.' : p.summary;
-  return { ...p, summary, body: clarify(p.body), features: p.features?.map(clarify),
+  return { ...p, summary,
+    stack: lang === 'en' ? p.stack?.map(s => s === 'Supabase (tùy chọn)' ? 'Supabase (optional)' : s) : p.stack,
+    body: clarify(p.body), features: p.features?.map(clarify),
     changelog: p.changelog?.map(c => ({ ...c, notes: clarify(c.notes) })) };
 }
 

@@ -580,7 +580,7 @@ describe('M9.9 hồ sơ tác giả, thông số kỹ thuật, nhật ký phát t
   test('M10 quỹ đạo sản phẩm: vòng theo nền tảng, chấm là link tới sản phẩm (không nhận Tab), chú thích đếm đúng; mục đích trang ghi rõ', async () => {
     const t = (await app.api('GET', '/')).text;
     assert.match(t, /<p class="eyebrow">Trưng bày sản phẩm mình tự làm<\/p><h1 class="glow-title">/);
-    const o = t.match(/<div class="orbits live" aria-hidden="true">(.*?)<\/div>/s)[1];
+    const o = t.match(/<div class="orbits live" aria-hidden="true" data-script="[^"]+orbit\.js[^"]*" data-style="[^"]+orbit\.css[^"]*">(.*?)<\/div>/s)[1];
     const ring = r => [...o.match(new RegExp(`<span class="r${r}(?: on)?">(.*?)</span>`, 's'))[1].matchAll(/href="[^"]*\/p\/([a-z-]+)\/"/g)].map(m => m[1]);
     assert.deepEqual([ring(0), ring(1), ring(2)], [['web-app'], ['cong-cu'], ['khong-stack']]);
     assert.equal((o.match(/tabindex="-1"/g) || []).length, 3);

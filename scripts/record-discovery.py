@@ -67,13 +67,33 @@ with sync_playwright() as pw:
                 p.locator('#stage').evaluate('(el,url)=>{el.src=url;return el.decode()}',base+f'assets/screens/{slug}/{i:02}.jpg')
                 pause(3550)
         elif slug=='piewheel':
-            say('Giữ ở tâm vòng để bắt đầu');pause()
-            for idx,label in [(0,'Kéo lên để viết hoa'),(1,'Sang phải để viết thường'),(2,'Kéo xuống để đảo chữ')]:
-                say(label)
-                p.hover('.pie-hub');p.mouse.down();pause(500)
-                pos=p.locator(f'[data-command="{idx}"]').bounding_box()
-                p.mouse.move(pos['x']+pos['width']/2,pos['y']+pos['height']/2,steps=14)
-                pause(850);p.mouse.up();pause(1500)
+            # Quay một thao tác thật trên bản Labs, vẽ dấu tay tại đúng tọa độ con trỏ.
+            p.evaluate("""() => {
+              const dot = document.createElement('div');
+              dot.id='finger';
+              document.body.append(dot);
+              const sheet = document.adoptedStyleSheets[0];
+              sheet.insertRule('#stage {--lab-ink:118,174,255; background:radial-gradient(#344965 1px,transparent 1px) center / 16px 16px,#101a29; border:1px solid #485e7c}');
+              sheet.insertRule('#finger {position:fixed; z-index:9; width:28px; height:28px; margin:-14px; border-radius:50%; pointer-events:none; box-shadow:0 0 0 2px #fff,0 0 0 6px #559fff65; background:#5caaff60}');
+              sheet.insertRule('#finger.held {background:#eff6ffbf; transform:scale(.72)}');
+              sheet.insertRule('#stage .lab-save {display:none}');
+              document.addEventListener('pointermove', e => {dot.style.left=e.clientX+'px';dot.style.top=e.clientY+'px'});
+              document.addEventListener('pointerdown', () => dot.classList.add('held'));
+              document.addEventListener('pointerup', () => dot.classList.remove('held'));
+            }""")
+            def move_to(selector):
+                box=p.locator(selector).bounding_box()
+                p.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2,steps=24)
+            original=p.locator('#pie-out').text_content()
+            say('Giữ ở tâm vòng');p.hover('.pie-hub');pause(1050)
+            p.mouse.down();pause(750)
+            say('Kéo lên để chọn Viết hoa');move_to('[data-command="0"]');pause(1250)
+            say('Về tâm để bỏ chọn');move_to('.pie-hub');pause(1100)
+            assert p.locator('#pie-out').text_content()==original
+            say('Kéo lên lần nữa rồi thả');move_to('[data-command="0"]');pause(1100)
+            p.mouse.up();pause(450)
+            assert p.locator('#pie-out').text_content()==original.upper()
+            say('Cả dòng đã viết hoa');p.mouse.move(855,260,steps=18);pause(2100)
         elif slug=='happy-meal':
             say('Chọn món trong tầm 35.000 đồng');pause(1400)
             p.click('#spin-meal');pause(3000)
