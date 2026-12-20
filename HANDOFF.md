@@ -1,5 +1,10 @@
 # DevOrbit · HANDOFF (cập nhật 20/12/2026)
 
+## Cập nhật ECLIPSE: Ascension `v0.2.0-preview` (Wave 16) ngày 20/12/2026 (*tự kiểm bởi Gemini*)
+
+- Chủ trang đã yêu cầu cập nhật bản mới nhất của **ECLIPSE: Ascension** lên DevOrbit.
+- Đã phát hành pre-release `EclipseAscension@v0.2.0-preview` (`257,389,204 B`, SHA-256 `e0d5d9a6ea60c5f156e31191c9007a3afd74f082825cf9dad084d7b10b7583f5`), cập nhật ảnh bìa (`1600×900`), 5 ảnh màn hình Wave 16 (`1280×720`) + toàn bộ biến thể WebP (`variants OK`), cập nhật & duyệt bản nháp song ngữ VI/EN (`rev-b159ad3j`), kiểm tra `npm test` (`389/389`), `check-links` (`34/34`), `smoke --check-external` (`1,055/1,055`) và đăng artifact `site-2026-12-20T15-28-50-147Z-7926ce` (`516` tệp) lên [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/).
+
 ## Phase 63 · tối ưu ảnh, quỹ đạo và nền sao ngày 20/12/2026
 
 - Chủ trang đã yêu cầu commit, push và đăng [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/) với artifact `site-2026-12-20T14-25-09-175Z-135203`. Đã kiểm tra checksum 515 tệp, đủ 17 dự án, CV vẫn ẩn. So với [bản đã thử local](dist/phase63/QA.md), chỉ thời điểm tạo manifest thay đổi.
