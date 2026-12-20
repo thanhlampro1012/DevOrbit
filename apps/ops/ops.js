@@ -259,6 +259,14 @@ export function scanArtifactFiles(files) {
     if (/\.map$/.test(path)) problems.push(`${path}: source map`);
     if (!TEXT_FILE.test(path)) {
       const e = (path.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+      if (path === 'assets/clips/voice-example.wav') {
+        const wav = Buffer.from(content);
+        if (wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE' ||
+            !wav.equals(readFileSync(new URL('../public/clips/voice-example.wav', import.meta.url)))) {
+          problems.push(path + ': sai tệp âm thanh mẫu');
+        }
+        continue;
+      }
       if (clipSlugs.some(slug => path === 'assets/clips/' + slug + '.webm')) {
         const source = new URL('../public/' + path.slice('assets/'.length), import.meta.url);
         if (sniffVideo(Buffer.from(content)) !== 'video/webm' || !Buffer.from(content).equals(readFileSync(source)))

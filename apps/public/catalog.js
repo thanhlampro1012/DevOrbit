@@ -1,5 +1,5 @@
 // Chỉ tải trên các trang danh mục. Tìm nhanh toàn site vẫn do public.js xử lý.
-export function initCatalog({ root, still, norm, rank, syncMaxScroll }) {
+export function initCatalog({ root, still, norm, rank, syncMaxScroll, searchItems }) {
   // Chuyển cảnh bị trình duyệt bỏ qua => cả 3 promise reject; đánh dấu đã xử lý để không thành lỗi console.
   // pagereveal/pageswap (chuyển giữa 2 trang) nằm ở theme.js: có mặt trước lần vẽ đầu mà public.js không phải chặn vẽ.
   function quiet(vt) { [vt.ready, vt.updateCallbackDone, vt.finished].forEach(function (p) { if (p) p.catch(function () {}); }); }
@@ -14,6 +14,9 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll }) {
     var pinnedNote = document.querySelector('.pinned-note');
     var initialCount = count && count.textContent;
     var filterLinks = document.querySelectorAll('.filters a');
+    var current = document.querySelector('.filters a[aria-current]');
+    var platform = current && current.dataset.pfKey;
+    var otherProducts = platform ? searchItems.filter(function (p) { return p.platform && p.platform !== platform; }) : [];
     var tools = document.querySelector('.catalog-tools');
     var filterBtn = form.querySelector('.filter-toggle');
     var filterBadge = filterBtn && filterBtn.querySelector('.ft-badge');
@@ -24,7 +27,10 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll }) {
     var activeStatus = '';
     var mobileDrawerMq = window.matchMedia && matchMedia('(max-width: 759px)');
     var drawerOpen = false;
-    var cardMeta = function (c) { var a = c.querySelector('h3 > a'); return a ? a.dataset : {}; };
+    var cardMeta = new Map(cards.map(card => {
+      var link = card.querySelector('h3 > a');
+      return [card, link ? link.dataset : {}];
+    }));
     var syncDrawer = function () {
       if (!tools || !filterBtn) return;
       var isMob = !!(mobileDrawerMq && mobileDrawerMq.matches);
@@ -60,7 +66,10 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll }) {
             activeStatus = '';
             stBtns.forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-st') === '')); });
           }
-          now();
+          now(function () {
+            var next = activeChipsEl.querySelector('button');
+            (next || input).focus();
+          });
         });
         activeChipsEl.appendChild(btn);
       });
@@ -70,27 +79,36 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll }) {
       var sortMode = sortSel ? sortSel.value : 'default';
       var needVal = needSel ? needSel.value : '';
       var hasActiveFilter = !!(q || activeStatus || needVal || sortMode !== 'default');
+      // Xếp hạng một lần cho mỗi thẻ, dùng chung cho sắp xếp và đếm bộ lọc.
+      var scores = q ? new Map(cards.map(c => [c, rank(cardMeta.get(c).name, c.dataset.k, q)])) : null;
       if (gridEl && cards.length > 1) {
         var ordered = cards.slice().sort(function (a, b) {
-          var ma = cardMeta(a), mb = cardMeta(b);
+          var ma = cardMeta.get(a), mb = cardMeta.get(b);
           if (sortMode === 'updated') return (mb.upd || '').localeCompare(ma.upd || '') || Number(ma.ord || 0) - Number(mb.ord || 0);
           if (sortMode === 'name') return (ma.name || '').localeCompare(mb.name || '', document.documentElement.lang || 'vi');
-          if (q) return rank(ma.name, a.dataset.k, q) - rank(mb.name, b.dataset.k, q);
+          if (scores) return scores.get(a) - scores.get(b);
           return Number(ma.ord || 0) - Number(mb.ord || 0);
         });
         ordered.forEach(function (c, i) { if (gridEl.children[i] !== c) gridEl.insertBefore(c, gridEl.children[i]); });
       }
-      var bySt = {}, byNeed = {};
+      var bySt = {}, byNeed = {}, byPlatform = {};
+      var recordMatch = function (k) {
+        byPlatform[k] = (byPlatform[k] || 0) + 1;
+        byPlatform[''] = (byPlatform[''] || 0) + 1;
+      };
+      otherProducts.forEach(function (p) {
+        if (Number.isFinite(rank(p.n, p.k, q)) && (!activeStatus || p.status === activeStatus) && (!needVal || p.need === needVal)) recordMatch(p.platform);
+      });
       cards.forEach(function (c) {
-        var m = cardMeta(c);
-        var matchQ = !q || c.getAttribute('data-k').indexOf(q) >= 0;
+        var m = cardMeta.get(c);
+        var matchQ = !scores || Number.isFinite(scores.get(c));
         var matchSt = !activeStatus || m.st === activeStatus;
         var matchNeed = !needVal || m.need === needVal;
         if (matchQ && matchNeed) { bySt[m.st] = (bySt[m.st] || 0) + 1; bySt[''] = (bySt[''] || 0) + 1; }
         if (matchQ && matchSt) { byNeed[m.need] = (byNeed[m.need] || 0) + 1; byNeed[''] = (byNeed[''] || 0) + 1; }
         var on = matchQ && matchSt && matchNeed;
         c.hidden = !on;
-        if (on) n++;
+        if (on) { n++; recordMatch(m.platform); }
       });
       // Cập nhật số lượng động trên từng lựa chọn trạng thái / nhu cầu để khách thấy ngay trước khi bấm
       stBtns.forEach(function (b) {
@@ -125,25 +143,19 @@ export function initCatalog({ root, still, norm, rank, syncMaxScroll }) {
         langLink.href = other.href;
       }
       if (u.href !== location.href) history.replaceState(history.state, '', u);
-      // Chuyển nền tảng giữ vị trí #danh-muc, hiển thị số kết quả khớp nhu cầu hiện tại và tránh kẹt 0 kết quả
+      // Mỗi liên kết giữ cùng truy vấn và bộ lọc, kể cả khi nhóm đó có 0 kết quả.
       Array.prototype.forEach.call(filterLinks, function (a) {
         var l = new URL(a.href);
-        if (raw) l.searchParams.set('q', raw); else l.searchParams.delete('q');
-        var needsMap = null;
-        try { needsMap = JSON.parse(a.getAttribute('data-pf-needs') || 'null'); } catch (e) { needsMap = null; }
-        var pfCount = Number(a.getAttribute('data-pf-total') || 0);
-        if (needVal && needsMap) {
-          pfCount = Number(needsMap[needVal] || 0);
-          // Nếu nền tảng đích có sản phẩm khớp nhu cầu này thì giữ need; nếu = 0 thì vẫn báo (0) và không giữ filter xung đột để tránh trang trắng bất ngờ
-          if (pfCount > 0) l.searchParams.set('need', needVal); else l.searchParams.delete('need');
-        } else l.searchParams.delete('need');
-        if (sortMode !== 'default') l.searchParams.set('sort', sortMode); else l.searchParams.delete('sort');
-        if (activeStatus) l.searchParams.set('st', activeStatus); else l.searchParams.delete('st');
+        var pfCount = byPlatform[a.dataset.pfKey] || 0;
+        ['q', 'need', 'sort', 'st'].forEach(function (key) {
+          if (u.searchParams.has(key)) l.searchParams.set(key, u.searchParams.get(key));
+          else l.searchParams.delete(key);
+        });
         l.hash = 'danh-muc';
         a.href = l.href;
         var cntEl = a.querySelector('.f-cnt');
         if (cntEl) cntEl.textContent = '(' + pfCount + ')';
-        a.classList.toggle('is-zero', !!(needVal && pfCount === 0));
+        a.classList.toggle('is-zero', pfCount === 0);
       });
     };
     // Thẻ trượt về chỗ mới thay vì nhảy cóc (View Transition trong trang; không hỗ trợ / giảm chuyển động => đổi ngay)

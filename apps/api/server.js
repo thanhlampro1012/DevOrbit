@@ -36,7 +36,7 @@ const ADMIN_DIR = fileURLToPath(new URL('../admin/', import.meta.url));
 // Module của Admin (apps/admin/js/*.js) phục vụ tại /admin-js/<tên>.js — danh sách cố định lúc khởi động, không nhận đường dẫn tùy ý.
 const ADMIN_MODULES = Object.fromEntries(readdirSync(join(ADMIN_DIR, 'js')).filter(f => /^[a-z-]+\.js$/.test(f)).map(f => ['/admin-js/' + f, [join(ADMIN_DIR, 'js'), f]]));
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
-const PUBLIC_ASSETS = ['sky.js', 'catalog.js', 'catalog.css', 'product.css', 'labs.css', 'labs.js', 'discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
+const PUBLIC_ASSETS = ['sky.js', 'catalog.js', 'catalog.css', 'product.css', 'samples.css', 'samples.js', 'labs.css', 'labs.js', 'discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
 const PUBLIC_ROUTES = Object.fromEntries(PUBLIC_ASSETS.map(file => ['/' + file, [PUBLIC_DIR, file]]));
 
 export function createApp(config, { dbFile, seed = true, adapter, linkChecker, mediaResolver } = {}) {
@@ -200,6 +200,9 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     for (const f of PUBLIC_ASSETS) files.set(f, built[f]);
     files.set('sitemap.xml', sitemapXml(items));
     files.set('robots.txt', robotsTxt());
+    if (pubs.some(p => p.slug === 'voice-studio')) {
+      files.set('assets/clips/voice-example.wav', readFileSync(join(PUBLIC_DIR, 'clips', 'voice-example.wav')));
+    }
     for (const p of pubs.filter(hasClip)) {
       const name = p.slug + '.webm';
       files.set('assets/clips/' + name, readFileSync(join(PUBLIC_DIR, 'clips', name)));
@@ -1589,11 +1592,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   });
   route('GET', '/assets/clips/:file', (req, res, ctx) => {
     const file = ctx.params.file;
-    const item = publishedItems().find(x => file === x.pub.slug + '.webm' && hasClip(x.pub));
+    const voice = file === 'voice-example.wav';
+    const item = publishedItems().find(x => voice ? x.pub.slug === 'voice-studio' : file === x.pub.slug + '.webm' && hasClip(x.pub));
     if (!item) { res.writeHead(404); return res.end(); }
     const clip = staticFile(join(PUBLIC_DIR, 'clips', file));
     if (!clip) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'Content-Type': 'video/webm', 'Content-Length': clip.body.length, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+    res.writeHead(200, { 'Content-Type': voice ? 'audio/wav' : 'video/webm', 'Content-Length': clip.body.length, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
     res.end(clip.body);
   });
   const usesPage = lang => (req, res) => {

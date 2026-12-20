@@ -176,22 +176,31 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
       var rMin = Math.max(0, Math.min.apply(null, cs.map(function (c) { return c[0]; })) - 40), rMax = Math.max.apply(null, cs.map(function (c) { return c[0]; })) + 40;
       var aMin = Math.min.apply(null, cs.map(function (c) { return c[1]; })), aMax = Math.max.apply(null, cs.map(function (c) { return c[1]; }));
       A0 = aMin - 0.5; SPAN = aMax - aMin + 1;
-      var n = Math.min(220, Math.round(W * H / 6200)); stars = [];
+      var n = Math.min(220, Math.round(W * H / 6200)), bright = []; stars = [];
       for (var i = 0; i < n; i++) {
         var m = Math.pow(Math.random(), 3.2); // phần lớn sao mờ, ít sao sáng — như cấp sao thật
-        stars.push({ r: Math.sqrt(rMin * rMin + Math.random() * (rMax * rMax - rMin * rMin)), a: A0 + Math.random() * SPAN, m: m });
+        var r = Math.sqrt(rMin * rMin + Math.random() * (rMax * rMax - rMin * rMin)), a = A0 + Math.random() * SPAN;
+        var star = { r: r, a: a, m: m, x: 0, y: 0, fill: 'rgba(' + INK + ',' + (0.28 + m * 0.6) + ')' };
+        stars.push(star);
+        if (m > 0.42) {
+          star.x = r * Math.cos(a); star.y = r * Math.sin(a);
+          bright.push(star);
+        }
       }
-      // Chòm sao: mỗi sao sáng nối tới 1–2 sao sáng gần nhất (khoảng cách không đổi khi quay)
-      var bright = stars.filter(function (s) { return s.m > 0.42; }), lim = Math.min(W, H) * 0.22; links = [];
+      // Mỗi cặp chỉ xét một lần, giữ hai khoảng cách nhỏ nhất theo thứ tự ban đầu.
+      var lim = Math.min(W, H) * 0.22; links = [];
       bright.forEach(function (s, i) {
-        var near = bright.map(function (o, j) { return [j, Math.hypot(s.r * Math.cos(s.a) - o.r * Math.cos(o.a), s.r * Math.sin(s.a) - o.r * Math.sin(o.a))]; })
-          .filter(function (d) { return d[0] > i && d[1] < lim; }).sort(function (x, y) { return x[1] - y[1]; }).slice(0, i % 3 === 0 ? 2 : 1);
-        near.forEach(function (d) { links.push([s, bright[d[0]], d[1]]); });
+        var first, second, d1 = lim, d2 = lim;
+        for (var j = i + 1; j < bright.length; j++) {
+          var o = bright[j], d = Math.hypot(s.x - o.x, s.y - o.y);
+          if (d < d1) {
+            second = first; d2 = d1;
+            first = o; d1 = d;
+          } else if (d < d2) { second = o; d2 = d; }
+        }
+        if (first) links.push([s, first, d1]);
+        if (second && i % 3 === 0) links.push([s, second, d2]);
       });
-    };
-    var pos = function (s) {
-      var a = A0 + ((s.a - A0 + rot) % SPAN + SPAN) % SPAN;
-      return [P.x + s.r * Math.cos(a), P.y + s.r * Math.sin(a)];
     };
     var draw = function () {
       g.clearRect(0, 0, W, H); g.lineCap = 'round';
@@ -201,18 +210,23 @@ export function createSky({ cosmos, hero, isLight, scrolling, idle, scrollTop })
       for (var k = 1; k * step < Math.hypot(W, H) * 1.6; k++) { g.beginPath(); g.arc(P.x, P.y, k * step, 0, 6.2832); g.stroke(); }
       g.setLineDash([]); g.strokeStyle = 'rgba(' + INK + ',.1)';
       for (var q = 0; q < 24; q++) { var ang = q * 0.2618 + rot; g.beginPath(); g.moveTo(P.x, P.y); g.lineTo(P.x + Math.cos(ang) * 4000, P.y + Math.sin(ang) * 4000); g.stroke(); }
-      // Chòm sao
+      // Dùng chung tọa độ cho các nét nối và đốm sao, không tạo mảng vị trí mỗi khung.
+      for (var i = 0; i < stars.length; i++) {
+        var star = stars[i], a = A0 + ((star.a - A0 + rot) % SPAN + SPAN) % SPAN;
+        star.x = P.x + star.r * Math.cos(a);
+        star.y = P.y + star.r * Math.sin(a);
+      }
       g.strokeStyle = 'rgba(' + INK + ',.3)'; g.lineWidth = 0.9;
       links.forEach(function (l) {
-        var p1 = pos(l[0]), p2 = pos(l[1]);
-        if (Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) > l[2] + 2) return; // một đầu vừa vòng sang mép kia: bỏ nét
-        g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
+        var p1 = l[0], p2 = l[1];
+        if (Math.hypot(p1.x - p2.x, p1.y - p2.y) > l[2] + 2) return; // một đầu vừa vòng sang mép kia: bỏ nét
+        g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.stroke();
       });
       // Sao: cấp mờ = chấm nhỏ; sáng = chấm + vòng; rất sáng = thêm chữ thập
       stars.forEach(function (s) {
-        var p = pos(s), x = p[0], y = p[1];
+        var x = s.x, y = s.y;
         if (x < -10 || y < -10 || x > W + 10 || y > H + 10) return;
-        g.fillStyle = 'rgba(' + INK + ',' + (0.28 + s.m * 0.6) + ')';
+        g.fillStyle = s.fill;
         g.beginPath(); g.arc(x, y, 0.6 + s.m * 2.2, 0, 6.2832); g.fill();
         if (s.m > 0.42) { g.strokeStyle = 'rgba(' + INK + ',.45)'; g.lineWidth = 0.7; g.beginPath(); g.arc(x, y, 3.2 + s.m * 2.6, 0, 6.2832); g.stroke(); }
         if (s.m > 0.8) { g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.moveTo(x, y - 9); g.lineTo(x, y + 9); g.stroke(); }

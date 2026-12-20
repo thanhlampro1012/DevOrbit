@@ -185,7 +185,7 @@ describe('M4.2 trang chủ danh mục + trang chi tiết', () => {
     assert.match(r.text, /class="btn primary"[^>]*href="https:\/\/dl\.example\.org\/pet-1\.0\.exe"[^>]*>Tải cho Windows/);
     assert.doesNotMatch(r.text, /broken\/pet-0\.9/);
     assert.match(r.text, new RegExp(SHA));
-    assert.match(r.text, /5\.0 MB/);
+    assert.match(r.text, /5\.0 MiB/);
     assert.match(r.text, /Dẫn ra GitHub Releases/);
     assert.match(r.text, /Thử nghiệm/);
   });
@@ -328,7 +328,8 @@ describe('M4.3 bản tải: kiểm link, thu hồi riêng, bật lại', () => {
     assert.ok(chk.json.links.every(l => l.state === 'ok'));
     const back = (await app.api('GET', '/p/tool/')).text;
     assert.match(back, /Tải cho Windows/);
-    assert.match(back, /class="smartscreen"><small>Windows có thể hiện cảnh báo SmartScreen[^<]*Run anyway/); // bản Windows chưa ký số
+    assert.match(back, /class="smartscreen"><small>Windows có thể hiện cảnh báo SmartScreen[^<]*SHA-256/);
+    assert.doesNotMatch(back, /Run anyway|Vẫn chạy/); // bản Windows chưa ký số
     const st = (await app.api('GET', `/api/admin/drafts/${id}/links`, { token: app.token })).json.links;
     assert.ok(st.every(l => l.checked_at));
   });
@@ -438,6 +439,14 @@ test('Từ khóa nhu cầu dùng chung cho danh mục, Ctrl+K và chỉ mục t�
   }
 });
 
+test('Nhãn English phân biệt bản cài chính và dự phòng của Motion Control Studio', async () => {
+  const { downloadLabel } = await import('../apps/api/project-guides.js');
+  assert.equal(downloadLabel('Native Lite ZIP (14.6 MiB, cần .NET 10 Runtime)', 'vi', 15309210), 'Native Lite ZIP (cần .NET 10 Runtime)');
+  assert.equal(downloadLabel('Native Setup (khuyên dùng, 53.7 MiB)', 'en', 56308531), 'Native Setup (recommended)');
+  assert.equal(downloadLabel('Native Setup C++20 ONNX (khuyên dùng, 53.7 MiB)'), 'Native Setup C++20 ONNX (recommended, 53.7 MiB)');
+  assert.equal(downloadLabel('Setup bản chuẩn Python MediaPipe CPU (dự phòng)'), 'Standard Setup · Python MediaPipe CPU (fallback)');
+});
+
 test('Trang sản phẩm có hành động phù hợp và không hứa quyền truy cập riêng', async () => {
   const { renderDetail } = await import('../apps/api/public-site.js');
   const base = 'https://me.github.io/DevOrbit/';
@@ -445,6 +454,13 @@ test('Trang sản phẩm có hành động phù hợp và không hứa quyền t
     slug, name:slug, category:'App', summary:'Test', body:'Intro', platform:'web', state:'published', approved:true, sample:false, ...extra
   }], ['cdn.example.org'])[0] });
   const media = [1,2,3].map(i => ({ url:'https://cdn.example.org/' + i + '.jpg', description:'sample ' + i }));
+  const oldFaq = (q, a) => ({ faq:[{ q, a }, { q:'Offline?', a:'Ứng dụng vẫn chạy khi không có mạng.' }] });
+  const pie = render('piewheel', oldFaq('SmartScreen?', 'Chưa ký số EV. Hãy đối chiếu SHA-256 trước khi chọn Thông tin thêm → Vẫn chạy.'));
+  const pet = render('desktop-pet', oldFaq('Signed?', 'Unsigned beta. Verify the SHA-256 checksum first, then click More info → Run anyway if Windows SmartScreen prompts.'), 'en');
+  assert.match(pie, /Chưa ký số EV\. Hãy đối chiếu nguồn phát hành/);
+  assert.match(pie, /Ứng dụng vẫn chạy khi không có mạng/);
+  assert.match(pet, /Unsigned beta\. Check the publisher/);
+  assert.doesNotMatch(pet + pie, /Run anyway|Vẫn chạy/);
   const privatePage = render('our-little-universe', { media });
   assert.match(privatePage, /href="#gallery"[^>]*>Xem 3 ảnh mẫu/);
   assert.equal((privatePage.match(/class="lb-strip"/g) || []).length, 1);
@@ -765,12 +781,12 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
       assert.match(feedEn.text, /\/en\/p\/du-an-a\/#thay-doi/);
       const usesVi = await app.api('GET', '/uses/');
       assert.equal(usesVi.status, 200);
-      assert.match(usesVi.text, /Công cụ &amp; đang làm|Công cụ & đang làm/);
+      assert.match(usesVi.text, /<title>Về mình · [^<]+<\/title>[\s\S]*aria-current="page">Về mình<\/span>/);
       assert.match(usesVi.text, /TypeScript/);
       assert.match(usesVi.text, /Dự án A/);
       const usesEn = await app.api('GET', '/en/uses/');
       assert.equal(usesEn.status, 200);
-      assert.match(usesEn.text, /<html lang="en">[\s\S]*Uses &amp; now|Uses & now/);
+      assert.match(usesEn.text, /<html lang="en">[\s\S]*<title>About · [^<]+<\/title>[\s\S]*aria-current="page">About<\/span>/);
       assert.match((await app.api('GET', '/sitemap.xml')).text, /\/uses\/<\/loc>[\s\S]*\/en\/uses\/<\/loc>/);
     } finally { await app.close(); }
   });
@@ -864,7 +880,9 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
     assert.match(home, /data-specs="\[&quot;v1\.2\.0&quot;,&quot;React 19&quot;,&quot;TypeScript&quot;\]"/);
     assert.match(home, /data-demo="https:\/\/dl\.example\.org\/study"/);
     assert.match(home, /class="btn ghost preview-demo"/);
-    assert.match(home, /data-pf-needs="\{&quot;learn&quot;:2\}"/);
+    const platformIndex = JSON.parse(webCat.match(/id="pub-search">([^<]+)</)[1]);
+    assert.equal(platformIndex.filter(p => p.platform === 'web' && p.need === 'learn').length, 2);
+    assert.ok(platformIndex.every(p => p.status && p.k));
 
     // Trang chi tiết: lý do gợi ý sản phẩm liên quan + ghi chú chưa ký số EV gần nút tải Windows
     const detStudy = renderDetail({ pub: items[0], related: [items[1]], base, author: 'Tác giả', lang: 'vi' });

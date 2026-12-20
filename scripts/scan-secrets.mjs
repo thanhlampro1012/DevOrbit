@@ -9,7 +9,7 @@ import { scanSecrets } from '../packages/domain/rules.js';
 
 // Tệp chứa MẪU/mồi có chủ đích (định nghĩa regex, test chặn bí mật) — không phải bí mật thật.
 const SKIP = [/^tests\//, /^packages\/domain\/rules\.js$/, /^packages\/domain\/logger\.js$/, /^scripts\/scan-secrets\.mjs$/];
-const BINARY = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico', '.woff', '.woff2', '.ttf', '.mp4', '.webm', '.zip', '.pdf', '.db', '.sqlite']);
+const BINARY = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico', '.woff', '.woff2', '.ttf', '.mp4', '.webm', '.wav', '.zip', '.pdf', '.db', '.sqlite']);
 const FORBIDDEN_PATH = [
   [/(^|\/)\.env(\.[^/]*)?$/, 'tệp .env'], [/^\.local\//, 'thư mục .local/'], [/^backups\//, 'thư mục backups/'],
   [/\.(db|sqlite)(-wal|-shm)?$/, 'tệp cơ sở dữ liệu'], [/(^|\/)id_(rsa|ed25519)$/, 'khóa SSH'], [/\.pem$/, 'tệp .pem']

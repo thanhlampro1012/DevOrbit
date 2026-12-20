@@ -255,6 +255,12 @@ def run_discovery(browser):
     check('Thư viện 320px không bị cắt sau cuộn', not page.evaluate(header_hits) and
           page.locator('.site-nav').evaluate('e => e.scrollWidth <= e.clientWidth + 1'))
     check('Trang chủ không tải mã demo Labs', not page.evaluate("performance.getEntriesByType('resource').some(r => r.name.includes('/labs.js'))"))
+    page.locator('.nav-expand').click()
+    check('Menu thu gọn có lối vào Về mình và đổi ngôn ngữ',
+          page.locator('.site-nav a[href$="/uses/"]').is_visible() and page.locator('.nav-tools .lang').is_visible())
+    page.keyboard.press('Escape')
+    check('Escape đóng menu và giữ focus', page.locator('.nav-expand').get_attribute('aria-expanded') == 'false'
+          and page.locator('.nav-expand').evaluate('e=>document.activeElement===e'))
     page.get_by_role('button', name='Xem lại', exact=True).click()
     check('Nút sao mở thư viện ở 320px', page.is_visible('.library'))
     check('Giải thích dấu trang riêng trên trình duyệt', 'trình duyệt này' in page.inner_text('#library-note')
@@ -282,6 +288,12 @@ def run_discovery(browser):
     check('Có mục đã lưu', 'Happy Meal' in page.inner_text('.lib-results'))
     page.click('[data-list="recent"]')
     check('Gần đây có trang đã xem', 'Happy Meal' in page.inner_text('.lib-results'))
+    page.click('.library summary')
+    page.click('[data-clear-history]')
+    page.click('[data-confirm-clear]')
+    history = page.evaluate("JSON.parse(localStorage.getItem('devorbit.library.v1'))")
+    check('Xóa riêng lịch sử giữ dấu trang', not history['recent'] and not history['positions']
+          and 'happy-meal' in history['saved'])
     page.keyboard.press('Escape')
     page.evaluate("""() => {
         const key = 'devorbit.library.v1', s = JSON.parse(localStorage.getItem(key));
@@ -299,6 +311,12 @@ def run_discovery(browser):
     check('Xác nhận đã đọc còn hiệu lực', page.locator('.news-open').count() == 0)
     page.goto(BASE + '/labs/')
     check('Labs có sóng tín hiệu', page.locator('.sky-signal').is_visible())
+    page.set_viewport_size({'width': 768, 'height': 900})
+    page.evaluate("document.documentElement.style.fontSize='200%'")
+    check('Menu cỡ chữ 200% không che nút ở 768px', not page.evaluate(header_hits))
+    page.set_viewport_size({'width': 390, 'height': 844})
+    check('Menu cỡ chữ 200% không che nút ở 390px', not page.evaluate(header_hits))
+    page.evaluate("document.documentElement.style.removeProperty('font-size')")
     page.select_option('#meal-budget', '35')
     page.click('#spin-meal')
     check('Quay chọn món đúng ngân sách', page.inner_text('#dish-out').endswith(('20.000 ₫', '30.000 ₫', '35.000 ₫')))
@@ -380,6 +398,13 @@ def run_showcase_ux(browser):
     page.keyboard.type('thu cung'); wait_until(page, '() => ' + VIS + " === 1 && location.search.includes('q=thu+cung')")  # không dấu vẫn khớp "Thú cưng"; chờ cả URL: từ khóa dở "thu" cũng ra 1 thẻ
     check('tìm tức thì không dấu, không tải lại trang', page.evaluate(VIS) == 1 and 'q=thu+cung' in page.url and total > 1, f'{total} -> {page.evaluate(VIS)} {page.url}')
     check('số đếm cập nhật', page.locator('.count').inner_text().startswith('1 / '), page.locator('.count').inner_text())
+    check('số theo từng nền tảng cùng khớp từ khóa', page.evaluate("""() => {
+      const links = [...document.querySelectorAll('.filters a')];
+      return links.length > 1 && links.every(a => {
+        const matches = [...document.querySelectorAll('.grid > .card:not([hidden]) h3 a')].filter(c => !a.dataset.pfKey || c.dataset.platform === a.dataset.pfKey);
+        return a.querySelector('.f-cnt').textContent === '(' + matches.length + ')' && new URL(a.href).searchParams.get('q') === 'thu cung';
+      });
+    }"""))
     page.locator('#q').fill('khongcosanphamnay'); wait_until(page, "() => !document.querySelector('.empty').hidden")
     check('không khớp => báo trống', page.locator('.empty').is_visible() and page.evaluate(VIS) == 0)
     page.locator('#q').fill(''); wait_until(page, "() => !document.querySelector('.grid > .card[data-k][hidden]') && !location.search.includes('q=')")
@@ -408,12 +433,18 @@ def run_showcase_ux(browser):
     check('Esc đóng và trả focus', page.evaluate("!document.querySelector('.preview-dialog').open && document.activeElement.matches('.quick-open')"))
     page.click('.active-chips .active-chip')
     wait_until(page, "() => !location.search && !document.documentElement.classList.contains('vt-local')")
+    check('gỡ bộ lọc cuối trả focus về ô tìm', page.evaluate("document.activeElement.id === 'q'"))
     # Đợt 3: Quick Search toàn site (Ctrl+K) + lọc sắp xếp danh mục + QR trên trang chi tiết
     page.keyboard.press('Control+k'); page.wait_for_selector('dialog.pub-cmd[open]')
     page.fill('.pc-in', 'thu cung'); page.wait_for_timeout(100)
     check('Đợt 3 Quick Search Ctrl+K lọc không dấu tức thì', page.locator('.pc-item').count() == 1 and 'Desktop Pet' in page.inner_text('.pc-list'))
     page.keyboard.press('Escape'); page.wait_for_timeout(100)
     check('Đợt 3 Esc đóng Quick Search', page.locator('dialog.pub-cmd[open]').count() == 0)
+    page.keyboard.press('Control+k'); page.wait_for_selector('dialog.pub-cmd[open]')
+    page.locator('.pc-close').focus()
+    page.keyboard.press('Enter')
+    wait_until(page, "() => !document.querySelector('dialog.pub-cmd').open")
+    check('Enter tại nút đóng không mở dự án', page.locator('#q').is_visible() and '/p/' not in page.url)
     if page.locator('#cat-sort').is_visible():
         page.select_option('#cat-sort', 'name')
         wait_until(page, "() => { const n = [...document.querySelectorAll('.grid:not(.one) > .card:not([hidden]) h3')].map(e => e.textContent.trim()); return n.length >= 2 && n[0] === 'Desktop Pet'; }")
@@ -463,6 +494,18 @@ def run_showcase_ux(browser):
     check('mobile: bộ lọc phụ thu gọn trong nút Bộ lọc', page.locator('.filter-toggle').is_visible() and page.locator('#catalog-tools').is_hidden())
     page.click('.filter-toggle')
     check('mobile: mở ngăn Bộ lọc hiện đủ điều khiển', page.locator('#catalog-tools').is_visible() and page.locator('.filter-toggle').get_attribute('aria-expanded') == 'true')
+    page.set_viewport_size({'width': 320, 'height': 640})
+    page.select_option('#cat-sort', 'name')
+    wait_until(page, "() => location.search.includes('sort=name') && !document.documentElement.classList.contains('vt-local')")
+    check('320px: ô tìm và nút kèm số bộ lọc nằm trong lề', page.evaluate("""() => {
+      const form = document.querySelector('.catalog-bar').getBoundingClientRect();
+      const input = document.getElementById('q').getBoundingClientRect();
+      const button = document.querySelector('.filter-toggle').getBoundingClientRect();
+      return input.width >= 120 && button.left >= input.right && button.right <= form.right + 1;
+    }"""))
+    page.select_option('#cat-sort', 'default')
+    wait_until(page, "() => !location.search.includes('sort=') && !document.documentElement.classList.contains('vt-local')")
+    page.set_viewport_size({'width': 390, 'height': 800})
     page.click('.filter-toggle')
     check('Không cắt bộ lọc ở mép màn hình', page.evaluate("[...document.querySelectorAll('.filters a')].every(a => a.getBoundingClientRect().right <= innerWidth)"))
     page.click('.hero-go')
