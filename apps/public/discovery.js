@@ -155,15 +155,16 @@
 
   const lib = one('.library');
   const grid = one('.lab-grid');
-  function restoreDeck() {
+  function restoreDeck(rollover = false) {
     if (grid) document.dispatchEvent(new CustomEvent('devorbit-study', {
-      detail:{ topics, week:week(), day:nextDeck(), deck:state.deck }
+      detail:{ topics, week:week(), day:nextDeck(), deck:state.deck, rollover }
     }));
   }
   function refreshCalendar() {
     document.dispatchEvent(new CustomEvent('devorbit-calendar', { detail:{ daily:state.daily, challenge:state.challenge } }));
   }
   if (grid) {
+    document.addEventListener('devorbit-week', () => restoreDeck(true));
     restoreDeck();
     refreshCalendar();
     document.addEventListener('devorbit-mission', e => {
@@ -236,17 +237,29 @@
     return releases.filter(r => !read.has(r.key));
   }
   const isSaved = p => state.saved.includes(p.id);
-  function toggle(p) {
+  function toggle(p, restoreAt) {
     if (!p) return;
-    const removing = isSaved(p);
+    const index = state.saved.indexOf(p.id);
+    const removing = index >= 0;
     if (removing) state.saved = state.saved.filter(id => id !== p.id);
+    else if (restoreAt != null) state.saved.splice(restoreAt, 0, p.id);
     else { state.saved.unshift(p.id); metric('save'); }
     persist(); refresh();
     if (!one('dialog[open]')) announceSave(p, removing);
     if (lib.open) {
       one('.sky-saved', lib)?.classList.toggle('saved-now', !removing);
-      const same = all('.save-star', lib).find(b => b.dataset.product === p.id);
-      (same || one('[aria-pressed=true]', one('.lib-tabs', lib))).focus();
+      if (list === 'saved' && removing) {
+        // Đặt Hoàn tác ngay chỗ vừa bỏ lưu. Đổi tab hoặc thay danh sách sẽ hủy nút này.
+        const panel = one('.lib-results', lib);
+        const undo = button(w('Hoàn tác bỏ lưu · ', 'Undo removal · ') + p.n, () => {
+          if (!isSaved(p)) toggle(p, index);
+        }, 'st-pill lib-undo');
+        panel.insertBefore(undo, panel.children[index] || null);
+        undo.focus();
+      } else {
+        const same = all('.save-star', lib).find(b => b.dataset.product === p.id);
+        (same || one('[aria-pressed=true]', one('.lib-tabs', lib))).focus();
+      }
       if (durable) one('.lib-status', lib).textContent = (removing ? w('Đã bỏ lưu ', 'Removed ') : w('Đã lưu ', 'Saved ')) + p.n;
     }
   }
@@ -350,7 +363,7 @@
     }
     if (list === 'new' && rows.length > 1) panel.append(button(w('Đánh dấu cả nhóm đã đọc', 'Mark this group as read'), () => markRead(rows)));
     one('#history-pref', lib).checked = state.history;
-    one('[data-clear-history]', lib).hidden = !state.recent.length;
+    one('[data-clear-history]', lib).hidden = !state.recent.length && state.daily == null && !state.challenge;
     const views = one('#views-pref', lib);
     views.disabled = !!blocked || !document.body.dataset.gc;
     try { views.checked = !views.disabled && localStorage.getItem('devorbit.noViews') !== '1'; }
@@ -471,7 +484,7 @@
       if (historyOnly) {
         forgetHistory(); persist(); refresh();
         one('#history-pref', lib).focus();
-        if (durable) one('.lib-status', lib).textContent = w('Đã xóa lịch sử xem.', 'Viewing history cleared.');
+        if (durable) one('.lib-status', lib).textContent = w('Đã xóa lịch sử xem và tiến độ học.', 'Viewing history and study progress cleared.');
         return;
       }
       clear.focus();

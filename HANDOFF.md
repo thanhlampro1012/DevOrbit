@@ -1,4 +1,11 @@
-# DevOrbit · HANDOFF (cập nhật 20/12/2026)
+# DevOrbit · HANDOFF (cập nhật 21/12/2026)
+
+## Năm vòng kiểm tra và bản phát hành ngày 21/12/2026
+
+- Bắt đầu từ `3871a41` với 17 dự án, gồm ECLIPSE Wave 16. Giữ nguyên thứ tự ghim, CV ẩn và nội dung các ảnh. Thay đổi gồm dùng chung ảnh bìa trùng với ảnh đầu bộ sưu tập, xem ảnh 1:1, chọn bản tải, tìm nhanh, hoàn tác bỏ lưu, xóa tiến độ và chuyển tuần trong Labs.
+- Chủ trang yêu cầu commit, push và đăng [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/). Bản phát hành `site-2026-12-20T18-15-16-177Z-3d3a8e` đã khớp checksum 515 tệp. So với bản kiểm thử chỉ có thời điểm tạo manifest thay đổi.
+- [Kết quả kiểm tra](dist/deep65/QA.md) và [preview](http://127.0.0.1:4586/DevOrbit/) chỉ có trên máy này. Khởi động lại bằng `node dist/deep65/preview.mjs`. Preview cũ ở cổng 4574 dùng dữ liệu trước Wave 16.
+- Chạy `npm.cmd run ci` và `python -X utf8 tests/browser/portfolio_check.py dist/deep65/builds/site-2026-12-20T17-30-03-760Z-1b5a5b/site`. Dùng lần lượt từng trình duyệt trên Windows. Ngoài kiểm thử tự động, vẫn cần kiểm tra cử chỉ trên điện thoại thật.
 
 ## Cập nhật ECLIPSE: Ascension `v0.2.0-preview` (Wave 16) ngày 20/12/2026 (*tự kiểm bởi Gemini*)
 

@@ -71,12 +71,12 @@ export function library(lang) {
   return `<dialog class="library" aria-labelledby="library-title" aria-describedby="library-note">
     <div class="preview-head"><strong id="library-title">${w('Xem lại dự án', 'Revisit projects')}</strong>${scene('saved')}<form method="dialog"><button class="preview-close" autofocus>${w('Đóng', 'Close')}</button></form></div>
     <div class="library-body">
-      <p id="library-note" class="device-note">${w('Bấm ☆ Lưu để mở lại dự án trên trình duyệt này.', 'Select ☆ Save to find a project in this browser. Your list is private.')}</p>
+      <p id="library-note" class="device-note">${w('Bấm ☆ Lưu để xem dự án sau. Danh sách riêng của bạn chỉ lưu trên trình duyệt này.', 'Select ☆ Save to revisit a project later. Your private list stays in this browser.')}</p>
       <div class="lib-tabs">${[['saved',w('Đã lưu','Saved')],['recent',w('Đã xem','Viewed')],['new',w('Tin mới', 'Updates')]].map(([k, label]) => `<button class="st-pill" data-list="${k}" type="button">${label}</button>`).join('')}</div>
       <div class="lib-results"></div>
       <details><summary>${w('Dữ liệu và thống kê', 'Data and analytics')}</summary>
       <label class="pref"><input type="checkbox" id="history-pref"> ${w('Ghi nhớ dự án đã xem và tiến độ học', 'Remember viewed projects and study progress')}</label>
-      <button type="button" class="st-pill" data-clear-history>${w('Xóa lịch sử xem', 'Clear viewing history')}</button>
+      <button type="button" class="st-pill" data-clear-history>${w('Xóa lịch sử xem và tiến độ học', 'Clear viewing history and study progress')}</button>
       <label class="pref"><input type="checkbox" id="views-pref"> ${w('Cho phép đếm lượt mở trang', 'Allow page view counts')}</label>
       <label class="pref"><input type="checkbox" id="stats-pref"> ${w('Chia sẻ số lần tương tác ẩn danh với tác giả', 'Share anonymous interaction counts with the author')}</label>
       <p>${w('Khi bật chia sẻ tương tác, lượt quay lại ngày 7 và 30 được đếm theo ngày bắt đầu. Không gửi danh sách đã lưu hoặc mã định danh. Tôn trọng DNT/GPC.', 'With interaction sharing on, day 7 and 30 returns are grouped by start date. Bookmarks and identifiers stay private. DNT/GPC takes precedence.')}</p>

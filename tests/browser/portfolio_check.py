@@ -58,6 +58,16 @@ def search(p):
     p.wait_for_selector('html.live-search')
     p.keyboard.press('Control+k')
     p.wait_for_selector('.pc-in')
+    for reopen in (False, True):
+        p.press('.pc-in', 'ArrowUp')
+        assert p.locator('.pc-list').evaluate('e => e.scrollTop > 0')
+        if reopen:
+            p.keyboard.press('Escape')
+            p.keyboard.press('Control+k')
+            p.wait_for_selector('.pc-in')
+        else:
+            p.fill('.pc-in', 'a')
+        assert p.locator('.pc-list').evaluate('e => !e.scrollTop && e.firstElementChild.matches(".is-on")')
     results = p.evaluate("""queries => {
       const get = sel => [...document.querySelectorAll(sel)].map(a => a.href.split('/').at(-2));
       const input = document.querySelector('#q'), quick = document.querySelector('.pc-in');
@@ -123,6 +133,46 @@ def navigation(p):
     print('404, mục gập, đổi ngôn ngữ và bàn phím đạt.')
 
 
+def gallery(p):
+    def swipe(selector, dy=0):
+        p.locator('.lightbox:target ' + selector).first.evaluate("""(el, dy) => {
+          const send = (type, touches, changedTouches) => el.dispatchEvent(Object.assign(
+            new Event(type, { bubbles:true }), { touches, changedTouches }));
+          send('touchstart', [{clientX:240,clientY:80}], []);
+          send('touchend', [], [{clientX:110,clientY:80+dy}]);
+        }""", dy)
+
+    p.set_viewport_size({'width':320,'height':680})
+    p.goto(BASE + 'p/our-little-universe/#anh-2')
+    zoom = p.locator('#anh-2 .lb-nav button')
+    zoom.press('Enter')
+    p.wait_for_function("""() => {
+      const img = document.querySelector('#anh-2 figure img');
+      return img.complete && img.clientWidth === Number(img.getAttribute('width'));
+    }""")
+    zoom.press('ArrowRight')
+    assert p.locator('#anh-2 figure').evaluate('el => el.scrollLeft > 0')
+    swipe('figure img')
+    assert zoom.get_attribute('aria-pressed') == 'true'
+    zoom.press('Space')
+    swipe('.lb-strip img')
+    swipe('figure img', 175)
+    assert p.url.endswith('#anh-2') and zoom.get_attribute('aria-pressed') == 'false'
+    swipe('figure img')
+    p.wait_for_selector('#anh-3 .lb-strip')
+    p.keyboard.press('ArrowRight')
+    p.wait_for_selector('#anh-4 .lb-strip')
+    p.keyboard.press('ArrowRight')
+    p.wait_for_selector('#anh-5 .lb-strip')
+    assert p.locator('#anh-5 .lb-strip a[aria-current]').evaluate('e => e.getBoundingClientRect().right <= innerWidth')
+    p.set_viewport_size({'width':680,'height':320})
+    assert p.locator('#anh-5 figcaption').evaluate("""e => e.clientHeight >= e.scrollHeight &&
+        e.getBoundingClientRect().bottom <= document.querySelector('#anh-5 .lb-strip').getBoundingClientRect().top""")
+    p.keyboard.press('Escape')
+    p.set_viewport_size({'width':390,'height':844})
+    print('Đạt dải ảnh hẹp, vuốt, phóng to bằng bàn phím và chú thích ngang.')
+
+
 def study(p):
     p.goto(BASE + 'labs/#studyos')
     p.select_option('#deck-topic', '6')
@@ -135,9 +185,11 @@ def study(p):
     p.click('.study-link')
     p.wait_for_selector('#deck-topic option:checked', state='attached')
     assert p.inner_text('#flashcard') == 'commute'
+    assert p.get_attribute('#flashcard', 'lang') == 'en'
     p.click('#flashcard')
     p.reload()
     assert p.inner_text('#flashcard') == 'đi làm hằng ngày'
+    assert p.get_attribute('#flashcard', 'lang') == 'vi'
     p.click('[data-rate="1"]')
     p.goto(BASE + 'en/labs/#studyos')
     assert p.inner_text('#flashcard') == 'giao thông' and '4 / 5' in p.inner_text('#deck-count')
@@ -152,10 +204,35 @@ def study(p):
     assert not p.evaluate('k => JSON.parse(localStorage[k]).deck', LIB)
     p.uncheck('#history-pref')
     p.keyboard.press('Escape')
+    p.select_option('#deck-topic', '6')
     p.click('#flashcard')
+    before = p.inner_text('#flashcard')
+    p.evaluate("""() => {
+      sessionStorage.qaTime = '2027-01-10T17:00:00Z';
+      document.dispatchEvent(new Event('visibilitychange'));
+      sessionStorage.removeItem('qaTime');
+    }""")
+    assert p.input_value('#deck-topic') == '6' and p.inner_text('#flashcard') == before
     data = p.evaluate('k => JSON.parse(localStorage[k])', LIB)
     assert 'deck' not in data and not data['recent']
     print('StudyOS đạt đổi ngôn ngữ, ôn lại thẻ sai, xóa và tắt lịch sử.')
+
+
+def undo_saved(p):
+    p.evaluate("""k => {
+        const d = JSON.parse(localStorage[k]); d.saved=['piewheel','voice-studio','studyos'];
+        localStorage.setItem(k,JSON.stringify(d));
+    }""", LIB)
+    p.reload()
+    p.click('.lib-open')
+    p.click('.lib-row [data-product="voice-studio"]')
+    assert p.locator('.lib-undo:focus').count()
+    assert p.evaluate('k => JSON.parse(localStorage[k]).saved', LIB) == ['piewheel','studyos']
+    p.keyboard.press('Enter')
+    assert p.evaluate('k => JSON.parse(localStorage[k]).saved', LIB) == ['piewheel','voice-studio','studyos']
+    assert p.locator('.lib-row [data-product="voice-studio"]:focus').count()
+    p.keyboard.press('Escape')
+    print('Hoàn tác đúng thứ tự và trả focus về dự án đã lưu.')
 
 
 def updates(p):
@@ -205,13 +282,24 @@ def revisit(p):
     assert p.inner_text('#daily-word') == 'luggage'
     assert p.get_attribute('#mission-link','href') == '#signal'
     p.locator('#daily-choices button').filter(has_text='trọng lực').click()
+    p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     assert 'Chưa đúng' in p.inner_text('#daily-result')
     p.locator('#daily-choices button').filter(has_text='hành lý').click()
     assert p.locator('#daily-choices .correct').count() == 1
     p.goto(BASE + 'en/labs/')
     assert p.inner_text('#daily-word') == 'hành lý'
     assert p.locator('#daily-choices [disabled]').count() == 3
+    assert p.evaluate('k => {const s = JSON.parse(localStorage[k]); return !s.recent.length && s.daily != null}', LIB)
+    p.click('.lib-open')
+    p.click('.library summary')
+    p.click('[data-clear-history]')
+    p.click('[data-confirm-clear]')
+    assert p.is_hidden('[data-clear-history]') and not p.inner_text('#daily-result')
+    p.keyboard.press('Escape')
     p.evaluate("sessionStorage.qaTime='2026-12-20T17:00:00Z'")
+    p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    assert p.input_value('#deck-topic') == '1' and '28' in p.inner_text('.deck-next')
+    assert p.inner_text('#flashcard') == 'giá vé' and p.get_attribute('#flashcard', 'lang') == 'vi'
     p.goto(BASE + 'labs/')
     assert p.inner_text('#daily-word') == 'platform'
     assert p.locator('#daily-choices [disabled]').count() == 0
@@ -283,6 +371,21 @@ def responsive_home(browser):
     assert 960 < cover.bounding_box()['width'] * 3 <= 1200
     p.close()
     print('Đạt tải chậm CSS quỹ đạo và chọn bìa mobile DPR 3.')
+
+
+def downloads(browser):
+    p = browser.new_page(viewport={'width':1280,'height':740}, reduced_motion='reduce')
+    p.route('**/*', serve)
+    p.add_init_script("""Object.defineProperties(navigator, {
+      userAgentData: {value: undefined}, platform: {value: 'Win32'}
+    })""")
+    for path in ('p/piewheel/', 'en/p/motion-control-studio/'):
+        p.goto(BASE + path)
+        assert p.locator('#tai details:not([open])').count() == 1
+        p.click('.p-hero a[href="#tai"]')
+        assert p.is_visible('#tai details[open] .table-wrap')
+    p.close()
+    print('Đạt mở danh sách bản tải khác ngay từ nút ở đầu trang.')
 
 
 def profile(p):
@@ -369,6 +472,7 @@ if __name__ == '__main__':
         engine = os.getenv('PW_BROWSER', 'chromium')
         browser = getattr(pw, engine).launch(**({'channel':'msedge'} if engine == 'chromium' else {}))
         responsive_home(browser)
+        downloads(browser)
         page = browser.new_page(viewport={'width':390,'height':844}, reduced_motion='reduce')
         page.set_default_timeout(11000)
         page.route('**/*', serve)
@@ -378,7 +482,7 @@ if __name__ == '__main__':
         }""")
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        for test in (search, navigation, study, updates, revisit, profile, privacy):
+        for test in (search, navigation, gallery, study, undo_saved, updates, revisit, profile, privacy):
             test(page)
         assert not errors, errors
         browser.close()

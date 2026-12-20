@@ -65,6 +65,31 @@ describe('Pha 3 · artifact đóng gói ảnh đã duyệt', () => {
   after(async () => { await app.close(); rmSync(dir, { recursive: true, force: true }); });
   const env = () => ({ ...ENV, MEDIA_DIR: media, MEDIA_VARIANTS: join(media, 'variants.json') });
 
+  test('ảnh trùng bìa dùng chung srcset khi JPG và mọi cỡ WebP trùng byte, giữ nguyên tệp và URL cũ', () => {
+    const stem = 'screens/clone';
+    const originals = { '.jpg': JPG('a1'), '-480.webp': WEBP('a480'), '.webp': WEBP('afull') };
+    writeFileSync(join(media, 'covers/a-1200.webp'), WEBP('a1200'));
+    const picture = (name, sizes, extra = '') => {
+      const url = MEDIA_BASE + name;
+      return `<picture><source type="image/webp" srcset="${url}-480.webp 480w, ${extra}${url}.webp 1600w" sizes="${sizes}"><img src="${url}.jpg"></picture>`;
+    };
+    const cover = picture('covers/a', '526px', MEDIA_BASE + 'covers/a-1200.webp 1200w, ');
+    const gallery = picture(stem, '94vw');
+    for (const changed of ['', '.jpg', '-480.webp', '.webp']) {
+      for (const [suffix, bytes] of Object.entries(originals)) {
+        writeFileSync(join(media, stem + suffix), changed === suffix ? Buffer.concat([bytes, Buffer.from('x')]) : bytes);
+      }
+      const files = new Map([['p/a/index.html', cover + gallery], ['p/b/index.html', gallery]]);
+      const meta = packStaticMedia(files, { base: BASE, mediaBase: MEDIA_BASE, mediaDir: media });
+      const page = files.get('p/a/index.html');
+      assert.equal(page.split('covers/a-1200.webp 1200w').length - 1, changed ? 1 : 2);
+      assert.ok(page.includes(`sizes="94vw"><img src="${BASE}/assets/${stem}.jpg"`));
+      assert.ok(files.get('p/b/index.html').includes('/screens/clone-480.webp 480w'));
+      assert.equal(meta.images.length, 7);
+      for (const img of meta.images) assert.equal(sha(files.get(img.path)), img.sha256);
+    }
+  });
+
   test('ảnh (JPG + WebP srcset) nằm trong assets/, HTML trỏ vào artifact, manifest + digest phủ cả media', () => {
     const { dir: art } = buildArtifact({ dbFile: app.dbFile, env: env(), outDir: join(dir, 'arts') });
     const site = join(art, 'site'), files = walk(site);

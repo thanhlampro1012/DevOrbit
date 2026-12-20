@@ -17,14 +17,36 @@
     if (!strip || !box) return;
     box.insertBefore(strip, box.querySelector('.lb-nav'));
     strip.querySelectorAll('a').forEach(function (a) {
-      if (a.hash === location.hash) a.setAttribute('aria-current', 'true');
+      if (a.hash === location.hash) {
+        a.setAttribute('aria-current', 'true');
+        if (strip.scrollWidth > strip.clientWidth) {
+          strip.scrollLeft += a.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - a.offsetWidth) / 2;
+        }
+      }
       else a.removeAttribute('aria-current');
     });
+  }
+  // Dùng chung một nút cho tất cả ảnh, kể cả thư viện chỉ có một ảnh.
+  const zoom = document.createElement('button');
+  zoom.type = 'button';
+  zoom.textContent = '1:1';
+  zoom.title = root.lang === 'en' ? 'View at actual size' : 'Xem ở kích thước thật';
+  zoom.setAttribute('aria-label', zoom.title);
+  function toggleZoom(box) {
+    const expanded = box.classList.toggle('zoomed');
+    zoom.setAttribute('aria-pressed', String(expanded));
+    if (!expanded) return;
+    // sizes=100vw giới hạn cả kích thước tự nhiên của ảnh. Chỉ yêu cầu bản đủ cỡ khi xem 1:1.
+    const source = box.querySelector('figure source');
+    const width = box.querySelector('figure img').getAttribute('width');
+    if (source && width) source.sizes = width + 'px';
   }
   function focusBox() {
     const box = currentBox();
     if (!box || document.querySelector('dialog[open]')) return;
     syncStrip(box);
+    zoom.setAttribute('aria-pressed', 'false');
+    box.querySelector('.lb-nav').append(zoom);
     box.querySelector('.lb-close')?.focus({ preventScroll:true });
   }
   focusBox();
@@ -41,13 +63,20 @@
     if (!box || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (box.classList.contains('zoomed') && e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      const x = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      const y = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      box.querySelector('figure').scrollBy(x * 80, y * 80);
+      return;
+    }
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
       go(box, e.key === 'ArrowRight' ? '.lb-next' : '.lb-prev');
     }
     else if (e.key === 'Escape') { e.preventDefault(); close(box); }
     else if (e.key === 'Tab') { // giữ focus trong hộp thoại đang mở (aria-modal)
-      var f = box.querySelectorAll('a[href]'); if (!f.length) return;
+      var f = box.querySelectorAll('a[href],button'); if (!f.length) return;
       // Tự chuyển focus: Safari mặc định bỏ qua link khi Tab nên không dựa vào hành vi gốc.
       var i = Array.prototype.indexOf.call(f, document.activeElement), n = f.length;
       e.preventDefault();
@@ -65,18 +94,33 @@
     var n = e.target.closest && e.target.closest('.lb-prev, .lb-next, .lb-strip a');
     if (n && n.closest('.lightbox')) { e.preventDefault(); location.replace(n.getAttribute('href')); return; }
     // Bấm vào ảnh trong lightbox: bật/tắt phóng to 1:1 (không đóng lightbox)
-    var lbImg = e.target.closest && e.target.closest('.lightbox figure img');
-    if (lbImg) { var lb = lbImg.closest('.lightbox'); if (lb) lb.classList.toggle('zoomed'); return; }
+    if (e.target === zoom || e.target.closest?.('.lightbox figure img')) {
+      toggleZoom(e.target.closest('.lightbox'));
+      return;
+    }
     // Bấm vùng nền tối (không phải ảnh, chú thích hay nút) => đóng, trả focus về ảnh nhỏ
     var box = e.target.closest && e.target.closest('.lightbox');
-    if (box && !e.target.closest('img, figcaption, a')) close(box);
+    if (box && !e.target.closest('img, figcaption, nav')) close(box);
   });
-  var x0 = null;
-  document.addEventListener('touchstart', function (e) { if (currentBox()) x0 = e.touches[0].clientX; }, { passive: true });
+  // Dành thao tác kéo cho ảnh đã phóng to và dải thu nhỏ. Chỉ vuốt ngang một ngón mới đổi ảnh.
+  let swipe;
+  document.addEventListener('touchstart', function (e) {
+    const box = currentBox();
+    swipe = null;
+    if (!box || e.touches.length !== 1 || box.classList.contains('zoomed') || e.target.closest('nav')) return;
+    const { clientX, clientY } = e.touches[0];
+    swipe = { box, clientX, clientY };
+  }, { passive: true });
+  document.addEventListener('touchcancel', function () { swipe = null; }, { passive:true });
   document.addEventListener('touchend', function (e) {
-    var box = currentBox(); if (!box || x0 === null) return;
-    var dx = e.changedTouches[0].clientX - x0; x0 = null;
-    if (Math.abs(dx) > 50) go(box, dx < 0 ? '.lb-next' : '.lb-prev');
+    const start = swipe;
+    swipe = null;
+    if (!start || start.box !== currentBox() || e.touches.length) return;
+    const end = e.changedTouches[0];
+    const dx = end.clientX - start.clientX;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(end.clientY - start.clientY)) {
+      go(start.box, dx < 0 ? '.lb-next' : '.lb-prev');
+    }
   }, { passive: true });
 
   // ---- Trang chi tiết: mục lục sáng theo mục đang đọc; nút chính dính đáy chỉ hiện khi nút ở hero đã khuất ----
@@ -203,6 +247,9 @@
       summary.textContent = table.dataset.options + ' (' + (dlRows.length - 1) + ')';
       table.before(details);
       details.append(summary, table);
+      // Nút chọn bản khác mở luôn danh sách, còn mục lục chỉ dẫn đến phần tải.
+      const other = selectedDownload && document.querySelector('.p-hero a[href="#tai"]');
+      if (other) other.addEventListener('click', () => { details.open = true; });
     }
   }
 

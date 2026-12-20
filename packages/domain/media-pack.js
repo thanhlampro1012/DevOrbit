@@ -81,6 +81,28 @@ export function gitMediaResolver({ repoDir, mediaBase, git = 'git', remoteRef })
   };
 }
 
+// Ảnh trong thư viện có thể trùng bìa. Dùng lại srcset của bìa trên cùng trang khi
+// JPG và mọi cỡ WebP đang dùng đều trùng byte. Giữ nguyên src, sizes và các URL đã xuất bản.
+function shareCoverSources(html, images) {
+  if (!html.includes('/screens/')) return html;
+  const covers = new Map();
+  return html.replace(/<source type="image\/webp" srcset="([^"]+)"/g, (tag, srcset) => {
+    // pic() xếp các cỡ từ nhỏ đến lớn, tên bản cuối cùng dùng chung gốc với JPG.
+    const candidates = srcset.split(', ').map(entry => entry.split(' '));
+    const [full, width] = candidates.at(-1);
+    const original = images.get(full.replace(/\.webp$/, '.jpg'));
+    if (!original || candidates.some(([url]) => !images.has(url))) return tag;
+    if (original.rel.startsWith('covers/')) {
+      const hashes = new Map(candidates.map(([url, w]) => [w, images.get(url).sha256]));
+      covers.set(original.sha256, { tag, width, hashes });
+      return tag;
+    }
+    const cover = covers.get(original.sha256);
+    if (!cover || width !== cover.width || !original.rel.startsWith('screens/')) return tag;
+    return candidates.every(([url, w]) => cover.hashes.get(w) === images.get(url).sha256) ? cover.tag : tag;
+  });
+}
+
 // files: Map<path, string|Buffer> của bản tĩnh (sửa tại chỗ). base: PUBLIC_BASE_URL.
 // Trả { images: [{rel, path, bytes, sha256, mime}], videos: [{url, from, mime, bytes, sha256, commit}], streams: [url] }.
 export function packStaticMedia(files, { base, mediaBase, mediaDir, resolver }) {
@@ -123,7 +145,11 @@ export function packStaticMedia(files, { base, mediaBase, mediaDir, resolver }) 
   const keys = [...rewrites.keys()].sort((a, b) => b.length - a.length);
   if (keys.length) {
     const re = new RegExp(keys.map(reEsc).join('|'), 'g');
-    for (const p of htmlPaths) files.set(p, String(files.get(p)).replace(re, k => rewrites.get(k)));
+    const images = new Map(out.images.map(img => [assetUrl(img.rel), img]));
+    for (const p of htmlPaths) {
+      const html = String(files.get(p)).replace(re, k => rewrites.get(k));
+      files.set(p, shareCoverSources(html, images));
+    }
   }
   // Video còn lại (ngoài MEDIA_BASE): phải bất biến; ghi metadata khi đọc được byte.
   const seen = new Set(out.videos.map(v => v.url));

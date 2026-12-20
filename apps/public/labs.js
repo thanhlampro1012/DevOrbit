@@ -50,11 +50,14 @@
     if (!document.hidden) {
       nextDayTimer = setTimeout(() => renderCalendar(completed), (day + 1) * 86400000 - 7 * 3600000 - Date.now() + 50);
     }
+    const newDay = dayKey !== day || completed?.daily !== saved?.daily;
+    const newWeek = weekKey !== undefined && weekKey !== week;
     dayKey = day; weekKey = week;
     currentGoal = active[week % active.length];
     completed = saved || {};
     showMission();
-    if (updateDaily) updateDaily();
+    if (newDay) updateDaily?.();
+    if (newWeek) document.dispatchEvent(new Event('devorbit-week'));
   }
   function recordMission(kind, key) {
     completed[kind] = key;
@@ -174,8 +177,9 @@
     topic.closest('label').before(challenge);
     flash.setAttribute('aria-describedby', 'deck-out');
     const missed = new Set();
-    let queue, flipped, total, started;
+    let queue, flipped, total, started, studying = false;
     function save() {
+      studying = queue.length > 0;
       const detail = queue.length ? { v:1, topic:Number(topic.value), week:started, queue:[...queue], missed:[...missed], flipped } : null;
       document.dispatchEvent(new CustomEvent('devorbit-progress', { detail }));
     }
@@ -186,7 +190,9 @@
       flash.hidden = !queue.length;
       all('[data-rate]').forEach(el => { el.disabled = !flipped; el.hidden = !queue.length; });
       if (queue.length) {
-        flash.textContent = cards[topic.value][queue[0]][Number(flipped !== english)];
+        const vietnamese = flipped !== english;
+        flash.lang = vietnamese ? 'vi' : 'en';
+        flash.textContent = cards[topic.value][queue[0]][Number(vietnamese)];
         result.value = flipped ? w('Bạn nhớ từ này chưa?', 'Did you remember?') : w('Bấm vào thẻ để lật', 'Tap to flip');
         return;
       }
@@ -199,6 +205,7 @@
     // Xem lại chỉ giữ mã thẻ. Mỗi lần mở, lấy nội dung theo ngôn ngữ hiện tại.
     let currentWeek;
     function reset(deck) {
+      studying = !!deck;
       started = deck?.week ?? currentWeek;
       total = cards[topic.value].length;
       queue = deck ? [...deck.queue] : cards[topic.value].map((_, i) => i);
@@ -243,7 +250,10 @@
       }
     };
     document.addEventListener('devorbit-study', e => {
-      const { topics, week, day, deck } = e.detail;
+      const { topics, week, day, deck, rollover } = e.detail;
+      // Sang tuần vẫn giữ cả bộ đang ôn trong bộ nhớ khi khách tắt lịch sử.
+      const keep = rollover && studying;
+      const selected = topic.value;
       currentWeek = week;
       const index = i => ((week + i) % topics.length + topics.length) % topics.length;
       topic.replaceChildren();
@@ -253,9 +263,10 @@
         opt.value = k;
         topic.append(opt);
       }
-      if (deck) topic.value = deck.topic;
+      if (keep) topic.value = selected;
+      else if (deck) topic.value = deck.topic;
       next.textContent = w('Bộ kế tiếp · ', 'Next deck · ') + topics[index(1)] + ' · ' + day + w(' (giờ Việt Nam)', ' (Vietnam time)');
-      reset(deck);
+      if (!keep) reset(deck);
     });
     topic.onchange = () => { reset(); save(); };
     restart.onclick = () => { reset(); save(); flash.focus(); };

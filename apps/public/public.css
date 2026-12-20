@@ -81,7 +81,7 @@ footer.site::before { content:""; display:block; height:1px; margin-bottom:20px;
 
 /* ---------- Hai lớp theo Apple HIG (materials › Liquid Glass tối ưu GPU) ----------
    Chỉ thanh nổi cuộn qua nội dung (.bar, .toc-frame) bật backdrop-filter; nút/ô nhập dùng kính tinted không cần blur từng phần tử. */
-.bar, .filters a, .search input, .share-url, .btn, .share-btn, .search button, .lb-nav a {
+.bar, .filters a, .search input, .share-url, .btn, .share-btn, .search button {
   position:relative; background-color:var(--glass);
   background-image:linear-gradient(180deg,var(--glass-hi),rgba(255,255,255,0) 60%);
   border:1px solid var(--glass-edge); box-shadow:var(--glass-shadow); }

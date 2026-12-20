@@ -86,12 +86,14 @@ export function createSearch({ searchBtn, searchItems, norm, rank, suggest }) {
       });
       pcList.appendChild(li);
     });
+    // Mỗi truy vấn chọn lại mục đầu, kể cả khi vừa mở lại hộp tìm.
+    pcList.scrollTop = 0;
   };
   return function () {
     buildModal();
     if (dlg.open) return;
     returnFocus = document.activeElement;
-    pcIn.value = ''; activeIdx = 0; renderMatches();
-    dlg.showModal(); pcIn.focus();
+    pcIn.value = ''; activeIdx = 0;
+    dlg.showModal(); renderMatches(); pcIn.focus();
   };
 }
