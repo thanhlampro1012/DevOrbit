@@ -171,7 +171,8 @@ html.lite .orbits span, html.lite .orbits .sat, html.lite .cue::before { animati
 .st-in-development { color:var(--warn); border-color:rgba(198,144,38,.5); }
 .btn, .share-btn, .search button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 20px; border-radius:999px;
   color:var(--fg-strong); text-decoration:none; font:inherit; font-weight:650; cursor:pointer; overflow:hidden;
-  transition:transform .35s var(--spring), box-shadow .3s, border-color .3s, background-color .3s; }
+  /* Khi đổi hành động theo thiết bị, nền phải đổi cùng lúc với chữ để giữ tương phản. */
+  transition:transform .35s var(--spring), box-shadow .3s, border-color .3s; }
 .btn:hover, .share-btn:hover, .search button:hover { transform:translateY(-2px) scale(1.02); border-color:rgba(143,188,249,.6); box-shadow:var(--glass-shadow), 0 0 0 4px rgba(83,155,245,.12), 0 10px 30px -6px rgba(83,155,245,.5); }
 .btn:active, .share-btn:active, .search button:active { transform:scale(.97); transition-duration:.1s; }
 .btn.primary { background-color:var(--accent-strong); color:var(--accent-fg); border-color:rgba(143,188,249,.5);

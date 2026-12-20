@@ -643,12 +643,24 @@ def run_slow_and_nojs(browser):
         cdp = ctx.new_cdp_session(page)
         cdp.send('Network.enable')
         cdp.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 400, 'downloadThroughput': 50 * 1024, 'uploadThroughput': 20 * 1024})
-    ctx.route(BASE + '/public.js', lambda r: (time.sleep(1.5), r.continue_()))
-    t0 = time.time(); page.goto(BASE + '/p/desktop-pet/', wait_until='domcontentloaded')
+    # Giữ script defer (kể cả ?v=...) đến khi đo xong HTML. DOMContentLoaded đã quá muộn.
+    pending = []
+    ctx.route(BASE + '/public.js*', lambda route: pending.append(route))
+    page.add_init_script("""Object.defineProperties(navigator, {
+        platform: {value:'Linux x86_64'}, userAgentData: {value:{platform:'Linux'}}
+    })""")
+    page.goto(BASE + '/p/desktop-pet/', wait_until='commit')
+    page.wait_for_selector('.p-hero .btn.primary')
     href = page.locator('.p-hero .btn.primary').get_attribute('href')
-    check('Q18 CTA có trước khi JS tải', href == 'https://dl.example.org/pet-1.0.exe', str(href))
+    check('Q18 CTA có trước khi JS tải', len(pending) == 1 and href == 'https://dl.example.org/pet-1.0.exe', str(href))
     size = page.evaluate("document.documentElement.outerHTML.length")
     check('Q18 HTML trang chi tiết gọn (< 40 KB)', size < 40_000, f'{size} B')
+    for route in pending:
+        route.continue_()
+    page.wait_for_load_state('load')
+    href = page.locator('.p-hero .btn.primary').get_attribute('href')
+    check('Q18 Linux ưu tiên ví dụ sau khi JS tải', href == '#sample', str(href))
+    check('Q18 nút đổi vai trò vẫn đủ tương phản', not page.evaluate(CONTRAST))
     ctx.close()
     # Tắt JS: lightbox :target và CTA vẫn dùng được
     ctx = new_ctx(browser, java_script_enabled=False, viewport={'width': 390, 'height': 800})
