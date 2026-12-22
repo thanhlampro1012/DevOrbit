@@ -1,5 +1,12 @@
 # DevOrbit · HANDOFF (cập nhật 22/12/2026)
 
+## Bìa có nhân vật và giảm khựng trang chủ trên điện thoại ngày 22/12/2026 (chưa đăng)
+
+- **Trạng thái:** mã và ảnh đã ở `main`. 5 bản nháp (`sneaky-classroom-chaos`, `gravity-flip-heist`, `micro-world-toy-room`, `tiny-planet-terraformer`, `haunted-auction-house`) chờ duyệt rồi mới đăng Pages. Trang live vẫn là bản `site-2026-12-22T06-05-24-310Z-ecff16`.
+- **Bìa game 09, 12, 13, 14:** cảnh 3D tự dựng bằng three.js trên bản đồ thật, có thêm nhân vật và đạo cụ, nhãn "3D ILLUSTRATION". Công cụ chỉ ở scratchpad. Mục Giới hạn của 4 game đã ghi rõ bìa là tranh minh hoạ.
+- **Sửa nội dung sai:** game 10 và 12 từng ghi cửa hàng Robux "đang ở chế độ thử miễn phí", trong khi mã đặt `DEV_FREE_TEST_IN_STUDIO = false`.
+- **Hiệu năng:** dưới 640px, `.far` (gắn trong `theme.js`, CSS ở cuối `public.css`) dùng `content-visibility:auto` để hoãn dựng thẻ và mục còn xa. Lớp này được gỡ ở lần bấm hoặc gõ phím đầu tiên, và không gắn khi mở link `#mục`, tải lại hoặc Back. Lý do: nếu giữ, link `#nhat-ky` và `#ve-minh` cuộn lệch 100–480px. Test `run_far_anchor` giữ hành vi này.
+
 ## Sáu game Roblox 09–14 và cập nhật app ngày 22/12/2026
 
 - **Đã đăng** [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/) với 23 sản phẩm: `site-2026-12-22T06-05-24-310Z-ecff16` (654 tệp), gh-pages `eb110c7`. 6 game mới: `sneaky-classroom-chaos`, `haunted-auction-house`, `airport-customs-chaos`, `gravity-flip-heist`, `micro-world-toy-room`, `tiny-planet-terraformer`. Hai game cũ được cập nhật theo bản mới nhất trên GitHub: `draw-weld-cart-survival` (3.1 Global EN/VI), `ragdoll-delivery-chaos` (1.3 EN/VI). Các app còn lại đã khớp bản mới nhất trên GitHub.

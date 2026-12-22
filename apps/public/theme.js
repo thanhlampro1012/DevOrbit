@@ -6,6 +6,12 @@
   try { t = localStorage.getItem('devorbit-theme'); } catch (e) { /* chế độ riêng tư: theo hệ thống */ }
   if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   d.setAttribute('data-theme', t);
+  // .far (public.css): điện thoại hoãn dựng phần xa màn hình. Bỏ qua khi mở link #mục, tải lại hoặc Back vì cần vị trí cuộn chính xác.
+  var nav = performance.getEntriesByType('navigation')[0];
+  if (!location.hash && nav && nav.type === 'navigate') {
+    d.classList.add('far');
+    ['click', 'keydown'].forEach(function (n) { addEventListener(n, function () { d.classList.remove('far'); }, { capture: true, once: true }); });
+  }
   // Chuyển trang điện ảnh (View Transitions). Đăng ký ở đây — trước lần vẽ đầu — để public.js (defer) không phải chặn vẽ.
   // Chuyển cảnh bị trình duyệt bỏ qua (tab ẩn…) => cả 3 promise reject; đánh dấu đã xử lý => không lỗi console.
   var quiet = function (vt) { [vt.ready, vt.updateCallbackDone, vt.finished].forEach(function (p) { if (p) p.catch(function () {}); }); };

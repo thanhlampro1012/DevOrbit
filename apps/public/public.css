@@ -861,3 +861,16 @@ header.site.scrolled .bar { min-height:46px; padding-block:3px; background-color
 .card:not(.poster) .spec:not(:has(.ver-pill)) { display:none; }
 .card:not(.poster) .card-sum { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; color:var(--fg); }
 .rel-reason { margin:10px 0 -4px; font-size:.8rem; font-weight:600; color:var(--link); }
+
+/* Điện thoại: chưa dựng thẻ và mục còn xa màn hình (giảm khựng lúc mở trang chủ).
+   Chiều cao ước lượng theo số đo thật ở 360–430px để thanh cuộn không nhảy; clip-margin giữ viền và bóng đổ.
+   theme.js chỉ gắn .far khi mở trang bình thường và gỡ ở lần bấm/gõ phím đầu tiên, để link #mục luôn cuộn đúng chỗ. */
+@media (max-width:639px) {
+  .far .grid > .card { content-visibility:auto; contain-intrinsic-size:auto 200px; overflow-clip-margin:2px; }
+  .far main > :is(.discover, .about, .horizon-cta, [aria-labelledby="nhat-ky"]) { content-visibility:auto; overflow-clip-margin:40px; }
+  .far main > .discover { contain-intrinsic-size:auto 524px; }
+  .far main > [aria-labelledby="nhat-ky"] { contain-intrinsic-size:auto 620px; }
+  .far main > .about { contain-intrinsic-size:auto 800px; }
+  .far main > .horizon-cta { contain-intrinsic-size:auto 320px; }
+}
+@media (min-width:400px) and (max-width:639px) { .far .grid > .card { contain-intrinsic-size:auto 152px; } }

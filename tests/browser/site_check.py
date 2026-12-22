@@ -254,6 +254,25 @@ def run_sky_scroll(browser):
         ctx.close()
 
 
+def run_far_anchor(browser):
+    """Điện thoại hoãn dựng phần xa màn hình (.far): link #mục phải về đúng chỗ như khi dựng đủ."""
+    ctx = new_ctx(browser, viewport={'width': 390, 'height': 800})
+    page = ctx.new_page()
+    far = lambda: page.evaluate("document.documentElement.classList.contains('far')")
+    settle = """async id => { let last = -1, n = 0;
+      for (let i = 0; i < 60 && !scrollY; i++) await new Promise(r => setTimeout(r, 80));  // chờ bắt đầu cuộn
+      for (let i = 0; i < 100 && n < 5; i++) { await new Promise(r => setTimeout(r, 80)); n = scrollY === last ? n + 1 : 0; last = scrollY; }
+      return Math.round(document.getElementById(id).getBoundingClientRect().top); }"""
+    page.goto(BASE + '/'); page.wait_for_load_state('load')
+    check('Hoãn dựng: mở trang chủ bình thường thì bật', far())
+    page.evaluate("""() => { const a = document.createElement('a'); a.href = '#ve-minh'; a.id = 'thu-neo'; document.body.append(a); a.click(); }""")
+    top = page.evaluate(settle, 've-minh')
+    check('Hoãn dựng: bấm link #ve-minh cuộn đúng chỗ', not far() and 0 <= top <= 200, str(top))
+    page.goto('about:blank'); page.goto(BASE + '/#ve-minh'); page.wait_for_load_state('load')
+    top = page.evaluate(settle, 've-minh')
+    check('Hoãn dựng: mở thẳng /#ve-minh đúng chỗ', not far() and 0 <= top <= 200, str(top))
+    ctx.close()
+
 def run_discovery(browser):
     ctx = new_ctx(browser, viewport={'width': 320, 'height': 800}, color_scheme='dark', reduced_motion='no-preference')
     ctx.add_init_script("Object.defineProperty(navigator, 'hardwareConcurrency', {get: () => 2})")
@@ -1204,7 +1223,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_discovery, run_sky_scroll, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_studio_race, run_two_sessions, run_google_login]:
+            for step in [run_public, run_discovery, run_sky_scroll, run_far_anchor, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_studio_race, run_two_sessions, run_google_login]:
                 if os.environ.get('PW_ONLY') and step.__name__ not in os.environ['PW_ONLY'].split(','): continue  # chạy riêng bước khi sửa lỗi; CI luôn chạy đủ
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])
