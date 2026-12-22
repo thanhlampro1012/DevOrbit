@@ -17,7 +17,7 @@ CASES = {
     'our-little-universe': ['viết thư', 'gửi thư', 'thư tình', 'thư hẹn giờ', 'thư cho người yêu', 'lá thư', 'nơ hồng', 'our little uni'],
     'make-tour-plan': ['tạo lịch trình du lịch', 'lên lịch du lịch'],
     'night-bus-express ragdoll-delivery-chaos night-shift-anomaly': ['game chơi cùng bạn', 'game chơi cùng bạn bè', 'game co op'],
-    'night-bus-express night-shift-anomaly draw-weld-cart-survival ragdoll-delivery-chaos': ['game roblox', 'trò chơi Roblox', 'roblox'],
+    'night-bus-express night-shift-anomaly draw-weld-cart-survival ragdoll-delivery-chaos sneaky-classroom-chaos haunted-auction-house airport-customs-chaos gravity-flip-heist micro-world-toy-room tiny-planet-terraformer': ['game roblox', 'trò chơi Roblox', 'roblox'],
     'night-shift-anomaly': ['game kinh dị'],
     'remote-intern-finder': ['làm việc từ xa', 'tìm việc', 'tìm việc từ xa', 'tìm việc IT'],
     'money-management': ['quản lý tiền', 'quản lý tài chính', 'theo dõi chi tiêu', 'quản lý chi tiêu'],

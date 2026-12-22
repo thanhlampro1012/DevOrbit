@@ -3,7 +3,7 @@
 Chỉ ghi những việc Claude **không tự làm được**: cần tài khoản, quyền, thiết bị thật hoặc quyết định của bạn. Mọi việc khác Claude tự làm.
 Làm sau khi xong hết các pha. Làm xong mục nào thì đánh dấu `[x]` và ghi ngày.
 
-Cập nhật: 2026-12-18 (sau Pha 7 — bàn giao cuối: `planning/QA-PHA7.md`; dọn tài liệu sau đăng)
+Cập nhật: 2026-12-22 (thêm mục 9: 6 game Roblox 09–14 cần Roblox Studio/Creator Hub)
 
 ## 0. Đăng các pha lên GitHub — **đã làm 2026-12-18** (bạn bảo Claude "commit, push và đẩy lên web")
 
@@ -90,3 +90,17 @@ Claude không biết bạn dùng OneDrive, Google Drive hay ổ rời, và khôn
   schtasks /Create /SC WEEKLY /D SUN /ST 21:00 /TN "DevOrbit backup" /TR "cmd /c cd /d D:\GITHUB\DevOrbit && npm run backup -- --keep 20 && npm run ops -- backup-copy --dest \"%OneDrive%\DevOrbit-backup\" >> .local\backup.log 2>&1"
   ```
 - [ ] Tùy chọn: nếu đưa Admin/API lên mạng (R2), trỏ uptime monitor (vd. UptimeRobot miễn phí) vào `https://<admin>/healthz`. Endpoint này không lộ dữ liệu.
+
+## 9. Game Roblox 09–14 (thêm lên DevOrbit ngày 2026-12-22)
+
+Claude không có Roblox Studio và tài khoản Creator Hub, nên các bước dưới đây bạn phải tự làm. Repo của từng game đều đã public:
+Game_09_Sneaky_Classroom_Chaos, Game_10_Haunted_Auction_House, Game_11_Airport_Customs_Chaos, Game_12_Gravity_Flip_Heist, Game_13_Micro_World_Toy_Room, Game_14_Tiny_Planet_Terraformer.
+
+- [ ] Mỗi game: tạo GamePass và DevProduct trên Creator Hub, rồi điền `assetId` vào `src/shared/MonetizationConfig.luau`.
+- [ ] Tạo Badge rồi điền `badgeId` trong `GameConfig.ACHIEVEMENTS`: Game 10, 11 và 12 mỗi game 6 badge, Game 13 có 7, Game 14 có 8. Game 09 không dùng badge.
+- [ ] Kiểm tra `DEV_FREE_TEST_IN_STUDIO = false` trước khi LIVE (Game 09, 11, 13 và 14 đang để `true`; Game 10 và 12 đã là `false`), và bật **Studio Access to API Services** để thử DataStore.
+- [ ] Riêng Game 14: vào **Game Settings → Max Players = 4** (mỗi người một hành tinh).
+- [ ] Playtest trong Studio, cả PC lẫn giả lập điện thoại ≤ 392px. Với Game 14, chú ý cảm giác đi bộ vòng quanh hành tinh và camera. Thử xong thì Publish.
+- [ ] Khi game đã LIVE, gửi Claude link trang game Roblox để thêm nút "Chơi trên Roblox" và ảnh chụp trong game thật. Ảnh hiện tại là ảnh dựng từ bản đồ `.rbxlx` và có ghi nhãn "MAP RENDER".
+
+Ghi chú: lịch sử commit của repo 09, 10 và 12 có email Gmail cá nhân của bạn làm email tác giả. Email đó vốn đã lộ công khai trong các repo public khác (Game 01/06/07/08, Voice_Studio, PieWheel…), nên đổi các repo này sang public không làm lộ thêm gì mới. Repo 13 và 14 chỉ dùng email `noreply`.

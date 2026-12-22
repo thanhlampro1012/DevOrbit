@@ -188,7 +188,7 @@
       }).observe(siteHead);
     }
   }
-  var ticking = false, maxScroll = 0, cachedScrollY = window.scrollY || 0, isScrolling = false, scrollStopT = 0;
+  var ticking = false, maxScroll = 0, cachedScrollY = 0, isScrolling = false, scrollStopT = 0;
   var lastUserAct = Date.now(), IDLE_SLEEP_MS = 15000, idleT = 0;
   var syncMaxScroll = function () { maxScroll = Math.max(0, root.scrollHeight - root.clientHeight); };
   var armIdle = function () {
@@ -234,10 +234,17 @@
       ticking = false;
     });
   }
-  syncMaxScroll();
   window.addEventListener('resize', syncMaxScroll, { passive: true });
   window.addEventListener('load', syncMaxScroll, { once: true });
-  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  // Đọc vị trí cuộn sau khung vẽ đầu. Đọc ngay khi script chạy ép trình duyệt layout cả trang sớm,
+  // rồi phải layout lại sau khi script sửa DOM.
+  requestAnimationFrame(function () {
+    setTimeout(function () {
+      syncMaxScroll();
+      if ((window.scrollY || root.scrollTop || 0) > 0) onScroll();
+    }, 0);
+  });
 
   // Nút "Về đầu trang ↑": cuộn mượt lên top=0, không giữ #top trên URL (khi tắt JS, <body id="top"> + href="#top" tự xử lý)
   document.addEventListener('click', function (e) {

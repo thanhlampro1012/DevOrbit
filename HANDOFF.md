@@ -1,4 +1,13 @@
-# DevOrbit · HANDOFF (cập nhật 21/12/2026)
+# DevOrbit · HANDOFF (cập nhật 22/12/2026)
+
+## Sáu game Roblox 09–14 và cập nhật app ngày 22/12/2026
+
+- Đã thêm 6 game dưới dạng **bản nháp chưa duyệt** trong DB thật: `sneaky-classroom-chaos`, `haunted-auction-house`, `airport-customs-chaos`, `gravity-flip-heist`, `micro-world-toy-room`, `tiny-planet-terraformer`. Hai game cũ có bản nháp rev 2 theo bản mới nhất trên GitHub: `draw-weld-cart-survival` (3.1 Global EN/VI), `ragdoll-delivery-chaos` (1.3 EN/VI). Các app còn lại đã khớp bản mới nhất trên GitHub. Trang live vẫn là 17 sản phẩm cho tới khi chủ trang duyệt.
+- Repo 09–12 đã chuyển sang public. Repo 13–14 là repo public mới. Trước đó đã quét bí mật cả cây thư mục lẫn toàn bộ lịch sử git (`git log --all -p`): 0 phát hiện. Game 13/14 đã chạy đủ master prompt Pha 0–5 và 5 vòng kiểm thử. Xem `AUDIT_5_VONG.md` trong từng repo.
+- Ảnh bìa và 3 ảnh mỗi game được dựng từ bản đồ `.rbxlx` (three.js + Edge headless, công cụ chỉ nằm trong scratchpad, không thêm dependency), có nhãn "MAP RENDER". Riêng game 10 và 11, ảnh bìa lấy từ thumbnail có sẵn trong repo. Ảnh Game 14 có thêm các công trình Solaria được dựng lúc chạy, cùng hành tinh mẫu 100% và 53%. Tất cả dựng từ chính model trong mã game.
+- Hiệu năng: bỏ forced layout lúc khởi tạo trong `apps/public/public.js`. Trước đây việc đọc `scrollY`/`scrollHeight` ngay khi script chạy ép trình duyệt layout sớm. Nay việc đọc dời ra sau khung hình đầu. Số đo ở `planning/STATUS.md` (dòng "Hiệu năng tải trang").
+- Kiểm thử: `npm test` 390/390, `npm run ci` ĐẠT. Đã chạy `python -X utf8 tests/browser/portfolio_check.py <artifact>/site` trên artifact dựng từ **bản sao** DB, trong đó đã duyệt thử cả 8 bản nháp. Không duyệt gì trên DB thật.
+- Đăng: chủ trang chọn "hỏi lại 1 lần trước khi đăng". Khi được đồng ý: duyệt 8 bản nháp, rồi chạy `ops release`, `pages --push` và `link-check` trên trang live. Việc chủ trang phải tự làm cho các game (ID GamePass/Badge, Max Players, playtest Studio) ghi ở `planning/OWNER-TODO.md` §9.
 
 ## Năm vòng kiểm tra và bản phát hành ngày 21/12/2026
 

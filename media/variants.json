@@ -3,6 +3,14 @@
  "quality": 86,
  "coverQuality": 73,
  "images": {
+  "covers/airport-customs-chaos.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
   "covers/desktop-pet.jpg": [
    160,
    480,
@@ -27,7 +35,23 @@
    1200,
    1600
   ],
+  "covers/gravity-flip-heist.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
   "covers/happy-meal.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
+  "covers/haunted-auction-house.jpg": [
    160,
    480,
    640,
@@ -52,6 +76,14 @@
    1600
   ],
   "covers/make-tour-plan.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
+  "covers/micro-world-toy-room.jpg": [
    160,
    480,
    640,
@@ -123,7 +155,23 @@
    1200,
    1600
   ],
+  "covers/sneaky-classroom-chaos.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
   "covers/studyos.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
+  "covers/tiny-planet-terraformer.jpg": [
    160,
    480,
    640,
@@ -137,6 +185,21 @@
    640,
    960,
    1200,
+   1600
+  ],
+  "screens/airport-customs-chaos/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/airport-customs-chaos/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/airport-customs-chaos/03.jpg": [
+   480,
+   960,
    1600
   ],
   "screens/desktop-pet/01.jpg": [
@@ -199,6 +262,21 @@
    960,
    1280
   ],
+  "screens/gravity-flip-heist/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/gravity-flip-heist/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/gravity-flip-heist/03.jpg": [
+   480,
+   960,
+   1600
+  ],
   "screens/happy-meal/01.jpg": [
    480,
    960,
@@ -210,6 +288,21 @@
    1600
   ],
   "screens/happy-meal/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/haunted-auction-house/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/haunted-auction-house/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/haunted-auction-house/03.jpg": [
    480,
    960,
    1600
@@ -275,6 +368,21 @@
    1600
   ],
   "screens/make-tour-plan/05.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/micro-world-toy-room/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/micro-world-toy-room/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/micro-world-toy-room/03.jpg": [
    480,
    960,
    1600
@@ -424,6 +532,21 @@
    960,
    1600
   ],
+  "screens/sneaky-classroom-chaos/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/sneaky-classroom-chaos/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/sneaky-classroom-chaos/03.jpg": [
+   480,
+   960,
+   1600
+  ],
   "screens/studyos/01.jpg": [
    480,
    960,
@@ -445,6 +568,21 @@
    1600
   ],
   "screens/studyos/05.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/tiny-planet-terraformer/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/tiny-planet-terraformer/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/tiny-planet-terraformer/03.jpg": [
    480,
    960,
    1600
@@ -476,13 +614,17 @@
   ]
  },
  "heights": {
+  "covers/airport-customs-chaos.jpg": 900,
   "covers/desktop-pet.jpg": 900,
   "covers/draw-weld-cart-survival.jpg": 900,
   "covers/eclipse-ascension.jpg": 900,
+  "covers/gravity-flip-heist.jpg": 900,
   "covers/happy-meal.jpg": 900,
+  "covers/haunted-auction-house.jpg": 900,
   "covers/horizon.jpg": 900,
   "covers/linh-lam-english.jpg": 900,
   "covers/make-tour-plan.jpg": 900,
+  "covers/micro-world-toy-room.jpg": 900,
   "covers/money-management.jpg": 900,
   "covers/motion-control-studio.jpg": 900,
   "covers/night-bus-express.jpg": 900,
@@ -491,8 +633,13 @@
   "covers/piewheel.jpg": 900,
   "covers/ragdoll-delivery-chaos.jpg": 900,
   "covers/remote-intern-finder.jpg": 900,
+  "covers/sneaky-classroom-chaos.jpg": 900,
   "covers/studyos.jpg": 900,
+  "covers/tiny-planet-terraformer.jpg": 900,
   "covers/voice-studio.jpg": 900,
+  "screens/airport-customs-chaos/01.jpg": 900,
+  "screens/airport-customs-chaos/02.jpg": 900,
+  "screens/airport-customs-chaos/03.jpg": 900,
   "screens/desktop-pet/01.jpg": 860,
   "screens/desktop-pet/02.jpg": 860,
   "screens/desktop-pet/03.jpg": 860,
@@ -505,9 +652,15 @@
   "screens/eclipse-ascension/03.jpg": 720,
   "screens/eclipse-ascension/04.jpg": 720,
   "screens/eclipse-ascension/05.jpg": 720,
+  "screens/gravity-flip-heist/01.jpg": 900,
+  "screens/gravity-flip-heist/02.jpg": 900,
+  "screens/gravity-flip-heist/03.jpg": 900,
   "screens/happy-meal/01.jpg": 900,
   "screens/happy-meal/02.jpg": 900,
   "screens/happy-meal/03.jpg": 900,
+  "screens/haunted-auction-house/01.jpg": 900,
+  "screens/haunted-auction-house/02.jpg": 900,
+  "screens/haunted-auction-house/03.jpg": 900,
   "screens/horizon-somewhere-away/01.jpg": 720,
   "screens/horizon-somewhere-away/02.jpg": 720,
   "screens/horizon-somewhere-away/03.jpg": 720,
@@ -521,6 +674,9 @@
   "screens/make-tour-plan/03.jpg": 900,
   "screens/make-tour-plan/04.jpg": 900,
   "screens/make-tour-plan/05.jpg": 900,
+  "screens/micro-world-toy-room/01.jpg": 900,
+  "screens/micro-world-toy-room/02.jpg": 900,
+  "screens/micro-world-toy-room/03.jpg": 900,
   "screens/money-management/01.jpg": 900,
   "screens/money-management/02.jpg": 900,
   "screens/money-management/03.jpg": 900,
@@ -551,11 +707,17 @@
   "screens/remote-intern-finder/03.jpg": 900,
   "screens/remote-intern-finder/04.jpg": 900,
   "screens/remote-intern-finder/05.jpg": 900,
+  "screens/sneaky-classroom-chaos/01.jpg": 900,
+  "screens/sneaky-classroom-chaos/02.jpg": 900,
+  "screens/sneaky-classroom-chaos/03.jpg": 900,
   "screens/studyos/01.jpg": 900,
   "screens/studyos/02.jpg": 900,
   "screens/studyos/03.jpg": 900,
   "screens/studyos/04.jpg": 900,
   "screens/studyos/05.jpg": 900,
+  "screens/tiny-planet-terraformer/01.jpg": 900,
+  "screens/tiny-planet-terraformer/02.jpg": 900,
+  "screens/tiny-planet-terraformer/03.jpg": 900,
   "screens/voice-studio/01.jpg": 900,
   "screens/voice-studio/02.jpg": 900,
   "screens/voice-studio/03.jpg": 900,
