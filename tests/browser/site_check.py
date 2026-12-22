@@ -247,7 +247,9 @@ def run_sky_scroll(browser):
           do {
             window.scrollBy({top:12, behavior:'instant'});
             await new Promise(requestAnimationFrame);
-          } while (performance.now() - start < 1000);
+            // Máy CI chậm có khi chỉ vẽ 1–2 khung trong giây đầu, nên cuộn tiếp tới khi đủ (tối đa 8 giây).
+          } while (performance.now() - start < 1000 ||
+                   (performance.now() - start < 8000 && (scrollY === 0 || window.skyFrames < 2)));
           return [scrollY, window.skyFrames, layer.isConnected && layer.toDataURL() !== before];
         }""")
         check(f'Nền sao [{scheme}] chuyển động trên cùng canvas khi cuộn', result[0] > 0 and result[1] >= 2 and result[2], str(result))

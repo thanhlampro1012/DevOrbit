@@ -1,5 +1,14 @@
 # DevOrbit · HANDOFF (cập nhật 22/12/2026)
 
+## Rà soát 17 sản phẩm còn lại ngày 22/12/2026 (chờ đăng)
+
+- **Đối chiếu:** mã nguồn 17 sản phẩm không có commit mới hơn nội dung trang. 12 tệp tải khớp dung lượng, SHA-256 và ngày với GitHub Releases.
+- **6 bản nháp đã sửa, chờ duyệt:** `piewheel` (2.9.2 phát hành 13/12; cải tiến 14/12 chưa có trong bản tải), `ragdoll-delivery-chaos` (14 module, không phải 13), `draw-weld-cart-survival`, `night-bus-express`, `night-shift-anomaly` (ngày 19/12 theo giờ Việt Nam), `remote-intern-finder` (cập nhật hai lần mỗi ngày).
+- **Sửa ở repo sản phẩm, mới commit trong bản clone tạm, chưa push:** Celestia Lab (thanh trên cùng đẩy nút ra ngoài màn hình ở 601–900px), Make Tour Plan (tràn ngang ở 320–390px), Remote & Intern Finder (logo hỏng không ẩn vì CSP), Meal-Happy (5 tệp test hỏng trên Windows), StudyOS, Money Management, Linh & Lâm (ảnh xem trước khi chia sẻ link).
+- **Test đã chạy:** Money Management 146, Meal-Happy 27, Celestia 47 unit + 9 e2e, ECLIPSE 846, StudyOS 602, bộ test Make Tour Plan, e2e Remote & Intern Finder, bộ kiểm tra của 4 game Roblox 01/06/07/08: đều đạt. App Windows không chạy lại, dựa vào CI xanh ở commit mới nhất.
+- **Test nền sao:** `run_sky_scroll` cuộn tiếp tới khi đủ khung hình (tối đa 8 giây) để hết báo lỗi giả trên CI chậm.
+- **Repo public chưa có trên trang:** SENSE, InkAlive, Celestia Lab, Tiệm Ăn Đêm Hẻm Nhỏ, Dynamic Island. Chờ chủ trang quyết định.
+
 ## Bìa có nhân vật và giảm khựng trang chủ trên điện thoại ngày 22/12/2026 (đã đăng)
 
 - **Đã đăng** GitHub Pages: `site-2026-12-22T06-55-57-722Z-a6ab1e` (654 tệp), gh-pages `13e7b3b`. Chủ trang đồng ý ("ok làm luôn bạn") nên Claude duyệt thay 5 bản nháp (`sneaky-classroom-chaos`, `gravity-flip-heist`, `micro-world-toy-room`, `tiny-planet-terraformer`, `haunted-auction-house`). Sau khi đăng: smoke 1281 mục đạt, 653/653 tệp khớp checksum, link hỏng 0. Bản trước đó là `site-2026-12-22T06-05-24-310Z-ecff16`.
