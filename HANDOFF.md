@@ -1,8 +1,9 @@
 # DevOrbit · HANDOFF (cập nhật 22/12/2026)
 
-## Bìa có nhân vật và giảm khựng trang chủ trên điện thoại ngày 22/12/2026 (chưa đăng)
+## Bìa có nhân vật và giảm khựng trang chủ trên điện thoại ngày 22/12/2026 (đã đăng)
 
-- **Trạng thái:** mã và ảnh đã ở `main`. 5 bản nháp (`sneaky-classroom-chaos`, `gravity-flip-heist`, `micro-world-toy-room`, `tiny-planet-terraformer`, `haunted-auction-house`) chờ duyệt rồi mới đăng Pages. Trang live vẫn là bản `site-2026-12-22T06-05-24-310Z-ecff16`.
+- **Đã đăng** GitHub Pages: `site-2026-12-22T06-55-57-722Z-a6ab1e` (654 tệp), gh-pages `13e7b3b`. Chủ trang đồng ý ("ok làm luôn bạn") nên Claude duyệt thay 5 bản nháp (`sneaky-classroom-chaos`, `gravity-flip-heist`, `micro-world-toy-room`, `tiny-planet-terraformer`, `haunted-auction-house`). Sau khi đăng: smoke 1281 mục đạt, 653/653 tệp khớp checksum, link hỏng 0. Bản trước đó là `site-2026-12-22T06-05-24-310Z-ecff16`.
+- **CI chập chờn:** test "Nền sao [light] chuyển động…" trên WebKit lỗi lần đầu ở commit `678b71b`, chạy lại thì đạt. Test này từng lỗi ngày 20/12/2026 (run 50621003279). WebKit trên máy đạt 3/3. Test đếm khung hình trong 1 giây nên dễ trượt khi máy CI chậm.
 - **Bìa game 09, 12, 13, 14:** cảnh 3D tự dựng bằng three.js trên bản đồ thật, có thêm nhân vật và đạo cụ, nhãn "3D ILLUSTRATION". Công cụ chỉ ở scratchpad. Mục Giới hạn của 4 game đã ghi rõ bìa là tranh minh hoạ.
 - **Sửa nội dung sai:** game 10 và 12 từng ghi cửa hàng Robux "đang ở chế độ thử miễn phí", trong khi mã đặt `DEV_FREE_TEST_IN_STUDIO = false`.
 - **Hiệu năng:** dưới 640px, `.far` (gắn trong `theme.js`, CSS ở cuối `public.css`) dùng `content-visibility:auto` để hoãn dựng thẻ và mục còn xa. Lớp này được gỡ ở lần bấm hoặc gõ phím đầu tiên, và không gắn khi mở link `#mục`, tải lại hoặc Back. Lý do: nếu giữ, link `#nhat-ky` và `#ve-minh` cuộn lệch 100–480px. Test `run_far_anchor` giữ hành vi này.
