@@ -27,7 +27,7 @@ CASES = {
     'piewheel': ['menu chuột', 'mac', 'macOS'],
     'motion-control-studio': ['điều khiển máy tính bằng tay', 'điều khiển bằng cử chỉ', 'C++'],
     'desktop-pet motion-control-studio voice-studio': ['C#', '.NET', 'win 11'],
-    'desktop-pet motion-control-studio voice-studio piewheel eclipse-ascension': ['windows'],
+    'desktop-pet motion-control-studio voice-studio piewheel eclipse-ascension sense': ['windows'],
     '': ['AI', 'học tiếng anh offline']
 }
 

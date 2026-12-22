@@ -1,13 +1,19 @@
 # DevOrbit · HANDOFF (cập nhật 22/12/2026)
 
-## Rà soát 17 sản phẩm còn lại ngày 22/12/2026 (chờ đăng)
+## Bốn trang sản phẩm mới ngày 22/12/2026 (bản nháp, chưa duyệt, chưa đăng)
 
+- **Bản nháp trong DB:** `celestia-lab`, `inkalive`, `tiem-an-dem-hem-nho`, `sense`. Đăng lên thì trang có 27 sản phẩm. Ảnh chụp từ app thật; ảnh SENSE chụp ở chế độ giả lập `--demo --dry-run` và trang có ghi rõ. SENSE chưa có bộ cài nên trang chỉ có nút Mã nguồn.
+- **Dynamic Island chưa có bản nháp:** ảnh trong repo là giao diện cũ của tác giả gốc. Cần chủ trang gửi 2–3 ảnh app hiện tại. App theo GPL-3.0 và dựa trên AndrewQng/DynamicRust, khi soạn trang phải ghi nguồn. Nhánh `main` đang sau tag v1.10.0 bốn commit.
+- **PieWheel:** có 6 commit sau v2.9.2 chưa phát hành. Chờ chủ trang quyết định có ra bản mới không.
+
+## Rà soát 17 sản phẩm còn lại ngày 22/12/2026 (đã đăng)
+
+- **Đã đăng** GitHub Pages: `site-2026-12-22T08-09-06-303Z-c78609`, gh-pages `ae64c8a`. Chủ trang trả lời "duyệt hết" nên Claude duyệt thay 6 bản nháp. Sau khi đăng: smoke 1281 mục đạt, 653/653 tệp khớp checksum, 62 trang và 40 link ngoài không có link hỏng. Bản trước để quay lại: `site-2026-12-22T06-55-57-722Z-a6ab1e`.
 - **Đối chiếu:** mã nguồn 17 sản phẩm không có commit mới hơn nội dung trang. 12 tệp tải khớp dung lượng, SHA-256 và ngày với GitHub Releases.
-- **6 bản nháp đã sửa, chờ duyệt:** `piewheel` (2.9.2 phát hành 13/12; cải tiến 14/12 chưa có trong bản tải), `ragdoll-delivery-chaos` (14 module, không phải 13), `draw-weld-cart-survival`, `night-bus-express`, `night-shift-anomaly` (ngày 19/12 theo giờ Việt Nam), `remote-intern-finder` (cập nhật hai lần mỗi ngày).
-- **Sửa ở repo sản phẩm, mới commit trong bản clone tạm, chưa push:** Celestia Lab (thanh trên cùng đẩy nút ra ngoài màn hình ở 601–900px), Make Tour Plan (tràn ngang ở 320–390px), Remote & Intern Finder (logo hỏng không ẩn vì CSP), Meal-Happy (5 tệp test hỏng trên Windows), StudyOS, Money Management, Linh & Lâm (ảnh xem trước khi chia sẻ link).
-- **Test đã chạy:** Money Management 146, Meal-Happy 27, Celestia 47 unit + 9 e2e, ECLIPSE 846, StudyOS 602, bộ test Make Tour Plan, e2e Remote & Intern Finder, bộ kiểm tra của 4 game Roblox 01/06/07/08: đều đạt. App Windows không chạy lại, dựa vào CI xanh ở commit mới nhất.
+- **6 trang đã sửa:** `piewheel` (2.9.2 phát hành 13/12; cải tiến 14/12 chưa có trong bản tải), `ragdoll-delivery-chaos` (14 module, không phải 13), `draw-weld-cart-survival`, `night-bus-express`, `night-shift-anomaly` (ngày 19/12 theo giờ Việt Nam), `remote-intern-finder` (cập nhật hai lần mỗi ngày).
+- **7 repo sản phẩm đã sửa và push, CI đạt:** Celestia_Lab `441e89e` (thanh trên cùng đẩy nút ra ngoài màn hình ở 601–900px), Make-Tour-Plan `e7bcad8` (tràn ngang ở 320–390px), remote-intern-finder `6c8cb5a` (logo hỏng không ẩn vì CSP), Meal-Happy `890f9d6` (5 tệp test hỏng trên Windows), LinhLamEnglish `967d9ce`, money-management `f8ff8f7`, Studying-Journey-OS `e99f4d9` (ảnh xem trước khi chia sẻ link). Thư mục `Celestia_Lab` và `awesome-remote-job` trên máy chủ trang đang sau GitHub 1 commit.
+- **Test đã chạy:** Money Management 146, Meal-Happy 27, Celestia 47 unit + 9 e2e, ECLIPSE 846, StudyOS 602, InkAlive 58, SENSE 116 (bản clone sạch), bộ test Make Tour Plan, e2e Remote & Intern Finder, bộ kiểm tra của 4 game Roblox 01/06/07/08: đều đạt. PieWheel, Voice Studio, Motion Control và Desktop Pet không chạy lại, dựa vào CI xanh ở commit mới nhất. Linh & Lâm không có bộ test, chỉ mở thử trên trình duyệt.
 - **Test nền sao:** `run_sky_scroll` cuộn tiếp tới khi đủ khung hình (tối đa 8 giây) để hết báo lỗi giả trên CI chậm.
-- **Repo public chưa có trên trang:** SENSE, InkAlive, Celestia Lab, Tiệm Ăn Đêm Hẻm Nhỏ, Dynamic Island. Chờ chủ trang quyết định.
 
 ## Bìa có nhân vật và giảm khựng trang chủ trên điện thoại ngày 22/12/2026 (đã đăng)
 

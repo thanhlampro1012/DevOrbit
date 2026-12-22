@@ -104,3 +104,12 @@ Game_09_Sneaky_Classroom_Chaos, Game_10_Haunted_Auction_House, Game_11_Airport_C
 - [ ] Khi game đã LIVE, gửi Claude link trang game Roblox để thêm nút "Chơi trên Roblox" và ảnh chụp trong game thật. Ảnh hiện tại là ảnh dựng từ bản đồ `.rbxlx` và có ghi nhãn "MAP RENDER".
 
 Ghi chú: lịch sử commit của repo 09, 10 và 12 có email Gmail cá nhân của bạn làm email tác giả. Email đó vốn đã lộ công khai trong các repo public khác (Game 01/06/07/08, Voice_Studio, PieWheel…), nên đổi các repo này sang public không làm lộ thêm gì mới. Repo 13 và 14 chỉ dùng email `noreply`.
+
+## 10. Sản phẩm khác (rà soát ngày 2026-12-22)
+
+- [ ] **Dynamic Island:** chụp 2–3 ảnh app đang chạy (thu gọn, mở rộng, cài đặt) rồi gửi Claude để soạn trang. Ảnh trong repo là giao diện cũ của tác giả gốc.
+- [ ] **Dynamic Island:** quyết định có gộp tag v1.10.0 vào `main` không. `main` đang sau tag này 4 commit.
+- [ ] **PieWheel:** quyết định có phát hành bản mới không. Có 6 commit sau v2.9.2 chưa có trong bản tải.
+- [ ] **InkAlive và Tiệm Ăn Đêm Hẻm Nhỏ:** hai repo public chưa có tệp LICENSE. Hãy chọn giấy phép nếu muốn người khác dùng lại mã.
+- [ ] Trong `D:\GITHUB\Celestia_Lab` và `D:\GITHUB\awesome-remote-job`, chạy `git pull` để lấy bản sửa. Thư mục thứ hai có 13 tệp bạn đang sửa dở, hãy commit hoặc stash trước.
+- [ ] **SENSE:** tệp `packaging/build_windows.ps1` trên máy bạn mất UTF-8 BOM trong lần sửa chưa commit, làm hỏng 1 test. Lưu lại tệp với mã hóa "UTF-8 with BOM".

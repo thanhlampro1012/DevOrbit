@@ -11,6 +11,14 @@
    1200,
    1600
   ],
+  "covers/celestia-lab.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
   "covers/desktop-pet.jpg": [
    160,
    480,
@@ -60,6 +68,14 @@
    1600
   ],
   "covers/horizon.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
+  "covers/inkalive.jpg": [
    160,
    480,
    640,
@@ -155,6 +171,14 @@
    1200,
    1600
   ],
+  "covers/sense.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
   "covers/sneaky-classroom-chaos.jpg": [
    160,
    480,
@@ -164,6 +188,14 @@
    1600
   ],
   "covers/studyos.jpg": [
+   160,
+   480,
+   640,
+   960,
+   1200,
+   1600
+  ],
+  "covers/tiem-an-dem-hem-nho.jpg": [
    160,
    480,
    640,
@@ -198,6 +230,21 @@
    1600
   ],
   "screens/airport-customs-chaos/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/celestia-lab/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/celestia-lab/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/celestia-lab/03.jpg": [
    480,
    960,
    1600
@@ -326,6 +373,16 @@
    480,
    960,
    1280
+  ],
+  "screens/inkalive/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/inkalive/02.jpg": [
+   480,
+   960,
+   1600
   ],
   "screens/linh-lam-english/01.jpg": [
    480,
@@ -532,6 +589,16 @@
    960,
    1600
   ],
+  "screens/sense/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/sense/02.jpg": [
+   480,
+   960,
+   1600
+  ],
   "screens/sneaky-classroom-chaos/01.jpg": [
    480,
    960,
@@ -568,6 +635,21 @@
    1600
   ],
   "screens/studyos/05.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/tiem-an-dem-hem-nho/01.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/tiem-an-dem-hem-nho/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/tiem-an-dem-hem-nho/03.jpg": [
    480,
    960,
    1600
@@ -615,6 +697,7 @@
  },
  "heights": {
   "covers/airport-customs-chaos.jpg": 900,
+  "covers/celestia-lab.jpg": 900,
   "covers/desktop-pet.jpg": 900,
   "covers/draw-weld-cart-survival.jpg": 900,
   "covers/eclipse-ascension.jpg": 900,
@@ -622,6 +705,7 @@
   "covers/happy-meal.jpg": 900,
   "covers/haunted-auction-house.jpg": 900,
   "covers/horizon.jpg": 900,
+  "covers/inkalive.jpg": 900,
   "covers/linh-lam-english.jpg": 900,
   "covers/make-tour-plan.jpg": 900,
   "covers/micro-world-toy-room.jpg": 900,
@@ -633,13 +717,18 @@
   "covers/piewheel.jpg": 900,
   "covers/ragdoll-delivery-chaos.jpg": 900,
   "covers/remote-intern-finder.jpg": 900,
+  "covers/sense.jpg": 900,
   "covers/sneaky-classroom-chaos.jpg": 900,
   "covers/studyos.jpg": 900,
+  "covers/tiem-an-dem-hem-nho.jpg": 900,
   "covers/tiny-planet-terraformer.jpg": 900,
   "covers/voice-studio.jpg": 900,
   "screens/airport-customs-chaos/01.jpg": 900,
   "screens/airport-customs-chaos/02.jpg": 900,
   "screens/airport-customs-chaos/03.jpg": 900,
+  "screens/celestia-lab/01.jpg": 900,
+  "screens/celestia-lab/02.jpg": 900,
+  "screens/celestia-lab/03.jpg": 900,
   "screens/desktop-pet/01.jpg": 860,
   "screens/desktop-pet/02.jpg": 860,
   "screens/desktop-pet/03.jpg": 860,
@@ -665,6 +754,8 @@
   "screens/horizon-somewhere-away/02.jpg": 720,
   "screens/horizon-somewhere-away/03.jpg": 720,
   "screens/horizon-somewhere-away/04.jpg": 720,
+  "screens/inkalive/01.jpg": 900,
+  "screens/inkalive/02.jpg": 900,
   "screens/linh-lam-english/01.jpg": 900,
   "screens/linh-lam-english/02.jpg": 900,
   "screens/linh-lam-english/03.jpg": 900,
@@ -707,6 +798,8 @@
   "screens/remote-intern-finder/03.jpg": 900,
   "screens/remote-intern-finder/04.jpg": 900,
   "screens/remote-intern-finder/05.jpg": 900,
+  "screens/sense/01.jpg": 900,
+  "screens/sense/02.jpg": 900,
   "screens/sneaky-classroom-chaos/01.jpg": 900,
   "screens/sneaky-classroom-chaos/02.jpg": 900,
   "screens/sneaky-classroom-chaos/03.jpg": 900,
@@ -715,6 +808,9 @@
   "screens/studyos/03.jpg": 900,
   "screens/studyos/04.jpg": 900,
   "screens/studyos/05.jpg": 900,
+  "screens/tiem-an-dem-hem-nho/01.jpg": 900,
+  "screens/tiem-an-dem-hem-nho/02.jpg": 900,
+  "screens/tiem-an-dem-hem-nho/03.jpg": 900,
   "screens/tiny-planet-terraformer/01.jpg": 900,
   "screens/tiny-planet-terraformer/02.jpg": 900,
   "screens/tiny-planet-terraformer/03.jpg": 900,
