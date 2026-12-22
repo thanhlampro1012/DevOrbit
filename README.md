@@ -12,12 +12,12 @@ Trạng thái chi tiết theo từng mốc nằm ở `planning/STATUS.md`. Cách
 
 | Phần | Chạy ở đâu | Trạng thái (2026-12-19) |
 |---|---|---|
-| **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live) với **17 sản phẩm** (Web 7 · Windows 4 · Game 6), đã tối ưu giảm 87–97.8% CPU nhàn rỗi. |
+| **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live) với **23 sản phẩm** (Web 7 · Windows 4 · Game 12), đã tối ưu giảm 87–97.8% CPU nhàn rỗi. |
 | **(b) Admin + API** — "Developer Workbench" (13 tab: tổng quan, Kanban, lộ trình, agent, repo, chất lượng, tài liệu, Studio, phát hành, hồ sơ, thống kê, nhật ký, cài đặt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Chưa đưa lên mạng. Điều kiện nếu muốn đưa lên: xem "Giới hạn production". |
 
 Chi tiết phần (a):
 
-- Có **17 sản phẩm thật** (bao gồm 4 game Roblox Luau mới, **Voice Studio**, **Motion Control Studio** và **Remote & Intern Finder v1.1**), tiếng Việt ở gốc và tiếng Anh dưới `/en/`.
+- Có **23 sản phẩm thật** (bao gồm 10 game Roblox Luau, **Voice Studio**, **Motion Control Studio** và **Remote & Intern Finder v1.1**), tiếng Việt ở gốc và tiếng Anh dưới `/en/`.
 - Có `/changelog/`, `/uses/`, tìm nhanh `Ctrl+K`, lọc đa chiều + Bento, Case Study 3 thẻ, mã QR SVG nội tuyến và RSS `/feed.xml`.
 - Hai giao diện: tối "Deep Space" và sáng "Bản đồ sao", tự ngủ hiệu ứng khi cuộn hoặc nhàn rỗi >15 giây.
 - Đếm lượt xem bằng GoatCounter.
@@ -86,7 +86,7 @@ Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](p
 | GitHub (token, chỉ đọc) | PASS (2026-12-19): `npm run ops -- sync` **17/17 repo thật** (issue, check-run, commit, PR, release, asset). Token còn thiếu quyền Dependabot alerts và quyền đọc 2 repo private (R10) |
 | GitHub App | NOT RUN: chỉ test luồng JWT bằng khóa tự sinh |
 | Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Từ Pha 1 kiểm chữ ký bằng JWKS: chưa thử lại với Google thật (R8). Chưa thử trên domain công khai |
-| GitHub Pages | PASS: live với **17 sản phẩm** VI/EN + `/changelog/` + `/uses/` + RSS `/feed.xml` + `Ctrl+K` + tối ưu hiệu năng |
+| GitHub Pages | PASS: live với **23 sản phẩm** VI/EN + `/changelog/` + `/uses/` + RSS `/feed.xml` + `Ctrl+K` + tối ưu hiệu năng |
 | GoatCounter | Mã đã gắn trên trang live (site `thanhlam`). NOT RUN: chưa đối chiếu số liệu trên bảng GoatCounter (cần chủ dự án đăng nhập) |
 | Bản tải thử (GitHub Releases) | PASS: 5 prerelease (`Voice Studio`, `Motion Control Studio`, `Eclipse Ascension`, `HORIZON`, `Desktop Pet`), kiểm khớp SHA-256. File chưa ký số |
 
