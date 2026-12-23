@@ -113,3 +113,11 @@ Ghi chú: lịch sử commit của repo 09, 10 và 12 có email Gmail cá nhân 
 - [ ] **InkAlive và Tiệm Ăn Đêm Hẻm Nhỏ:** hai repo public chưa có tệp LICENSE. Hãy chọn giấy phép nếu muốn người khác dùng lại mã.
 - [ ] Trong `D:\GITHUB\Celestia_Lab` và `D:\GITHUB\awesome-remote-job`, chạy `git pull` để lấy bản sửa. Thư mục thứ hai có 13 tệp bạn đang sửa dở, hãy commit hoặc stash trước.
 - [ ] **SENSE:** tệp `packaging/build_windows.ps1` trên máy bạn mất UTF-8 BOM trong lần sửa chưa commit, làm hỏng 1 test. Lưu lại tệp với mã hóa "UTF-8 with BOM".
+
+## 11. Sau đợt nâng cấp ngày 2026-12-23
+
+- [ ] **our little universe:** trong `our-little-universe-main`, chạy `npx firebase login` rồi `npx firebase deploy --only firestore:rules --project our-little-universe-a6e88`. Chưa chạy thì mục riêng tư, thư hẹn ngày và lưu bút chưa lưu được.
+- [ ] **StudyOS:** nếu dùng Cloud, chạy `database/010_timetable.sql` trong SQL Editor của Supabase.
+- [ ] **Trên máy bạn:** các thư mục cũ trong `D:\GITHUB` chưa có bản mới. Commit hoặc stash phần đang sửa rồi `git pull`. Riêng Tiệm Ăn Đêm và our little universe, phần sửa dở của bạn đã nằm trong bản vừa đẩy.
+- [ ] **Thử bằng máy thật:** điện thoại (các trang web), webcam (Motion Control, SENSE), micro và tai nghe (Voice Studio), tay cầm (Eclipse Ascension).
+- [ ] **Phát hành:** cho Claude biết app nào cần ra bộ cài mới (PieWheel 3.0.0, SENSE 6.0.0, Voice Studio, Motion Control Studio, Eclipse Ascension).

@@ -1,8 +1,15 @@
-# DevOrbit · HANDOFF (cập nhật 22/12/2026)
+# DevOrbit · HANDOFF (cập nhật 23/12/2026)
 
-## Bốn trang sản phẩm mới ngày 22/12/2026 (bản nháp, chưa duyệt, chưa đăng)
+## Nâng cấp từng sản phẩm, đẩy lên GitHub ngày 23/12/2026
 
-- **Bản nháp trong DB:** `celestia-lab`, `inkalive`, `tiem-an-dem-hem-nho`, `sense`. Đăng lên thì trang có 27 sản phẩm. Ảnh chụp từ app thật; ảnh SENSE chụp ở chế độ giả lập `--demo --dry-run` và trang có ghi rõ. SENSE chưa có bộ cài nên trang chỉ có nút Mã nguồn.
+- Chủ dự án trả lời "ok đẩy hết". Đã commit và push `main`: InkAlive, Meal-Happy, Make-Tour-Plan, Studying-Journey-OS, LinhLamEnglish, money-management 1.8.0, remote-intern-finder, Celestia_Lab 6.0.0, Tiem_An_Dem_Hem_Nho, our-little-universe 4.0, Voice_Studio 0.10.0-rc.1, Motion_Control_Studio 1.2.0-rc.1, PieWheel 3.0.0, SENSE 6.0.0, EclipseAscension 0.3.0 và một repo riêng tư.
+- Chưa tạo bản phát hành (tag, bộ cài) nào. Link tải trên DevOrbit vẫn là bản cũ.
+- Trang sản phẩm và ảnh trên DevOrbit **chưa** cập nhật theo giao diện mới. Đây là việc tiếp theo.
+- Chưa làm: 10 game Roblox, rồi HORIZON. Chủ dự án yêu cầu dừng sau EclipseAscension, đợi họ nhắn tiếp.
+
+## Bốn trang sản phẩm mới ngày 22/12/2026 (đã đăng)
+
+- **Đã đăng** `site-2026-12-22T08-39-32-797Z-c9ac2b`, gh-pages `2d40ccc` (737 tệp, 27 sản phẩm). Gồm `celestia-lab`, `inkalive`, `tiem-an-dem-hem-nho`, `sense`. Ảnh chụp từ app thật; ảnh SENSE chụp ở chế độ giả lập `--demo --dry-run` và trang có ghi rõ. SENSE chưa có bộ cài nên trang chỉ có nút Mã nguồn.
 - **Dynamic Island chưa có bản nháp:** ảnh trong repo là giao diện cũ của tác giả gốc. Cần chủ trang gửi 2–3 ảnh app hiện tại. App theo GPL-3.0 và dựa trên AndrewQng/DynamicRust, khi soạn trang phải ghi nguồn. Nhánh `main` đang sau tag v1.10.0 bốn commit.
 - **PieWheel:** có 6 commit sau v2.9.2 chưa phát hành. Chờ chủ trang quyết định có ra bản mới không.
 
