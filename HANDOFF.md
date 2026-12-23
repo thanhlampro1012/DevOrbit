@@ -1,11 +1,19 @@
 # DevOrbit · HANDOFF (cập nhật 23/12/2026)
 
+## 17 sản phẩm đã nâng cấp lên trang ngày 23/12/2026 (đã đăng)
+
+- **Đã đăng** `site-2026-12-23T10-29-37-589Z-f6b6b8`, gh-pages `7b5d7f8`. Chủ dự án yêu cầu "đăng 17 sản phẩm đã làm xong lên mọi trang", nên Claude duyệt thay 17 bản nháp. Bìa, ảnh, chữ Việt và Anh, nhật ký phiên bản đều mới.
+- Sau khi đăng: 787/787 tệp khớp bản dựng, 70 trang và 47 link ngoài không có link hỏng.
+- Night Bus Express 2.0 đã push (`a3b7202`). Mới chạy thử trong Studio giả lập, chưa có người chơi trong Roblox thật. ID huy hiệu và vật phẩm đang là 0.
+- our-little-universe: sửa thẻ chương che nút trên laptop 1280×720 (`84c0b1e`), Firebase đã lên bản mới.
+- 4 video giới thiệu trong `apps/public/clips` ghép lại từ ảnh mới bằng `scripts/record-discovery.py`. Ba video Labs (PieWheel, Happy Meal, StudyOS) giữ nguyên.
+- **Bản tải còn cũ hơn mã nguồn:** PieWheel 2.9.2, Voice Studio 0.9.8-rc.3, Motion Control Studio 1.1.0-rc.1, Eclipse Ascension 0.2.0-preview, Desktop Pet 1.0.0-rc.1. Từng trang có ghi rõ. Chờ chủ dự án quyết định ra bản mới.
+- Còn lại, đợi chủ dự án nhắn: 9 game Roblox 06 đến 14, rồi HORIZON.
+
 ## Nâng cấp từng sản phẩm, đẩy lên GitHub ngày 23/12/2026
 
 - Chủ dự án trả lời "ok đẩy hết". Đã commit và push `main`: InkAlive, Meal-Happy, Make-Tour-Plan, Studying-Journey-OS, LinhLamEnglish, money-management 1.8.0, remote-intern-finder, Celestia_Lab 6.0.0, Tiem_An_Dem_Hem_Nho, our-little-universe 4.0, Voice_Studio 0.10.0-rc.1, Motion_Control_Studio 1.2.0-rc.1, PieWheel 3.0.0, SENSE 6.0.0, EclipseAscension 0.3.0 và một repo riêng tư.
 - Chưa tạo bản phát hành (tag, bộ cài) nào. Link tải trên DevOrbit vẫn là bản cũ.
-- Trang sản phẩm và ảnh trên DevOrbit **chưa** cập nhật theo giao diện mới. Đây là việc tiếp theo.
-- Chưa làm: 10 game Roblox, rồi HORIZON. Chủ dự án yêu cầu dừng sau EclipseAscension, đợi họ nhắn tiếp.
 
 ## Bốn trang sản phẩm mới ngày 22/12/2026 (đã đăng)
 
