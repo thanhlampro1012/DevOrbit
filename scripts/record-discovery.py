@@ -25,7 +25,7 @@ out.mkdir(parents=True,exist_ok=True)
 shots=Path('dist/capture')
 shots.mkdir(parents=True,exist_ok=True)
 guides={
- 'night-bus-express':['Có người đợi ở bến','Qua làng lúc nửa đêm','Ghé trạm lấy xăng'],
+ 'night-bus-express':['80 km qua màn sương đêm','Đèo Bão Tuyết và cầu gãy','Biểu tượng Night Bus Express'],
  'voice-studio':['Chín gương mặt, chín giọng','Hát và nhìn nốt của mình','Tiếng động trên phím số'],
  'desktop-pet':['Phòng riêng của bé','Ngồi cạnh lúc bạn tập trung','Sắm đồ bằng xu'],
  'motion-control-studio':['Bàn tay thành bóng trên tường','Tập từng động tác','Bắt đom đóm trong 30 giây']
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
           const lab=document.getElementById(slug), main=document.createElement('main');
           const title=document.createElement('div'), caption=document.createElement('h2');
           const brand=document.createElement('p');brand.className='eyebrow';
-          brand.textContent=lab?'DEVORBIT    /    MÔ PHỎNG':slug==='night-bus-express'?'DEVORBIT    /    ẢNH TRONG GAME':'DEVORBIT    /    ẢNH GIAO DIỆN';
+          brand.textContent=lab?'DEVORBIT    /    MÔ PHỎNG':slug==='night-bus-express'?'DEVORBIT    /    ẢNH BÌA':'DEVORBIT    /    ẢNH GIAO DIỆN';
           const name=document.createElement('h1');name.textContent=(lab?.querySelector('h2') || document.querySelector('h1')).textContent;
           caption.id='caption';title.append(brand,name,caption);
           const stage=lab?.querySelector('.lab-stage') || document.createElement('img');

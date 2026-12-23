@@ -344,11 +344,6 @@
    960,
    1600
   ],
-  "screens/happy-meal/04.jpg": [
-   480,
-   960,
-   1600
-  ],
   "screens/haunted-auction-house/01.jpg": [
    480,
    960,
@@ -474,16 +469,6 @@
    960,
    1600
   ],
-  "screens/money-management/04.jpg": [
-   480,
-   960,
-   1600
-  ],
-  "screens/money-management/05.jpg": [
-   480,
-   960,
-   1600
-  ],
   "screens/motion-control-studio/01.jpg": [
    480,
    965
@@ -512,21 +497,6 @@
    1600
   ],
   "screens/night-bus-express/03.jpg": [
-   480,
-   960,
-   1600
-  ],
-  "screens/night-bus-express/04.jpg": [
-   480,
-   960,
-   1600
-  ],
-  "screens/night-bus-express/05.jpg": [
-   480,
-   960,
-   1600
-  ],
-  "screens/night-bus-express/06.jpg": [
    480,
    960,
    1600
@@ -574,15 +544,17 @@
   "screens/piewheel/01.jpg": [
    480,
    960,
-   1566
+   1600
   ],
   "screens/piewheel/02.jpg": [
    480,
-   900
+   960,
+   1600
   ],
   "screens/piewheel/03.jpg": [
    480,
-   900
+   960,
+   1600
   ],
   "screens/piewheel/04.jpg": [
    480,
@@ -635,17 +607,7 @@
   "screens/sense/02.jpg": [
    480,
    960,
-   1100
-  ],
-  "screens/sense/03.jpg": [
-   480,
-   960,
-   1100
-  ],
-  "screens/sense/04.jpg": [
-   480,
-   960,
-   1100
+   1600
   ],
   "screens/sneaky-classroom-chaos/01.jpg": [
    480,
@@ -810,8 +772,7 @@
   "screens/gravity-flip-heist/03.jpg": 900,
   "screens/happy-meal/01.jpg": 900,
   "screens/happy-meal/02.jpg": 900,
-  "screens/happy-meal/03.jpg": 1000,
-  "screens/happy-meal/04.jpg": 900,
+  "screens/happy-meal/03.jpg": 900,
   "screens/haunted-auction-house/01.jpg": 900,
   "screens/haunted-auction-house/02.jpg": 900,
   "screens/haunted-auction-house/03.jpg": 900,
@@ -837,8 +798,6 @@
   "screens/money-management/01.jpg": 900,
   "screens/money-management/02.jpg": 900,
   "screens/money-management/03.jpg": 900,
-  "screens/money-management/04.jpg": 900,
-  "screens/money-management/05.jpg": 900,
   "screens/motion-control-studio/01.jpg": 722,
   "screens/motion-control-studio/02.jpg": 642,
   "screens/motion-control-studio/03.jpg": 642,
@@ -846,9 +805,6 @@
   "screens/night-bus-express/01.jpg": 900,
   "screens/night-bus-express/02.jpg": 900,
   "screens/night-bus-express/03.jpg": 900,
-  "screens/night-bus-express/04.jpg": 900,
-  "screens/night-bus-express/05.jpg": 900,
-  "screens/night-bus-express/06.jpg": 900,
   "screens/night-shift-anomaly/01.jpg": 900,
   "screens/night-shift-anomaly/02.jpg": 900,
   "screens/night-shift-anomaly/03.jpg": 900,
@@ -857,9 +813,9 @@
   "screens/our-little-universe/03.jpg": 900,
   "screens/our-little-universe/04.jpg": 900,
   "screens/our-little-universe/05.jpg": 900,
-  "screens/piewheel/01.jpg": 1526,
-  "screens/piewheel/02.jpg": 693,
-  "screens/piewheel/03.jpg": 693,
+  "screens/piewheel/01.jpg": 900,
+  "screens/piewheel/02.jpg": 900,
+  "screens/piewheel/03.jpg": 900,
   "screens/piewheel/04.jpg": 693,
   "screens/piewheel/05.jpg": 693,
   "screens/ragdoll-delivery-chaos/01.jpg": 900,
@@ -870,9 +826,7 @@
   "screens/remote-intern-finder/04.jpg": 900,
   "screens/remote-intern-finder/05.jpg": 900,
   "screens/sense/01.jpg": 900,
-  "screens/sense/02.jpg": 659,
-  "screens/sense/03.jpg": 380,
-  "screens/sense/04.jpg": 882,
+  "screens/sense/02.jpg": 900,
   "screens/sneaky-classroom-chaos/01.jpg": 900,
   "screens/sneaky-classroom-chaos/02.jpg": 900,
   "screens/sneaky-classroom-chaos/03.jpg": 900,
