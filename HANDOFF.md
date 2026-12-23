@@ -1,5 +1,12 @@
 # DevOrbit · HANDOFF (cập nhật 23/12/2026)
 
+## Trả 9 sản phẩm về bản cũ ngày 23/12/2026 (đã đăng)
+
+- Chủ dự án muốn 9 sản phẩm trở lại như trước đợt nâng cấp: PieWheel (`5038e50`), Make Tour Plan, Night Bus Express 1.2 (`3e74491`), Money Management 1.7.1 (`1435fd8`), Happy Meal, SENSE 5.1.0 (`064640a`), Linh & Lâm, StudyOS, our little universe (`47fb230`). **Không làm lại giao diện của 9 sản phẩm này nếu chưa được yêu cầu.**
+- Trả về bằng commit mới, lịch sử giữ nguyên. Tám repo giống hệt commit trước nâng cấp, còn giữ vài sửa nhỏ ngày 22/12 (ảnh xem trước khi chia sẻ, tràn ngang trên điện thoại). our little universe giống thư mục trên máy chủ dự án (18/12), gồm bản 3.2.0 và phần họ làm tiếp.
+- Trang DevOrbit của 9 sản phẩm đã về ảnh và chữ cũ: `site-2026-12-23T10-53-14-266Z-47f8f5`, gh-pages `58d5f39`, 757/757 tệp khớp, 0 link hỏng.
+- 8 sản phẩm còn giữ bản nâng cấp: InkAlive, Celestia Lab, Tiệm Ăn Đêm Hẻm Nhỏ, Remote & Intern Finder, Voice Studio, Motion Control Studio, Desktop Pet, Eclipse Ascension.
+
 ## 17 sản phẩm đã nâng cấp lên trang ngày 23/12/2026 (đã đăng)
 
 - **Đã đăng** `site-2026-12-23T10-29-37-589Z-f6b6b8`, gh-pages `7b5d7f8`. Chủ dự án yêu cầu "đăng 17 sản phẩm đã làm xong lên mọi trang", nên Claude duyệt thay 17 bản nháp. Bìa, ảnh, chữ Việt và Anh, nhật ký phiên bản đều mới.
