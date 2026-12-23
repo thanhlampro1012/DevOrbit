@@ -4,7 +4,7 @@ const guides = {
   'our-little-universe': ['viet thu gui thu la thu thu tay thu tinh thu hen gio thu cho nguoi yeu no hong ki niem nhat ky doi couple diary love letter memories', 'Chỉ hiển thị ảnh mẫu đã ẩn danh. Nội dung thật được giữ riêng.', 'Only anonymized sample screens are shown. The diary stays private.'],
   piewheel: ['pie wheel macos mac phim tat menu tron menu chuot tien ich mac shortcut radial menu', 'Chạm hoặc kéo đến một lệnh để thử đổi chữ.', 'Tap or drag to a command to transform text.'],
   studyos: ['app cho sinh vien on thi the ghi nho flashcards study planner student', 'Ôn thử một bộ thẻ và xem lại những từ chưa nhớ.', 'Review a deck and repeat the words you missed.'],
-  'linh-lam-english': ['app hoc tieng anh ung dung hoc tieng anh ung dung hoc tu vung tieng anh hoc tu moi study english vocabulary learn english ielts', 'Bắt đầu với buổi học hôm nay, rồi xem lịch ôn 7 ngày.', 'Start with today’s words and check your seven-day review schedule.', 'Mở sổ từ vựng', 'Open vocabulary book'],
+  'linh-lam-english': ['app hoc tieng anh ung dung hoc tieng anh ung dung hoc tu vung tieng anh hoc tu moi study english vocabulary learn english ielts', 'Gõ một từ để tra, rồi học vài thẻ trong ngày.', 'Look up a word, then learn a few cards a day.', 'Mở từ điển', 'Open dictionary'],
   'happy-meal': ['do an hom nay an gi random mon an quan an goi y mon an food meal picker saigon', 'Thử tìm một bữa ăn với 35.000 ₫. Hãy hỏi lại giá tại quán.', 'Try a meal for 35,000 ₫. Check current prices with the restaurant.', 'Tìm món theo ngân sách', 'Find a meal on a budget'],
   'make-tour-plan': ['tao lich trinh du lich len lich du lich di choi len lich trinh ke hoach chuyen di trip planner travel itinerary', 'Thử lập lịch một ngày ở Đà Lạt, từ bữa sáng tới chuyến xe về.', 'Plan a day in Da Lat, from breakfast to the ride home.', 'Lên lịch chuyến đi', 'Plan a trip'],
   'money-management': ['quan ly tien quan ly chi tieu theo doi chi tieu quan ly tai chinh budget tracker expenses money', 'Thử tạo ví mẫu và ghi một khoản chi trước khi dùng số liệu thật.', 'Try a sample wallet and record a fictional expense first.', 'Mở sổ thu chi', 'Open expense tracker'],
@@ -13,8 +13,8 @@ const guides = {
   'voice-studio': ['am thanh thu am giong noi doi giong noi win 11 voice changer audio mic', 'Chọn bản đầy đủ nếu máy chưa có .NET Desktop Runtime.', 'Choose the standalone build if you don’t have .NET Desktop Runtime.'],
   'motion-control-studio': ['dieu khien may tinh bang tay dieu khien bang cu chi camera hand gestures webcam win 11', 'Ứng dụng cần webcam. Phần thử bên dưới chỉ dùng nút bấm.', 'The app needs a webcam. The sample below uses buttons only.'],
   'horizon-somewhere-away': ['chuyen tau thu gian tap trung focus train relax chill', 'Ngồi bên cửa sổ tàu và xem góc học tập ven biển miền Trung.', 'Take a window seat and see the study desk on a coastal train.'],
-  'eclipse-ascension': ['danh boss cuop don boss fight action combat', 'Xem cách né đòn và dùng kỹ năng của boss để phản công.', 'See how to dodge and counter with a boss skill.'],
-  'night-bus-express': ['xe buyt sinh ton bus survival game choi cung ban be game co op game', 'Cùng lái xe qua đêm và giữ cho cả nhóm sống sót.', 'Drive through the night and keep the crew alive.'],
+  'eclipse-ascension': ['danh boss cuop don boss fight action combat', 'Thử đoán đúng lúc để chặn đòn của Kỵ Sĩ.', 'See if you can time a parry against the Knight.'],
+  'night-bus-express': ['xe buyt sinh ton bus survival game choi cung ban be game co op game', 'Hỏi chuyện khách rồi hãy cho lên xe.', 'Talk to passengers before you let them board.'],
   'night-shift-anomaly': ['game kinh di tim diem khac biet horror spot the difference game co op game', 'Quan sát căn phòng và tìm chi tiết đã đổi sau mỗi lượt.', 'Watch the room for changes between rounds.'],
   'draw-weld-cart-survival': ['ve xe dong xe car builder vehicle physics', 'Vẽ từng phần, hàn thành xe rồi thử chạy.', 'Draw the parts, weld them together and test the cart.'],
   'ragdoll-delivery-chaos': ['giao hang khieng hang game choi cung ban be delivery game co op game', 'Phối hợp với đồng đội để khiêng hàng qua chướng ngại vật.', 'Work together to carry a package past obstacles.']
@@ -59,7 +59,7 @@ const sampleLabels = {
   'voice-studio': ['So sánh âm A/B', 'Compare sounds'],
   'motion-control-studio': ['Thử cử chỉ', 'Try gestures'],
   'horizon-somewhere-away': ['Mưa bên cửa tàu', 'Rain by the window'],
-  'eclipse-ascension': ['Thử cướp đòn', 'Time a counter'],
+  'eclipse-ascension': ['Thử chặn đòn', 'Time a parry'],
   'night-bus-express': ['Vượt đèo tuyết', 'Cross the snowy pass'],
   'night-shift-anomaly': ['Tìm điểm khác biệt', 'Spot the difference'],
   'draw-weld-cart-survival': ['Thử lắp xe', 'Assemble a cart'],
@@ -150,18 +150,18 @@ export function sample(slug, lang, screen = () => '') {
     case 'horizon-somewhere-away':
       return `<div class="sample-window">${screen(0)}</div>${sound(w, true)}`;
     case 'eclipse-ascension':
-      return `<div class="sample-window">${screen(1)}</div>${choices(w('Kỵ sĩ vung kiếm. Khi nào bạn có thể cướp đòn?', 'The knight swings. When can you steal the strike?'), [
-        [w('Lúc giơ kiếm', 'On windup'), w('Sớm quá. Hãy nhìn đường kiếm lao tới.', 'Too soon. Watch the incoming blade.')],
-        [w('Vừa chạm', 'On contact'), w('Đúng nhịp! Bạn đã cướp đòn để phản công.', 'Perfect timing! You can counter with the stolen attack.')],
-        [w('Sau khi trúng', 'After the hit'), w('Muộn rồi. Lần sau hãy chặn ngay lúc kiếm chạm tới bạn.', 'Too late. Intercept the blade at the instant of contact.')]
+      return `<div class="sample-window">${screen(4) || screen(1)}</div>${choices(w('Kỵ Sĩ lao kiếm tới, một vòng tròn khép dần quanh nó. Nhấn F lúc nào để chặn?', 'The Knight charges and a ring closes around it. When do you press F to parry?'), [
+        [w('Vòng còn rộng', 'Ring still wide'), w('Sớm quá. Chờ vòng nhỏ lại thêm chút nữa.', 'Too soon. Wait for the ring to shrink.')],
+        [w('Vòng gần khép', 'Ring almost closed'), w('Chặn được rồi! Đòn đó giờ nằm trong tay bạn, nhấn E để ném trả.', 'Parried! You now hold that attack. Press E to throw it back.')],
+        [w('Sau khi trúng', 'After the hit'), w('Muộn rồi. Lần sau nhấn F trước khi vòng khép hẳn.', 'Too late. Next time press F before the ring closes.')]
       ], true)}
-        <details class="sample-counter"><summary>${w('Gợi ý · Xem chậm đường kiếm', 'Hint · Slow-motion strike diagram')}</summary>
-        <div aria-hidden="true"></div><p>${w('Khi chấm sáng vừa chạm vòng tròn, hãy cướp đòn và phản công.', 'Steal the strike the instant the dot reaches the ring, then counter.')}</p></details>`;
+        <details class="sample-counter"><summary>${w('Gợi ý: xem chậm đường kiếm', 'Hint: the strike in slow motion')}</summary>
+        <div aria-hidden="true"></div><p>${w('Chấm sáng vừa chạm vòng tròn là lúc nhấn F.', 'Press F as the dot reaches the ring.')}</p></details>`;
     case 'night-bus-express':
-      return choices(w('Km 30 / 80 · Trinh sát báo Băng Quái trên đèo tuyết. Là tài xế, bạn làm gì?', 'Km 30 / 80 · The scout spots an ice monster. What do you do as the driver?'), [
-        [w('Bật đèn pha', 'Headlights on'), w('Đèn pha xua được Bóng Đen. Băng Quái vẫn chắn đường.', 'Headlights repel Shadows. The ice monster stays put.')],
-        [w('Tắt đèn', 'Lights off'), w('Cách này giúp cắt đuôi Dị Vật Mù Sáng. Hãy thử âm thanh.', 'Darkness helps you evade a light-sensitive creature. Try sound here.')],
-        [w('Bấm còi', 'Honk'), w('Đúng rồi! Băng Quái lùi lại, xe tiếp tục vượt đèo.', 'That’s it! The ice monster backs off and the bus moves on.')]
+      return choices(w('Km 30, trên đèo tuyết có Băng Quái đuổi theo xe. Bạn cầm lái, bạn làm gì?', 'Km 30, an ice creature chases the bus over the snowy pass. You are driving. What do you do?'), [
+        [w('Bật đèn pha', 'Headlights on'), w('Đèn chỉ làm Bóng Đen sợ, Băng Quái vẫn đuổi theo.', 'Light only scares the shadows. The ice creature keeps coming.')],
+        [w('Tắt đèn', 'Lights off'), w('Tắt đèn thì con to mù không tìm tới, nhưng Băng Quái không cần đèn. Thử tạo tiếng động xem.', 'Darkness loses the big blind one, but the ice creature needs no light. Try making some noise.')],
+        [w('Bấm còi', 'Honk'), w('Đúng rồi! Tiếng còi làm lớp băng vỡ, xe chạy tiếp qua đèo.', 'That’s it! The horn shatters the ice and the bus drives on.')]
       ], true);
     case 'night-shift-anomaly': {
       const first = screen(0), second = screen(1);

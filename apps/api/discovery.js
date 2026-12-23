@@ -12,7 +12,7 @@ export function withClip(p, base, lang) {
   if (!hasClip(p)) return p;
   const w = words(lang);
   const kind = demos.includes(p.slug) ? w('Mô phỏng trong Labs', 'Labs simulation')
-    : p.slug === 'night-bus-express' ? w('Video giới thiệu bằng ảnh bìa', 'Game artwork tour')
+    : p.slug === 'night-bus-express' ? w('Video giới thiệu qua ảnh trong game', 'In-game picture tour')
     : w('Video giới thiệu qua ảnh giao diện', 'Interface screenshot tour');
   const captions = {
     piewheel: w('Giữ ở tâm, kéo lên để chọn Viết hoa. Kéo về tâm để bỏ chọn, rồi kéo lên và thả để đổi chữ.', 'Hold the centre, drag up for Uppercase, return to the centre to cancel, then drag up and release to change the text.'),
@@ -20,7 +20,7 @@ export function withClip(p, base, lang) {
     'happy-meal': w('Đổi ngân sách rồi quay để chọn món.', 'Change the budget and spin to pick a meal.')
   };
   return { ...p, video: new URL('assets/clips/' + p.slug + '.webm', base.replace(/\/?$/, '/')).href,
-    poster: p.cover, clipKind: kind, videoCaption: captions[p.slug] || p.media.slice(0,3).map(m=>m.description).join(' · ') };
+    poster: p.cover, clipKind: kind, videoCaption: captions[p.slug] || p.media.slice(0,3).map(m=>m.description).join('. ') };
 }
 const words = lang => (vi, en) => lang === 'en' ? en : vi;
 const version = c => c.version ? 'v' + c.version.replace(/^v/i, '') : '';

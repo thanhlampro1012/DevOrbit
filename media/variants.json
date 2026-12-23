@@ -249,25 +249,30 @@
    960,
    1600
   ],
+  "screens/celestia-lab/04.jpg": [
+   480,
+   960,
+   1600
+  ],
   "screens/desktop-pet/01.jpg": [
    480,
    960,
-   1100
+   1125
   ],
   "screens/desktop-pet/02.jpg": [
    480,
    960,
-   1100
+   1125
   ],
   "screens/desktop-pet/03.jpg": [
    480,
    960,
-   1100
+   1125
   ],
   "screens/desktop-pet/04.jpg": [
    480,
    960,
-   1100
+   1125
   ],
   "screens/desktop-pet/05.jpg": [
    480,
@@ -287,22 +292,22 @@
   "screens/eclipse-ascension/01.jpg": [
    480,
    960,
-   1280
+   1600
   ],
   "screens/eclipse-ascension/02.jpg": [
    480,
    960,
-   1280
+   1600
   ],
   "screens/eclipse-ascension/03.jpg": [
    480,
    960,
-   1280
+   1440
   ],
   "screens/eclipse-ascension/04.jpg": [
    480,
    960,
-   1280
+   1600
   ],
   "screens/eclipse-ascension/05.jpg": [
    480,
@@ -335,6 +340,11 @@
    1600
   ],
   "screens/happy-meal/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/happy-meal/04.jpg": [
    480,
    960,
    1600
@@ -380,6 +390,11 @@
    1600
   ],
   "screens/inkalive/02.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/inkalive/03.jpg": [
    480,
    960,
    1600
@@ -459,17 +474,27 @@
    960,
    1600
   ],
+  "screens/money-management/04.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/money-management/05.jpg": [
+   480,
+   960,
+   1600
+  ],
   "screens/motion-control-studio/01.jpg": [
    480,
-   960
+   965
   ],
   "screens/motion-control-studio/02.jpg": [
    480,
-   920
+   985
   ],
   "screens/motion-control-studio/03.jpg": [
    480,
-   960
+   985
   ],
   "screens/motion-control-studio/04.jpg": [
    480,
@@ -487,6 +512,21 @@
    1600
   ],
   "screens/night-bus-express/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/night-bus-express/04.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/night-bus-express/05.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/night-bus-express/06.jpg": [
    480,
    960,
    1600
@@ -534,17 +574,15 @@
   "screens/piewheel/01.jpg": [
    480,
    960,
-   1600
+   1566
   ],
   "screens/piewheel/02.jpg": [
    480,
-   960,
-   1600
+   900
   ],
   "screens/piewheel/03.jpg": [
    480,
-   960,
-   1600
+   900
   ],
   "screens/piewheel/04.jpg": [
    480,
@@ -597,7 +635,17 @@
   "screens/sense/02.jpg": [
    480,
    960,
-   1600
+   1100
+  ],
+  "screens/sense/03.jpg": [
+   480,
+   960,
+   1100
+  ],
+  "screens/sense/04.jpg": [
+   480,
+   960,
+   1100
   ],
   "screens/sneaky-classroom-chaos/01.jpg": [
    480,
@@ -654,6 +702,11 @@
    960,
    1600
   ],
+  "screens/tiem-an-dem-hem-nho/04.jpg": [
+   480,
+   960,
+   1600
+  ],
   "screens/tiny-planet-terraformer/01.jpg": [
    480,
    960,
@@ -680,6 +733,16 @@
    1600
   ],
   "screens/voice-studio/03.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/voice-studio/04.jpg": [
+   480,
+   960,
+   1600
+  ],
+  "screens/voice-studio/05.jpg": [
    480,
    960,
    1600
@@ -729,24 +792,26 @@
   "screens/celestia-lab/01.jpg": 900,
   "screens/celestia-lab/02.jpg": 900,
   "screens/celestia-lab/03.jpg": 900,
-  "screens/desktop-pet/01.jpg": 860,
-  "screens/desktop-pet/02.jpg": 860,
-  "screens/desktop-pet/03.jpg": 860,
-  "screens/desktop-pet/04.jpg": 860,
+  "screens/celestia-lab/04.jpg": 900,
+  "screens/desktop-pet/01.jpg": 950,
+  "screens/desktop-pet/02.jpg": 950,
+  "screens/desktop-pet/03.jpg": 950,
+  "screens/desktop-pet/04.jpg": 950,
   "screens/desktop-pet/05.jpg": 900,
   "screens/draw-weld-cart-survival/01.jpg": 900,
   "screens/draw-weld-cart-survival/02.jpg": 900,
-  "screens/eclipse-ascension/01.jpg": 720,
-  "screens/eclipse-ascension/02.jpg": 720,
-  "screens/eclipse-ascension/03.jpg": 720,
-  "screens/eclipse-ascension/04.jpg": 720,
+  "screens/eclipse-ascension/01.jpg": 900,
+  "screens/eclipse-ascension/02.jpg": 900,
+  "screens/eclipse-ascension/03.jpg": 810,
+  "screens/eclipse-ascension/04.jpg": 900,
   "screens/eclipse-ascension/05.jpg": 720,
   "screens/gravity-flip-heist/01.jpg": 900,
   "screens/gravity-flip-heist/02.jpg": 900,
   "screens/gravity-flip-heist/03.jpg": 900,
   "screens/happy-meal/01.jpg": 900,
   "screens/happy-meal/02.jpg": 900,
-  "screens/happy-meal/03.jpg": 900,
+  "screens/happy-meal/03.jpg": 1000,
+  "screens/happy-meal/04.jpg": 900,
   "screens/haunted-auction-house/01.jpg": 900,
   "screens/haunted-auction-house/02.jpg": 900,
   "screens/haunted-auction-house/03.jpg": 900,
@@ -756,6 +821,7 @@
   "screens/horizon-somewhere-away/04.jpg": 720,
   "screens/inkalive/01.jpg": 900,
   "screens/inkalive/02.jpg": 900,
+  "screens/inkalive/03.jpg": 900,
   "screens/linh-lam-english/01.jpg": 900,
   "screens/linh-lam-english/02.jpg": 900,
   "screens/linh-lam-english/03.jpg": 900,
@@ -771,13 +837,18 @@
   "screens/money-management/01.jpg": 900,
   "screens/money-management/02.jpg": 900,
   "screens/money-management/03.jpg": 900,
-  "screens/motion-control-studio/01.jpg": 700,
-  "screens/motion-control-studio/02.jpg": 731,
-  "screens/motion-control-studio/03.jpg": 760,
+  "screens/money-management/04.jpg": 900,
+  "screens/money-management/05.jpg": 900,
+  "screens/motion-control-studio/01.jpg": 722,
+  "screens/motion-control-studio/02.jpg": 642,
+  "screens/motion-control-studio/03.jpg": 642,
   "screens/motion-control-studio/04.jpg": 800,
   "screens/night-bus-express/01.jpg": 900,
   "screens/night-bus-express/02.jpg": 900,
   "screens/night-bus-express/03.jpg": 900,
+  "screens/night-bus-express/04.jpg": 900,
+  "screens/night-bus-express/05.jpg": 900,
+  "screens/night-bus-express/06.jpg": 900,
   "screens/night-shift-anomaly/01.jpg": 900,
   "screens/night-shift-anomaly/02.jpg": 900,
   "screens/night-shift-anomaly/03.jpg": 900,
@@ -786,9 +857,9 @@
   "screens/our-little-universe/03.jpg": 900,
   "screens/our-little-universe/04.jpg": 900,
   "screens/our-little-universe/05.jpg": 900,
-  "screens/piewheel/01.jpg": 900,
-  "screens/piewheel/02.jpg": 900,
-  "screens/piewheel/03.jpg": 900,
+  "screens/piewheel/01.jpg": 1526,
+  "screens/piewheel/02.jpg": 693,
+  "screens/piewheel/03.jpg": 693,
   "screens/piewheel/04.jpg": 693,
   "screens/piewheel/05.jpg": 693,
   "screens/ragdoll-delivery-chaos/01.jpg": 900,
@@ -799,7 +870,9 @@
   "screens/remote-intern-finder/04.jpg": 900,
   "screens/remote-intern-finder/05.jpg": 900,
   "screens/sense/01.jpg": 900,
-  "screens/sense/02.jpg": 900,
+  "screens/sense/02.jpg": 659,
+  "screens/sense/03.jpg": 380,
+  "screens/sense/04.jpg": 882,
   "screens/sneaky-classroom-chaos/01.jpg": 900,
   "screens/sneaky-classroom-chaos/02.jpg": 900,
   "screens/sneaky-classroom-chaos/03.jpg": 900,
@@ -811,12 +884,15 @@
   "screens/tiem-an-dem-hem-nho/01.jpg": 900,
   "screens/tiem-an-dem-hem-nho/02.jpg": 900,
   "screens/tiem-an-dem-hem-nho/03.jpg": 900,
+  "screens/tiem-an-dem-hem-nho/04.jpg": 900,
   "screens/tiny-planet-terraformer/01.jpg": 900,
   "screens/tiny-planet-terraformer/02.jpg": 900,
   "screens/tiny-planet-terraformer/03.jpg": 900,
-  "screens/voice-studio/01.jpg": 900,
-  "screens/voice-studio/02.jpg": 900,
-  "screens/voice-studio/03.jpg": 900,
+  "screens/voice-studio/01.jpg": 1024,
+  "screens/voice-studio/02.jpg": 1024,
+  "screens/voice-studio/03.jpg": 1024,
+  "screens/voice-studio/04.jpg": 1024,
+  "screens/voice-studio/05.jpg": 1024,
   "videos/eclipse-ascension-poster.jpg": 720,
   "videos/horizon-poster.jpg": 720
  }

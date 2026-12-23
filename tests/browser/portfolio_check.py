@@ -245,7 +245,7 @@ def updates(p):
     p.wait_for_selector('.release-picks .news-open')
     assert p.get_attribute('.release-picks a', 'href').endswith('/voice-studio/#sample')
     p.select_option('#cl-prod', 'voice-studio')
-    assert p.locator('.cl-item:visible').count() == 3
+    assert p.locator('.cl-item:visible').count() == 4
     p.click('[data-pf="windows"]')
     p.check('#cl-versions')
     total = p.locator('.cl-item:visible').count()

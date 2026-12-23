@@ -22,11 +22,13 @@ root=Path(sys.argv[1])
 base='https://thanhlampro1012.github.io/DevOrbit/'
 out=Path('apps/public/clips')
 out.mkdir(parents=True,exist_ok=True)
+shots=Path('dist/capture')
+shots.mkdir(parents=True,exist_ok=True)
 guides={
- 'night-bus-express':['80 km qua màn sương đêm','Đèo Bão Tuyết và cầu gãy','Biểu tượng Night Bus Express'],
- 'voice-studio':['Chọn preset cho giọng nói','Hát cùng lời nhạc đồng bộ','Đổi giao diện sáng'],
- 'desktop-pet':['Theo dõi tâm trạng thú cưng','Bắt đầu một phiên tập trung','Chọn trang phục và chủ đề'],
- 'motion-control-studio':['Thử thao tác trong sân tập','Xem khung tay khi tập cử chỉ','Đổi bộ cử chỉ theo ngữ cảnh']
+ 'night-bus-express':['Có người đợi ở bến','Qua làng lúc nửa đêm','Ghé trạm lấy xăng'],
+ 'voice-studio':['Chín gương mặt, chín giọng','Hát và nhìn nốt của mình','Tiếng động trên phím số'],
+ 'desktop-pet':['Phòng riêng của bé','Ngồi cạnh lúc bạn tập trung','Sắm đồ bằng xu'],
+ 'motion-control-studio':['Bàn tay thành bóng trên tường','Tập từng động tác','Bắt đom đóm trong 30 giây']
 }
 def serve(r):
     if not r.request.url.startswith(base): return r.abort()
@@ -38,7 +40,8 @@ def serve(r):
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel='msedge')
     for slug in sys.argv[3:] or ['piewheel','happy-meal','studyos',*guides]:
-        ctx=b.new_context(viewport={'width':960,'height':540},color_scheme='dark',record_video_dir='dist/capture',record_video_size={'width':960,'height':540})
+        ctx=b.new_context(viewport={'width':960,'height':540},color_scheme='dark',
+            **({} if slug in guides else {'record_video_dir':'dist/capture','record_video_size':{'width':960,'height':540}}))
         p=ctx.new_page()
         p.route('**/*',serve)
         p.set_default_timeout(5000)
@@ -47,7 +50,7 @@ with sync_playwright() as pw:
           const lab=document.getElementById(slug), main=document.createElement('main');
           const title=document.createElement('div'), caption=document.createElement('h2');
           const brand=document.createElement('p');brand.className='eyebrow';
-          brand.textContent=lab?'DEVORBIT    /    MÔ PHỎNG':slug==='night-bus-express'?'DEVORBIT    /    ẢNH BÌA':'DEVORBIT    /    ẢNH GIAO DIỆN';
+          brand.textContent=lab?'DEVORBIT    /    MÔ PHỎNG':slug==='night-bus-express'?'DEVORBIT    /    ẢNH TRONG GAME':'DEVORBIT    /    ẢNH GIAO DIỆN';
           const name=document.createElement('h1');name.textContent=(lab?.querySelector('h2') || document.querySelector('h1')).textContent;
           caption.id='caption';title.append(brand,name,caption);
           const stage=lab?.querySelector('.lab-stage') || document.createElement('img');
@@ -65,7 +68,8 @@ with sync_playwright() as pw:
             for i,s in enumerate(guides[slug],1):
                 say(s)
                 p.locator('#stage').evaluate('(el,url)=>{el.src=url;return el.decode()}',base+f'assets/screens/{slug}/{i:02}.jpg')
-                pause(3550)
+                pause(250)
+                p.screenshot(path=shots/f'{slug}-{i}.png')
         elif slug=='piewheel':
             # Quay một thao tác thật trên bản Labs, vẽ dấu tay tại đúng tọa độ con trỏ.
             p.evaluate("""() => {
@@ -105,6 +109,18 @@ with sync_playwright() as pw:
                 p.click('#flashcard');say('Kiểm tra nghĩa của từ');pause(1650)
                 say('Đã nhớ? Chuyển sang thẻ kế' if i<2 else 'Hoàn thành bộ thẻ')
                 p.click('[data-rate="1"]');pause(1600)
+        if slug in guides:
+            # Ảnh tĩnh nối nhau: chụp từng khung rồi ghép, mỗi ảnh 3,5 giây, chuyển mờ 0,4 giây.
+            ctx.close()
+            ff=sys.argv[2] if len(sys.argv)>2 else 'ffmpeg'
+            cmd=[ff,'-v','error','-y']
+            for i in range(1,4): cmd+=['-loop','1','-framerate','24','-t','3.9','-i',str(shots/f'{slug}-{i}.png')]
+            cmd+=['-filter_complex','[0]fps=24,settb=1/24[x];[1]fps=24,settb=1/24[y];[2]fps=24,settb=1/24[z];'
+                '[x][y]xfade=duration=0.4:offset=3.5,settb=1/24[a];[a][z]xfade=duration=0.4:offset=7,format=yuv420p',
+                '-c:v','libvpx-vp9','-row-mt','1','-threads','3','-speed','4','-crf','30','-b:v','0',str(out/(slug+'.webm'))]
+            subprocess.run(cmd,check=True)
+            print(slug,(out/(slug+'.webm')).stat().st_size)
+            continue
         video=p.video
         ctx.close()
         finish_clip(video.path(),out/(slug+'.webm'),sys.argv[2] if len(sys.argv)>2 else 'ffmpeg')
