@@ -3,7 +3,7 @@
 Chỉ ghi những việc Claude **không tự làm được**: cần tài khoản, quyền, thiết bị thật hoặc quyết định của bạn. Mọi việc khác Claude tự làm.
 Làm sau khi xong hết các pha. Làm xong mục nào thì đánh dấu `[x]` và ghi ngày.
 
-Cập nhật: 2026-12-22 (thêm mục 9: 6 game Roblox 09–14 cần Roblox Studio/Creator Hub)
+Cập nhật: 2026-12-25 (hoàn tất Luồng A + P1.1 + P2.2; thêm mục 12 ghi gọn phần việc còn lại của chủ dự án)
 
 ## 0. Đăng các pha lên GitHub — **đã làm 2026-12-18** (bạn bảo Claude "commit, push và đẩy lên web")
 
@@ -121,3 +121,20 @@ Ghi chú: lịch sử commit của repo 09, 10 và 12 có email Gmail cá nhân 
 - [ ] **Trên máy bạn:** các thư mục cũ trong `D:\GITHUB` chưa có bản mới. Commit hoặc stash phần đang sửa rồi `git pull`. Riêng Tiệm Ăn Đêm và our little universe, phần sửa dở của bạn đã nằm trong bản vừa đẩy.
 - [ ] **Thử bằng máy thật:** điện thoại (các trang web), webcam (Motion Control, SENSE), micro và tai nghe (Voice Studio), tay cầm (Eclipse Ascension).
 - [ ] **Phát hành:** cho Claude biết app nào cần ra bộ cài mới (PieWheel 3.0.0, SENSE 6.0.0, Voice Studio, Motion Control Studio, Eclipse Ascension).
+
+## 12. Việc còn lại của chủ dự án sau đợt 25/12/2026 (để tự bổ sung khi rảnh)
+
+Đã hoàn tất toàn bộ phần kỹ thuật/code (Luồng A: Newsfeed, Release Watch, Labs Phóng hành tinh, Devlog Flagship, nút GitHub Issues, OG Cards; P1.1: kết nối & sync đủ 27/27 repo, dọn backup còn 20 bản; P2.2: 3 clip WebM mới + Case Study song ngữ cho `eclipse-ascension` và `desktop-pet`). Những mục dưới đây cần tài khoản, Studio hoặc quyết định trực tiếp của bạn:
+
+1. **Hoàn thiện nốt P1.1 (quyền token & sao lưu ngoài ổ đĩa):**
+   - [ ] Bổ sung quyền **Dependabot alerts: Read-only** cho `GITHUB_TOKEN` (và quyền đọc `Contents`, `Pull requests`, `Checks` cho 2 repo private `Desktop-Pet`, `HORIZON-Somewhere-Away` ở mục 1) rồi chạy lại `npm run ops -- sync` để tab Quality có dữ liệu thật.
+   - [ ] Chạy 1 lần `npm run ops -- backup-copy --dest "<thư mục OneDrive/Google Drive/ổ rời>"` để lưu 1 bản dự phòng ngoài máy (tùy chọn đặt lịch hằng tuần ở mục 8).
+2. **P2.1 — Chuyển sản phẩm chủ lực sang "Chơi thật / Tải thật":**
+   - [ ] Chọn **2–3 game Roblox mạnh nhất** (gợi ý: `tiny-planet-terraformer`, `gravity-flip-heist`, `haunted-auction-house`), điền ID GamePass/Badge, đặt `DEV_FREE_TEST_IN_STUDIO = false`, playtest trên Studio rồi **Publish LIVE** (mục 9); gửi link Roblox để gắn nút "Chơi trên Roblox" + FAQ song ngữ.
+   - [ ] Đóng GitHub Releases (bộ cài mới + SHA-256) cho **2–3 app Windows chủ lực** đang lệch mã nguồn (`ECLIPSE: Ascension`, `Voice Studio`, `Motion Control Studio`, `PieWheel`, hoặc `SENSE` để có nút Tải).
+3. **P4.1–4.3 — Đưa người dùng thật vào đo & ra mắt 4 đợt:**
+   - [ ] Chạy kiểm thử 5 phút trên điện thoại thật (mục 5 & `planning/QA-PHA7.md` §9).
+   - [ ] Mời 5 người thật chạy kịch bản pilot trong `planning/THEO-DOI-DEVORBIT.md` (nhập vào `dist/pilot/dot-01.json` và chạy `node scripts/pilot-report.mjs`).
+   - [ ] Chia sẻ 4 đợt theo chủ đề (Web → Game → Desktop/AI → Engineering) kèm clip 15s, sau 14–30 ngày đọc số liệu trên `thanhlam.goatcounter.com` để chốt 1–2 sản phẩm đầu tư dài hạn.
+4. **P3.2 — Mở CV / Hồ sơ tuyển dụng (tùy chọn, khi nào cần mới làm):**
+   - [ ] Hiện `SHOW_CV = false` theo yêu cầu. Khi cần ứng tuyển/thực tập, gửi thông tin cần công khai (kèm link LinkedIn nếu có) để nâng cấp `apps/api/portfolio.js` lên 5 Flagship và bật `SHOW_CV = true`.

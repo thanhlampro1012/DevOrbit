@@ -3,7 +3,7 @@ import { study } from './portfolio.js';
 import { esc as h } from '../../packages/domain/rules.js';
 
 export const demos = ['piewheel', 'happy-meal', 'studyos'];
-export const clipSlugs = [...demos, 'desktop-pet', 'motion-control-studio', 'voice-studio', 'night-bus-express'];
+export const clipSlugs = [...demos, 'desktop-pet', 'motion-control-studio', 'voice-studio', 'night-bus-express', 'celestia-lab', 'inkalive', 'tiem-an-dem-hem-nho'];
 export function hasClip(p) {
   if (p.video || !clipSlugs.includes(p.slug) || !p.cover?.endsWith('/covers/' + p.slug + '.jpg')) return false;
   return demos.includes(p.slug) || [1,2,3].every(n => p.media?.some(m => m.url.endsWith('/screens/' + p.slug + '/0' + n + '.jpg')));

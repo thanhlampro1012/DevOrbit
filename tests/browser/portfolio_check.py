@@ -440,13 +440,17 @@ def profile(p):
         p.goto(BASE + prefix + 'p/celestia-lab/')
         assert p.locator('.product-tools a.issue-link').count() == 1
         assert 'issues/new' in (p.get_attribute('.product-tools a.issue-link', 'href') or '')
+        assert 'celestia-lab.webm' in (p.get_attribute('.video-poster', 'data-video') or '')
         assert p.get_attribute('meta[property="og:site_name"]', 'content') == 'DevOrbit'
         assert p.get_attribute('meta[property="og:image:width"]', 'content') == '1600'
         assert p.get_attribute('meta[property="og:image:height"]', 'content') == '900'
+        p.goto(BASE + prefix + 'p/eclipse-ascension/')
+        assert p.locator('section.case-study #bai-toan').count() == 1
         p.goto(BASE + prefix + 'p/our-little-universe/')
         assert p.locator('.product-tools a.issue-link').count() == 0
         p.goto(BASE + prefix + 'p/desktop-pet/')
         assert p.locator('.product-tools a.issue-link').count() == 0
+        assert p.locator('section.case-study #bai-toan').count() == 1
         p.goto(BASE + prefix + 'changelog/')
         assert p.get_attribute('meta[property="og:image:width"]', 'content') == '1200'
         assert p.get_attribute('meta[property="og:image:height"]', 'content') == '630'

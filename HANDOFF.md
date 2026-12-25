@@ -1,5 +1,13 @@
 # DevOrbit · HANDOFF (cập nhật 25/12/2026)
 
+## Hoàn tất P1.1 + P2.2: Đồng bộ đủ 27/27 repo, 3 clip WebM mới & 2 Case Study Flagship ngày 25/12/2026 (đã đăng)
+
+- **Đã đăng** [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/): `site-2026-12-25T08-18-42-550Z-d76c3c` (`761` tệp, duyệt dưới tên `Phạm Thành Lâm`), nhánh `gh-pages` `51282d6`, giữ nguyên `SHOW_CV = false` và không sửa 9 sản phẩm đã rollback.
+- **P1.1 (Vận hành Hub):** sao lưu an toàn `devorbit-2026-12-25T08-12-41-095Z-36dd96.db` (`pre-p11-p22`), kết nối nốt 4 repo công khai (`Celestia_Lab`, `InkAlive`, `Tiem_An_Dem_Hem_Nho`, `SENSE`), chạy `npm run ops -- sync` đồng bộ toàn bộ `27/27` repo (`failing: []`, `stale: []`), dọn backup `48 → 20` (`prune --keep 20`), `ops status` báo `0` cảnh báo.
+- **P2.2 (Clip WebM & Case Study Flagship):** dựng thêm 3 clip WebM 960×540 nhẹ (`celestia-lab.webm` 212 KB, `inkalive.webm` 228 KB, `tiem-an-dem-hem-nho.webm` 478 KB) bằng `scripts/record-discovery.py` + `imageio_ffmpeg` và gắn vào `clipSlugs` (nâng tổng sản phẩm có video/clip lên `12/27`); bổ sung & duyệt Case Study song ngữ VI/EN cho `eclipse-ascension` (`rev-3c2qgzjf`) và `desktop-pet` (`rev-afm33rqx`) qua API chuẩn (nâng Case Study lên `22/27`, đủ 100% nhóm Flagship).
+- **Kiểm thử:** `npm.cmd run ci` đạt (`93` tệp lint, quét bí mật sạch, `variants OK`, `401/401` unit test, `1.060/1.060` Playwright), `smoke --check-external` đạt `1.542/1.542` (`0` link hỏng), `portfolio_check.py` trên gói Pages đạt toàn bộ (xác nhận cả `celestia-lab.webm` và `#bai-toan` của 2 Flagship).
+- **Phần việc còn lại dành riêng cho chủ dự án:** đã ghi gọn tại `planning/OWNER-TODO.md` §12.
+
 ## Luồng A đột phá: Release Watch, Labs Phóng hành tinh, Devlog Flagship, GitHub Issues & OG Cards ngày 25/12/2026 (đã đăng)
 
 - **Đã đăng** [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/): `site-2026-12-25T06-22-08-220Z-25a03b` (`758` tệp, duyệt dưới tên `Phạm Thành Lâm` theo yêu cầu chủ dự án), nhánh `gh-pages` `a763da4`, giữ nguyên `.local/devorbit.db` và `SHOW_CV = false` (bản sao lưu `devorbit-2026-12-25T06-22-07-268Z-699965.db`).

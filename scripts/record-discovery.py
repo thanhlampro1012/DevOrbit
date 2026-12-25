@@ -28,7 +28,10 @@ guides={
  'night-bus-express':['80 km qua màn sương đêm','Đèo Bão Tuyết và cầu gãy','Biểu tượng Night Bus Express'],
  'voice-studio':['Chín gương mặt, chín giọng','Hát và nhìn nốt của mình','Tiếng động trên phím số'],
  'desktop-pet':['Phòng riêng của bé','Ngồi cạnh lúc bạn tập trung','Sắm đồ bằng xu'],
- 'motion-control-studio':['Bàn tay thành bóng trên tường','Tập từng động tác','Bắt đom đóm trong 30 giây']
+ 'motion-control-studio':['Bàn tay thành bóng trên tường','Tập từng động tác','Bắt đom đóm trong 30 giây'],
+ 'celestia-lab':['Hố đen Gargantua bẻ cong ánh sáng','Hệ mặt trời chạy bằng lực hấp dẫn','Hai thiên hà gặp nhau theo thời gian'],
+ 'inkalive':['Vẽ khủng long rồi trèo lưng chạy','Chín cây bút, mỗi màu một cơ chế','Xe vẽ tay tự lăn bánh qua dốc'],
+ 'tiem-an-dem-hem-nho':['Nghe khách quen kể chuyện đêm khuya','Canh lửa nấu ramen và nướng xiên','Mở quán hẻm nhỏ, đón khách về khuya']
 }
 def serve(r):
     if not r.request.url.startswith(base): return r.abort()
