@@ -57,7 +57,7 @@ export async function renderRoadmap(el) {
           { name: 'title', label: 'Tên mốc', required: true, value: m.title, max: 160 },
           { name: 'due', label: 'Hạn chót', type: 'date', value: m.due || '' }] });
         if (!a) return;
-        await req('PATCH', `/milestones/${m.id}`, { title: a.title, ...(a.due ? { due: a.due } : {}) }, { ifMatch: m.revision });
+        await req('PATCH', `/milestones/${m.id}`, { title: a.title, due: a.due || null }, { ifMatch: m.revision });
         flash('Đã lưu mốc'); render();
       } else if (b.dataset.idea) {
         const r = await req('POST', `/ideas/${b.dataset.idea}/to-backlog`, {});
@@ -71,6 +71,7 @@ export async function renderRoadmap(el) {
         const t = $('#ideaTitle').value.trim();
         if (!t) { flash('Thiếu nội dung ý tưởng', false); return $('#ideaTitle').focus(); }
         await req('POST', `/projects/${pid}/ideas`, { title: t, ...(b.id === 'ideaToBacklog' ? { toBacklog: true } : {}) });
+        if (b.id === 'ideaToBacklog') dirtyProjects();
         flash(b.id === 'ideaToBacklog' ? 'Đã lưu ý tưởng + tạo việc trong backlog' : 'Đã lưu ý tưởng'); render();
       }
     } catch (e2) { flash(conflictMsg(e2, 'Mốc'), false); if (e2.status === 409) render(); }

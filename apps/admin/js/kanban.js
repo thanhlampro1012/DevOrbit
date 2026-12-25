@@ -25,7 +25,7 @@ export async function renderKanban(el) {
   const isBug = i => (i.labels || []).some(l => /^(bug|lỗi|loi)$/i.test(l)) || /^\s*\[?(bug|lỗi)\]?\b/i.test(i.title);
 
   el.innerHTML = `
-    <div class="page-head"><h1>Kanban</h1><span class="pill">Tiến độ ${items.progress.percent ?? 0}%</span></div>
+    <div class="page-head"><h1>Kanban</h1><span class="pill">Tiến độ ${items.progress.percent == null ? 'chưa có việc' : items.progress.percent + '%'}</span></div>
     <div class="toolbar">${projPicker(list)}
       <div class="field grow"><label for="kFilter">Lọc việc</label><input id="kFilter" type="search" placeholder="Gõ không dấu để lọc tức thì…" value="${esc(q0)}"></div>
       <div class="field"><label for="kMilestone">Mốc</label><select id="kMilestone"><option value="">Tất cả mốc</option>${milestones.map(m =>
@@ -71,7 +71,7 @@ export async function renderKanban(el) {
   let dragging = null;
   board.addEventListener('dragstart', e => { dragging = e.target.closest('.card-item')?.dataset.id || null; });
   board.addEventListener('dragover', e => { e.preventDefault(); $$('.col', board).forEach(c => c.classList.toggle('drop', c === e.target.closest('.col'))); });
-  board.addEventListener('dragend', () => $$('.col', board).forEach(c => c.classList.remove('drop')));
+  board.addEventListener('dragend', () => { dragging = null; $$('.col', board).forEach(c => c.classList.remove('drop')); });
   board.addEventListener('drop', e => {
     e.preventDefault(); $$('.col', board).forEach(c => c.classList.remove('drop'));
     const col = e.target.closest('.col');

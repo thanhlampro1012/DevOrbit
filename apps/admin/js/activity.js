@@ -20,15 +20,15 @@ function downloadBlob(name, mime, text) {
 }
 
 export async function renderActivity(el) {
-  let offset = 0;
+  let offset = 0, reqSeq = 0;
 
   const queryParams = (extra = {}) => {
     const sp = new URLSearchParams();
     if (view.qs.activity) sp.set('q', view.qs.activity);
     if (view.act) sp.set('action', view.act);
     if (view.actor) sp.set('actor', view.actor);
-    if (view.from) sp.set('from', view.from);
-    if (view.to) sp.set('to', view.to);
+    if (view.actFrom) sp.set('from', view.actFrom);
+    if (view.actTo) sp.set('to', view.actTo);
     sp.set('limit', String(extra.limit || PAGE_SIZE));
     sp.set('offset', String(extra.offset ?? offset));
     return sp.toString();
@@ -47,15 +47,18 @@ export async function renderActivity(el) {
         <div class="field grow"><label for="actQ">Tìm nhanh</label><input id="actQ" type="search" placeholder="Hành động, đối tượng, chi tiết…" value="${esc(view.qs.activity || '')}"></div>
         <div class="field"><label for="actAction">Hành động</label><select id="actAction"><option value="">Tất cả</option></select></div>
         <div class="field"><label for="actActor">Tác nhân</label><select id="actActor"><option value="">Tất cả</option></select></div>
-        <div class="field"><label for="actFrom">Từ ngày</label><input id="actFrom" type="date" value="${esc(view.from || '')}"></div>
-        <div class="field"><label for="actTo">Đến ngày</label><input id="actTo" type="date" value="${esc(view.to || '')}"></div>
+        <div class="field"><label for="actFrom">Từ ngày</label><input id="actFrom" type="date" value="${esc(view.actFrom || '')}"></div>
+        <div class="field"><label for="actTo">Đến ngày</label><input id="actTo" type="date" value="${esc(view.actTo || '')}"></div>
         <button type="button" id="actReset">Xóa lọc</button>
       </div>
       <div id="actBody"></div>
     </section>`;
 
-  const loadList = async () => {
-    const data = await req('GET', '/activity?' + queryParams());
+  const loadList = async (nextOffset = offset) => {
+    const seq = ++reqSeq;
+    const data = await req('GET', '/activity?' + queryParams({ offset: nextOffset }));
+    if (seq !== reqSeq || !el.isConnected) return;
+    offset = nextOffset;
     const actSel = $('#actAction', el), actorSel = $('#actActor', el);
     const groups = [['draft.', 'Nhóm: Bản nháp (draft.*)'], ['revision.', 'Nhóm: Phiên bản công khai (revision.*)'], ['item.', 'Nhóm: Việc Kanban (item.*)'], ['project.', 'Nhóm: Dự án (project.*)'], ['repo.', 'Nhóm: Repo & Sync (repo.*)'], ['ops.', 'Nhóm: Vận hành (ops.*)']];
     actSel.innerHTML = '<option value="">Tất cả</option>'
@@ -90,21 +93,21 @@ export async function renderActivity(el) {
       <button type="button" class="sm" id="actNext"${curPage >= pages ? ' disabled' : ''}>Sau</button>
     </nav>` : ''}`;
 
-    $('#actPrev', body)?.addEventListener('click', () => { offset = Math.max(0, offset - PAGE_SIZE); loadList(); });
-    $('#actNext', body)?.addEventListener('click', () => { offset += PAGE_SIZE; loadList(); });
+    $('#actPrev', body)?.addEventListener('click', () => loadList(Math.max(0, offset - PAGE_SIZE)).catch(e => flash(e.message, false)));
+    $('#actNext', body)?.addEventListener('click', () => loadList(offset + PAGE_SIZE).catch(e => flash(e.message, false)));
   };
 
-  await loadList();
+  await loadList(0);
 
   const apply = () => {
-    offset = 0;
+    if (!$('#actQ', el)) return;
     view.qs.activity = $('#actQ', el).value.trim();
     view.act = $('#actAction', el).value;
     view.actor = $('#actActor', el).value;
-    view.from = $('#actFrom', el).value;
-    view.to = $('#actTo', el).value;
+    view.actFrom = $('#actFrom', el).value;
+    view.actTo = $('#actTo', el).value;
     writeHash(true);
-    loadList().catch(e => flash(e.message, false));
+    loadList(0).catch(e => flash(e.message, false));
   };
   let tm = 0;
   $('#actQ', el).addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(apply, 180); });
@@ -121,16 +124,17 @@ export async function renderActivity(el) {
     try {
       const full = await req('GET', '/activity?' + queryParams({ limit: 200, offset: 0 }));
       downloadBlob(`devorbit-activity-${new Date().toISOString().slice(0, 10)}.json`, 'application/json;charset=utf-8', JSON.stringify(full.items, null, 2));
-      flash(`Đã xuất ${full.items.length} bản ghi JSON`);
+      flash(`Đã xuất ${full.items.length} bản ghi JSON` + (full.total > 200 ? ` (giới hạn 200/${full.total})` : ''));
     } catch (e) { flash(e.message, false); }
   });
   $('#actCsvBtn', el).addEventListener('click', async () => {
     try {
       const full = await req('GET', '/activity?' + queryParams({ limit: 200, offset: 0 }));
-      const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const safe = v => { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+      const cell = v => '"' + safe(v).replace(/"/g, '""') + '"';
       const csv = '\ufeff' + ['at,action,subject,actor,detail', ...full.items.map(e => [e.at, e.action, e.subject, e.actor, e.detail].map(cell).join(','))].join('\n');
       downloadBlob(`devorbit-activity-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8', csv);
-      flash(`Đã xuất ${full.items.length} bản ghi CSV`);
+      flash(`Đã xuất ${full.items.length} bản ghi CSV` + (full.total > 200 ? ` (giới hạn 200/${full.total})` : ''));
     } catch (e) { flash(e.message, false); }
   });
 }

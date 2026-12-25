@@ -26,12 +26,15 @@
       el.addEventListener('error', function () {
         // Cho phép mở tệp gốc nếu trình duyệt không giải mã được video nhúng.
         a.removeAttribute('data-video');
-        a.querySelector('.play').textContent = a.dataset.fail;
+        a.classList.add('failed');
+        var p = a.querySelector('.play');
+        if (p && a.dataset.fail) p.textContent = a.dataset.fail;
         el.replaceWith(a);
       }); // lỗi phát => về poster + link nguồn
     } else return;
     e.preventDefault();
     a.replaceWith(el);
+    if (el.tagName === 'IFRAME') el.tabIndex = -1;
     el.focus && el.focus();
   });
 })();

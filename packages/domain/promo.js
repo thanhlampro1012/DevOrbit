@@ -3,11 +3,12 @@
 import { primaryCta } from './rules.js';
 
 export const UTM_MAX = 40;
+const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 // Giá trị UTM: chữ thường a-z, số, "-", "_", "."; khoảng trắng -> "-"; 1–40 ký tự. Bỏ dấu tiếng Việt.
 export function utmValue(raw, name = 'utm') {
   const v = String(raw ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')
     .trim().toLowerCase().replace(/\s+/g, '-');
-  if (!v || v.length > UTM_MAX || !/^[a-z0-9._-]+$/.test(v)) throw Error(`${name} chỉ gồm a-z, 0-9, "-", "_", "." (1–${UTM_MAX} ký tự)`);
+  if (!v || v.length > UTM_MAX || !/^[a-z0-9._-]+$/.test(v) || RESERVED_KEYS.has(v)) throw Error(`${name} chỉ gồm a-z, 0-9, "-", "_", "." (1–${UTM_MAX} ký tự)`);
   return v;
 }
 export function campaignParams({ source, medium, campaign }) {

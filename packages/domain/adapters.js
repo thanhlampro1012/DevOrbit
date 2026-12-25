@@ -108,11 +108,14 @@ export function createGitHubAdapter(env = process.env, { fetchImpl = globalThis.
     return appToken.token;
   }
 
+  const baseOrigin = new URL(BASE).origin;
   async function call(path, { method = 'GET', bearer, signal } = {}) {
     const token = bearer || env.GITHUB_TOKEN || await installationToken();
+    const targetUrl = /^https?:\/\//i.test(path) ? path : BASE + path;
+    if (new URL(targetUrl).origin !== baseOrigin) throw Object.assign(new Error('URL phân trang GitHub ngoài origin hợp lệ'), { status: 400 });
     let res;
     try {
-      res = await fetchImpl(path.startsWith('https://') ? path : BASE + path, {
+      res = await fetchImpl(targetUrl, {
         method,
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'DevOrbit' },
         // Hủy job (Pha 2) => ngắt request đang chạy; vẫn giữ trần 15 s.
@@ -123,8 +126,8 @@ export function createGitHubAdapter(env = process.env, { fetchImpl = globalThis.
       throw Object.assign(new Error(e.name === 'TimeoutError' ? 'GitHub timeout' : 'Không kết nối được GitHub'), { status: e.name === 'TimeoutError' ? 408 : 0 });
     }
     if (!res.ok) {
-      // 403 do hết hạn mức (x-ratelimit-remaining: 0) => coi như 429 để sync thử lại có backoff.
-      const limited = res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0';
+      // 403 do hết hạn mức (x-ratelimit-remaining: 0 hoặc secondary rate limit có Retry-After) => coi như 429 để sync thử lại có backoff.
+      const limited = res.status === 403 && (res.headers.get('x-ratelimit-remaining') === '0' || !!res.headers.get('retry-after'));
       const reset = Number(res.headers.get('x-ratelimit-reset')) || 0;
       throw Object.assign(new Error(`GitHub ${res.status} ${path.replace(BASE, '').split('?')[0]}`), {
         status: limited ? 429 : res.status,
@@ -132,7 +135,11 @@ export function createGitHubAdapter(env = process.env, { fetchImpl = globalThis.
       });
     }
     adapter.verified = true; adapter.lastVerifiedAt = new Date(now()).toISOString();
-    return { body: res.status === 204 ? null : await res.json(), next: /<([^>]+)>;\s*rel="next"/.exec(res.headers.get('link') || '')?.[1] || null };
+    let body = null;
+    if (res.status !== 204) {
+      try { body = await res.json(); } catch { throw Object.assign(new Error('GitHub trả JSON không hợp lệ'), { status: 502 }); }
+    }
+    return { body, next: /<([^>]+)>;\s*rel="next"/.exec(res.headers.get('link') || '')?.[1] || null };
   }
 
   // Theo Link rel="next" tới trần MAX_PAGES. Còn trang sau mà hết lượt => truncated (KHÔNG giả là đủ).
@@ -228,7 +235,7 @@ export function issueToItem(repoNumId) {
     else if (labels.some(l => l === 'blocked' || l === 'bị chặn')) state = 'blocked';
     else if (i.assignee || i.assignees?.length) state = 'doing';
     return { id: `gh-${repoNumId}-${i.number}`, title: String(i.title || '(không tiêu đề)').replace(/[\u0000-\u001f]/g, ' ').slice(0, 200),
-      state, weight: w ? Math.max(1, Number(w[1])) : 1, evidence: null, reviewer: null, issueRef: i.html_url, labels: labels.slice(0, 10) };
+      state, weight: w ? Math.min(13, Math.max(1, Number(w[1]))) : 1, evidence: null, reviewer: null, issueRef: i.html_url, labels: labels.slice(0, 10) };
   };
 }
 
@@ -259,52 +266,83 @@ export const LINK_LIMITS = { image: 10 * 1024 * 1024, video: 200 * 1024 * 1024, 
 const MIME_OK = { image: /^image\/(jpeg|png|webp|gif|avif)$/, video: /^video\/(mp4|webm)$/ };
 export function createHttpLinkChecker({ fetchImpl = globalThis.fetch, timeoutMs = 8000 } = {}) {
   const sniff = (kind, b) => kind === 'image' ? sniffImage(b) : sniffVideo(b);
-  return {
+  const checker = {
     name: 'link-http', verified: false,
     async check(url, hosts = [], { kind = 'link' } = {}) {
-      let current = url;
-      const release = isReleaseAsset(url);
+      let current;
+      try {
+        const u = new URL(url);
+        if (u.protocol !== 'https:' || u.port || u.username || u.password || (hosts.length && !hosts.includes(u.hostname)))
+          return { state: 'broken', note: 'URL không thuộc miền HTTPS được duyệt' };
+        current = u.href;
+      } catch { return { state: 'broken', note: 'URL không hợp lệ' }; }
+      const release = isReleaseAsset(current);
       for (let hop = 0; hop < 3; hop++) {
         let res, method = 'HEAD';
         try {
           res = await fetchImpl(current, { method, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
           if (res.status === 405 || res.status === 501) {
+            try { await res.body?.cancel?.(); } catch {}
             method = 'GET';
             res = await fetchImpl(current, { method, redirect: 'manual', headers: { Range: 'bytes=0-63' }, signal: AbortSignal.timeout(timeoutMs) });
           }
         } catch (e) {
           return { state: 'broken', note: e.name === 'TimeoutError' ? 'Hết thời gian chờ' : 'Không kết nối được' };
         }
+        checker.verified = true;
         if (res.status >= 200 && res.status < 300) return verifyBody(res, current, kind, method);
         if (res.status >= 300 && res.status < 400) {
+          try { await res.body?.cancel?.(); } catch {}
           const loc = res.headers.get('location');
+          if (!loc) return { state: 'broken', note: 'Redirect thiếu Location' };
           let next;
           try { next = new URL(loc, current); } catch { return { state: 'broken', note: 'Redirect lỗi' }; }
           // Redirect của GitHub Releases sang CDN có query ký tên: chấp nhận khi host được duyệt, không lưu URL đích.
           const ok = hosts.includes(next.hostname) || (release && GITHUB_RELEASE_CDN.includes(next.hostname));
-          if (next.protocol !== 'https:' || !ok) return { state: 'broken', note: 'Redirect ra ngoài miền được duyệt: ' + next.hostname };
+          if (next.protocol !== 'https:' || next.port || next.username || next.password || !ok) return { state: 'broken', note: 'Redirect ra ngoài miền được duyệt: ' + next.hostname };
           current = next.href;
           continue;
         }
+        try { await res.body?.cancel?.(); } catch {}
         return { state: 'broken', note: 'HTTP ' + res.status };
       }
       return { state: 'broken', note: 'Quá nhiều redirect' };
     }
   };
+  return checker;
+  async function readHead(r, limit = 64) {
+    if (r.body?.getReader) {
+      const reader = r.body.getReader();
+      const chunks = [];
+      let total = 0;
+      try {
+        while (total < limit) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          chunks.push(Buffer.from(value));
+          total += value.byteLength;
+        }
+      } finally {
+        try { await reader.cancel(); } catch {}
+      }
+      return Buffer.concat(chunks).subarray(0, limit);
+    }
+    return Buffer.from(await r.arrayBuffer()).subarray(0, limit);
+  }
   async function verifyBody(res, at, kind, method) {
     const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     const range = /\/(\d+)$/.exec(res.headers.get('content-range') || '');
     const size = range ? Number(range[1]) : Number(res.headers.get('content-length'));
     const note = 'HTTP ' + res.status + (type ? ' · ' + type : '') + (size > 0 ? ' · ' + size + ' B' : '');
-    if (LINK_LIMITS[kind] && size > LINK_LIMITS[kind]) return { state: 'broken', note: `Quá lớn cho ${kind} (${size} B > ${LINK_LIMITS[kind]} B)` };
-    if (kind === 'download' && /^text\/html$|xhtml/.test(type)) return { state: 'broken', note: 'Link tải trả về trang HTML (không phải tệp)' };
-    if (!MIME_OK[kind]) return { state: 'ok', note };
-    if (!MIME_OK[kind].test(type)) return { state: 'broken', note: `MIME không hợp lệ cho ${kind}: ${type || 'trống'}` };
+    if (LINK_LIMITS[kind] && size > LINK_LIMITS[kind]) { try { await res.body?.cancel?.(); } catch {} return { state: 'broken', note: `Quá lớn cho ${kind} (${size} B > ${LINK_LIMITS[kind]} B)` }; }
+    if (kind === 'download' && /^text\/html$|xhtml/.test(type)) { try { await res.body?.cancel?.(); } catch {} return { state: 'broken', note: 'Link tải trả về trang HTML (không phải tệp)' }; }
+    if (!MIME_OK[kind]) { try { await res.body?.cancel?.(); } catch {} return { state: 'ok', note }; }
+    if (!MIME_OK[kind].test(type)) { try { await res.body?.cancel?.(); } catch {} return { state: 'broken', note: `MIME không hợp lệ cho ${kind}: ${type || 'trống'}` }; }
     let body;
     try {
       const r = method === 'GET' ? res : await fetchImpl(at, { method: 'GET', redirect: 'manual', headers: { Range: 'bytes=0-63' }, signal: AbortSignal.timeout(timeoutMs) });
-      if (!(r.status >= 200 && r.status < 300)) return { state: 'broken', note: 'Không đọc được nội dung: HTTP ' + r.status };
-      body = Buffer.from(await r.arrayBuffer()).subarray(0, 64);
+      if (!(r.status >= 200 && r.status < 300)) { try { await r.body?.cancel?.(); } catch {} return { state: 'broken', note: 'Không đọc được nội dung: HTTP ' + r.status }; }
+      body = await readHead(r, 64);
     } catch (e) {
       return { state: 'broken', note: e.name === 'TimeoutError' ? 'Hết thời gian chờ khi đọc nội dung' : 'Không đọc được nội dung' };
     }

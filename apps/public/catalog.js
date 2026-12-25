@@ -10,6 +10,18 @@ export function initCatalog({ root, still, norm, rank, suggest, syncMaxScroll, s
     var input = form.querySelector('input[name="q"]');
     var cards = Array.prototype.slice.call(document.querySelectorAll('.grid > .card[data-k]'));
     var gridEl = cards[0] && cards[0].parentElement;
+    var foldLimit = Number(gridEl && gridEl.dataset.foldLimit) || 0;
+    var moreWrap = gridEl && gridEl.nextElementSibling && gridEl.nextElementSibling.classList.contains('catalog-more') ? gridEl.nextElementSibling : null;
+    var moreBtn = moreWrap && moreWrap.querySelector('.catalog-more-btn');
+    var FOLD_KEY = 'devorbit.catalog.expanded';
+    var navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    var expanded = false;
+    if (foldLimit) {
+      try {
+        if (navEntry && navEntry.type === 'back_forward') expanded = sessionStorage.getItem(FOLD_KEY) === '1';
+        else sessionStorage.removeItem(FOLD_KEY);
+      } catch (e) { /* chế độ riêng tư */ }
+    }
     var count = document.querySelector('.count[data-total]'), empty = document.querySelector('.empty');
     var pinnedNote = document.querySelector('.pinned-note');
     var initialCount = count && count.textContent;
@@ -75,6 +87,23 @@ export function initCatalog({ root, still, norm, rank, suggest, syncMaxScroll, s
         });
         activeChipsEl.appendChild(btn);
       });
+    };
+    var applyFold = function (hasActiveFilter) {
+      if (!foldLimit || !gridEl) return;
+      var vis = cards.filter(function (c) { return !c.hidden && !c.classList.contains('dup'); });
+      var canFold = !hasActiveFilter && vis.length > foldLimit;
+      var shouldFold = canFold && !expanded;
+      cards.forEach(function (c) { c.classList.remove('is-folded'); });
+      if (shouldFold) vis.slice(foldLimit).forEach(function (c) { c.classList.add('is-folded'); });
+      if (moreWrap && moreBtn) {
+        moreWrap.hidden = !canFold;
+        if (canFold) {
+          var remain = vis.length - foldLimit;
+          var tpl = shouldFold ? (moreBtn.dataset.moreTpl || '') : (moreBtn.dataset.lessTpl || '');
+          moreBtn.textContent = tpl.replace('{n}', String(remain)).replace('{shown}', String(foldLimit)).replace('{total}', String(vis.length)).replace('{limit}', String(foldLimit));
+          moreBtn.setAttribute('aria-expanded', String(!shouldFold));
+        }
+      }
     };
     var update = function () {
       var raw = input.value.trim().slice(0, 80), q = norm(raw), n = 0;
@@ -146,6 +175,7 @@ export function initCatalog({ root, still, norm, rank, suggest, syncMaxScroll, s
         }
       }
       renderActiveChips();
+      applyFold(hasActiveFilter);
       syncDrawer();
       syncMaxScroll();
       var u = new URL(location.href);
@@ -184,7 +214,7 @@ export function initCatalog({ root, still, norm, rank, suggest, syncMaxScroll, s
       if (typeof after !== 'function') after = null;
       if (still || !document.startViewTransition) { update(); if (after) after(); return; }
       var my = ++seq;
-      var name = function () { cards.forEach(function (c, i) { c.style.viewTransitionName = c.hidden ? '' : 'k' + i; }); };
+      var name = function () { cards.forEach(function (c, i) { c.style.viewTransitionName = (c.hidden || c.classList.contains('is-folded')) ? '' : 'k' + i; }); };
       name(); root.classList.add('vt-local');
       var vt = document.startViewTransition(function () { update(); name(); });
       quiet(vt);
@@ -275,6 +305,32 @@ export function initCatalog({ root, still, norm, rank, suggest, syncMaxScroll, s
       sortSel.value = params.get('sort') || 'default';
       if (sortSel.selectedIndex < 0) sortSel.value = 'default';
     }
+    if (moreBtn) {
+      moreBtn.addEventListener('click', function (e) {
+        var wasCollapsed = !expanded;
+        var firstHidden = wasCollapsed ? cards.find(function (c) { return c.classList.contains('is-folded'); }) : null;
+        expanded = !expanded;
+        try { if (expanded) sessionStorage.setItem(FOLD_KEY, '1'); else sessionStorage.removeItem(FOLD_KEY); } catch (err) { /* bỏ qua */ }
+        applyFold(false);
+        syncMaxScroll();
+        if (wasCollapsed && firstHidden && e.detail === 0) {
+          var link = firstHidden.querySelector('h3 a');
+          if (link) link.focus({ preventScroll: false });
+        } else if (!wasCollapsed) {
+          var rect = moreWrap.getBoundingClientRect();
+          if (rect.top < 80 || rect.bottom > innerHeight) moreWrap.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+        }
+      });
+    }
+    if (gridEl && foldLimit) {
+      gridEl.addEventListener('devorbit:unfold', function () {
+        if (expanded) return;
+        expanded = true;
+        try { sessionStorage.setItem(FOLD_KEY, '1'); } catch (err) { /* bỏ qua */ }
+        applyFold(false);
+        syncMaxScroll();
+      });
+    }
     if (input.value || activeStatus || (needSel && needSel.value) || (sortSel && sortSel.value !== 'default')) {
       // Liên kết cũ chỉ có ?q=. Không ghi đè vị trí đã đọc khi Back hoặc khi có đích khác.
       const jump = !location.hash && !window.scrollY && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward';
@@ -285,7 +341,9 @@ export function initCatalog({ root, still, norm, rank, suggest, syncMaxScroll, s
       Array.prototype.forEach.call(filterLinks, function (a) {
         var l = new URL(a.href); l.hash = 'danh-muc'; a.href = l.href;
       });
+      applyFold(false);
       syncDrawer();
+      syncMaxScroll();
     }
     sync();
   }

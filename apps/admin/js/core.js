@@ -3,7 +3,11 @@
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const api = { base: ($('meta[name="devorbit-api"]')?.content || '').replace(/\/+$/, ''), authed: false, settings: null, projectsP: null, projectsAt: 0 };
-localStorage.removeItem('devorbit-token'); // bản cũ lưu token ở đây (trước Pha 1) — dọn đi
+export const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+export const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
+export const lsDel = k => { try { localStorage.removeItem(k); } catch {} };
+export const lsKeys = () => { try { return Object.keys(localStorage); } catch { return []; } };
+lsDel('devorbit-token'); // bản cũ lưu token ở đây (trước Pha 1) — dọn đi
 export const BACKUP = 'devorbit:draft:';
 export const THEME_KEY = 'devorbit-admin-theme'; // tách khỏi 'devorbit-theme' của trang công khai (cùng origin khi chạy local)
 
@@ -58,13 +62,15 @@ addEventListener('online', netStatus); addEventListener('offline', netStatus); n
 addEventListener('unhandledrejection', e => { if (e.reason?.message) flash(e.reason.message, false); });
 
 export async function req(method, path, body, { idempotencyKey, ifMatch } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = {};
+  if (body !== undefined && body !== null) headers['Content-Type'] = 'application/json';
   if (ifMatch != null) headers['If-Match'] = String(ifMatch);
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   let r;
   for (let attempt = 0; ; attempt++) {
+    r = null;
     try {
-      r = await fetch(api.base + '/api/admin' + path, { method, headers, body: body ? JSON.stringify(body) : undefined, credentials: api.base ? 'include' : 'same-origin' });
+      r = await fetch(api.base + '/api/admin' + path, { method, headers, body: body != null ? JSON.stringify(body) : undefined, credentials: api.base ? 'include' : 'same-origin' });
       if (method === 'GET' && [502, 503, 504].includes(r.status) && attempt < 2) throw new Error('retry');
       break;
     } catch {
@@ -95,7 +101,7 @@ export function flash(msg, ok = true) {
 
 // ---------- giao diện sáng/tối ----------
 export const mq = matchMedia('(prefers-color-scheme: dark)');
-export const themePref = () => { const s = localStorage.getItem(THEME_KEY); return s === 'dark' || s === 'light' ? s : ''; };
+export const themePref = () => { const s = lsGet(THEME_KEY); return s === 'dark' || s === 'light' ? s : ''; };
 export function applyTheme() {
   const t = themePref() || (mq.matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = t; // luôn 'dark' hoặc 'light'
@@ -107,7 +113,7 @@ export function applyTheme() {
 }
 mq.addEventListener?.('change', applyTheme);
 $('#themeBtn').addEventListener('click', () => {
-  localStorage.setItem(THEME_KEY, document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  lsSet(THEME_KEY, document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   applyTheme();
 });
 applyTheme();
@@ -128,6 +134,7 @@ export function fieldHtml(f, prefix = 'dlg-') {
 // Trả về object giá trị, hoặc null nếu hủy (nút Hủy, Esc, đóng). Không có giá trị mặc định nào được gửi khi hủy.
 export function ask({ title, text = '', fields = [], ok = 'Xác nhận', danger = false, extra = '' }) {
   const dlg = $('#dlg'), back = document.activeElement;
+  if (dlg.open) dlg.close();
   return new Promise(resolve => {
     dlg.innerHTML = `<form method="dialog" novalidate>
       <h2 id="dlgTitle">${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}${extra}
@@ -228,7 +235,8 @@ export const TABS = {
   settings: { label: 'Cài đặt', keys: [] }
 };
 // URL dạng #/kanban?p=p-happy&q=loc&bugs=1 — tải lại/chia sẻ link quay về đúng chỗ; Back/Forward hoạt động.
-export const view = { tab: 'overview', p: null, qs: {}, bugs: '', m: '', g: '', sort: '', f: '', doc: '', d: '', sec: '', from: '', to: '', slug: '', camp: '', act: '', actor: '', pages: {} };
+export const view = { tab: 'overview', p: null, qs: {}, bugs: '', m: '', g: '', sort: '', f: '', doc: '', d: '', sec: '', insFrom: '', insTo: '', actFrom: '', actTo: '', slug: '', camp: '', act: '', actor: '', bugFilter: '', pages: {} };
+const dateKey = (tab, k) => (tab === 'insights' ? (k === 'from' ? 'insFrom' : 'insTo') : (k === 'from' ? 'actFrom' : 'actTo'));
 export function readHash() {
   const [path, qs] = location.hash.replace(/^#\/?/, '').split('?');
   const tab = TABS[path] ? path : 'overview', sp = new URLSearchParams(qs || '');
@@ -237,12 +245,16 @@ export function readHash() {
     const v = sp.get(k) || '';
     if (k === 'q') view.qs[tab] = v;
     else if (k === 'p') { if (v) view.p = v; }
+    else if (k === 'from' || k === 'to') view[dateKey(tab, k)] = v;
     else view[k] = v;
   }
 }
 export function writeHash(replace = false) {
   const sp = new URLSearchParams();
-  for (const k of TABS[view.tab].keys) { const v = k === 'q' ? view.qs[view.tab] : view[k]; if (v) sp.set(k, v); }
+  for (const k of TABS[view.tab].keys) {
+    const v = k === 'q' ? view.qs[view.tab] : (k === 'from' || k === 'to') ? view[dateKey(view.tab, k)] : view[k];
+    if (v) sp.set(k, v);
+  }
   const h = '#/' + view.tab + (sp.toString() ? '?' + sp : '');
   if (location.hash !== h) history[replace ? 'replaceState' : 'pushState'](null, '', h);
 }
@@ -287,9 +299,12 @@ $('#content').addEventListener('click', e => {
 // ---------- đăng nhập / phiên ----------
 export function logout() {
   api.authed = false; dirtyProjects();
-  Object.keys(localStorage).filter(k => k.startsWith(BACKUP)).forEach(k => localStorage.removeItem(k));
+  api.drafts = null; api.items = null; api.focusId = null; view.bugFilter = '';
+  lsKeys().filter(k => k.startsWith(BACKUP)).forEach(k => lsDel(k));
   $('#mainView').hidden = true; $('#loginView').hidden = false;
   $('#logoutBtn').hidden = true; $('#publicLink').hidden = true;
+  const dl = $('#demoLabel'); if (dl) dl.hidden = true;
+  const tok = $('#token'); if (tok) tok.value = '';
   const cb = $('#cmdBtn'); if (cb) cb.hidden = true;
   const cd = $('#cmdDlg'); if (cd?.open) cd.close();
   $$('.tab').forEach(s => { s.dataset.ready = ''; s.innerHTML = ''; });
@@ -315,7 +330,10 @@ export function updateCounter(input) {
   const n = input.value.length, max = Number(c.dataset.max);
   c.textContent = `${n}/${max}`; c.classList.toggle('over', n > max);
 }
+const boundCounterRoots = new WeakSet();
 export function bindCounters(root) {
   $$('[maxlength]', root).forEach(updateCounter);
+  if (boundCounterRoots.has(root)) return;
+  boundCounterRoots.add(root);
   root.addEventListener('input', e => { if (e.target.id) updateCounter(e.target); });
 }

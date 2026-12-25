@@ -45,7 +45,7 @@ function render(){
  const art=`<div aria-hidden="true" class="cover c${i}">${h(name.split(' ').map(w=>w[0]).join(''))}</div>`;
  return `<a class="tile" href="#${gallery?'product':'edit'}/${i}">${gallery?art:''}<div class="row"><small>${h(type)}</small><span class="pill">${gallery?'Minh họa':'Bản nháp'}</span></div><h2>${h(name)}</h2>${gallery?'<p>'+h(state[i]?.summary||desc)+'</p>Xem chi tiết →':'<small>'+h(repo||'Chưa liên kết repo')+'</small>'+meter(i)}</a>`;
  }).join('');
- view.querySelector('p').hidden=!!$('.grid').children.length;
+ view.querySelector(':scope > p').hidden=!!$('.grid').children.length;
  }
  $('input').oninput=draw;draw();
 }

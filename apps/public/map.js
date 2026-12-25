@@ -39,7 +39,7 @@ export function initMap({ universe, one, all, make, button, w, byUrl, unread, pa
   };
   viewport.onpointermove = e => { if (drag) { x = e.clientX - drag[0]; y = e.clientY - drag[1]; redraw(); } };
   viewport.onlostpointercapture = () => { drag = null; };
-  viewport.addEventListener('focusin', () => changeZoom(-2));
+  viewport.addEventListener('focusin', e => { if (e.target.matches?.(':focus-visible')) changeZoom(-2); });
   pick.addEventListener('change', e => { if (e.isTrusted) { endTour(); changeZoom(-2); } });
   viewport.addEventListener('click', endTour);
   universe.addEventListener('close', () => { endTour(); changeZoom(-2); });

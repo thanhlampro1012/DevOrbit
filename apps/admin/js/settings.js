@@ -1,5 +1,5 @@
 // DevOrbit · Admin · tab Cài đặt
-import { $, api, THEME_KEY, icon, esc, when, req, flash, themePref, applyTheme, confirmAsk, render, logout, doLogout } from './core.js';
+import { $, api, THEME_KEY, icon, esc, when, req, flash, themePref, applyTheme, confirmAsk, render, logout, doLogout, lsSet, lsDel } from './core.js';
 import { alertsHtml } from './overview.js';
 
 // ==================== CÀI ĐẶT ====================
@@ -41,7 +41,7 @@ export async function renderSettings(el) {
         <span class="note">tạo ${when(x.created_at)} · hết hạn ${when(x.expires_at)}</span></span>
         ${x.current ? '<span class="badge ok">Phiên này</span>' : `<button type="button" class="sm danger" data-revoke-session="${esc(x.id)}">Thu hồi</button>`}</li>`).join('')}</ul>` : '<p class="note">Không đọc được danh sách phiên.</p>'}
       <div class="row"><button type="button" id="setLogout">Đăng xuất</button><button type="button" id="setLogoutAll" class="danger">Đăng xuất mọi thiết bị</button></div></section></div>`;
-  el.onchange = e => { if (e.target.name === 'themePref') { if (e.target.value) localStorage.setItem(THEME_KEY, e.target.value); else localStorage.removeItem(THEME_KEY); applyTheme(); } };
+  el.onchange = e => { if (e.target.name === 'themePref') { if (e.target.value) lsSet(THEME_KEY, e.target.value); else lsDel(THEME_KEY); applyTheme(); } };
   el.onclick = async e => {
     const b = e.target.closest('button');
     if (!b) return;

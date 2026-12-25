@@ -60,7 +60,7 @@ function qualityChartsHtml(q, bugs, tl, cov) {
   const donutSvg = `<div class="donut-wrap">
     <svg class="svg-donut" viewBox="0 0 84 84" role="img" aria-label="${pct != null ? `Tỷ lệ CI đạt ${pct}% (${ciPass}/${ciTotal})` : 'Chưa có dữ liệu CI'}">
       <circle class="donut-bg" cx="42" cy="42" r="${R}"/>
-      <circle class="donut-fg ${pct == null ? '' : pct >= 80 ? 'ok' : pct >= 50 ? 'warn' : 'bad'}" cx="42" cy="42" r="${R}" stroke-dasharray="${dash}" transform="rotate(-90 42 42)"/>
+      ${pct > 0 ? `<circle class="donut-fg ${pct >= 80 ? 'ok' : pct >= 50 ? 'warn' : 'bad'}" cx="42" cy="42" r="${R}" stroke-dasharray="${dash}" transform="rotate(-90 42 42)"/>` : ''}
       <text class="donut-txt" x="42" y="46" text-anchor="middle">${pct != null ? pct + '%' : '—'}</text>
     </svg>
     <div class="donut-meta"><b>${pct != null ? `${ciPass}/${ciTotal} CI đạt` : 'Chưa có dữ liệu CI'}</b>

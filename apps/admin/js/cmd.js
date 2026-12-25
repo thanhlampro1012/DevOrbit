@@ -1,6 +1,6 @@
 // DevOrbit · Admin · Bảng lệnh nhanh Ctrl+K (Command Palette)
 // Nhảy tức thì tới 10 tab, dự án, bản nháp Studio và thao tác nhanh; lọc không dấu, điều hướng bàn phím hoàn chỉnh.
-import { $, $$, api, icon, esc, fold, req, projects, TABS, view, switchTab, applyTheme, THEME_KEY } from './core.js';
+import { $, $$, api, icon, esc, fold, req, projects, GROUPS, TABS, view, switchTab, applyTheme, THEME_KEY, lsSet } from './core.js';
 
 let bound = false;
 
@@ -50,7 +50,7 @@ async function buildItems() {
   items.push({
     id: 'act:theme', group: 'Thao tác nhanh', icon: document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon',
     title: 'Đổi giao diện Sáng / Tối', sub: 'Cài đặt giao diện quản trị', keys: 'theme sang toi dark light giao dien',
-    run: () => { localStorage.setItem(THEME_KEY, document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); applyTheme(); }
+    run: () => { lsSet(THEME_KEY, document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); applyTheme(); }
   });
   if (api.settings?.publicBaseUrl) {
     items.push({
@@ -65,9 +65,10 @@ async function buildItems() {
     api.drafts ? Promise.resolve(api.drafts) : req('GET', '/drafts').then(r => (api.drafts = r)).catch(() => [])
   ]);
   for (const p of projs) {
+    const grp = GROUPS[p.group_type] || p.group_type || 'Dự án';
     items.push({
       id: 'proj:' + p.id, group: 'Dự án (Kanban)', icon: 'kanban',
-      title: p.name, sub: `${p.group_name || ''} · Mở bảng Kanban`, keys: `du an kanban ${p.name} ${p.id}`,
+      title: p.name, sub: `${grp} · Mở bảng Kanban`, keys: `du an kanban ${p.name} ${p.id}`,
       run: () => { view.p = p.id; switchTab('kanban'); }
     });
     items.push({
@@ -90,13 +91,14 @@ async function buildItems() {
 export async function openCmd() {
   const dlg = $('#cmdDlg');
   if (!dlg || !api.authed) return;
+  if (dlg.open) dlg.close();
   const back = document.activeElement;
   dlg.innerHTML = `<div class="cmd-box">
     <div class="cmd-head">
       <h2 id="cmdTitle" class="sr-only">Bảng lệnh nhanh</h2>
       <label for="cmdInput" class="sr-only">Tìm tab, dự án hoặc bản nháp</label>
       ${icon('search')}
-      <input id="cmdInput" type="text" placeholder="Nhảy tới tab, dự án, bản nháp Studio… (gõ không dấu)" autocomplete="off" aria-autocomplete="list" aria-controls="cmdList">
+      <input id="cmdInput" type="text" role="combobox" aria-expanded="true" placeholder="Nhảy tới tab, dự án, bản nháp Studio… (gõ không dấu)" autocomplete="off" aria-autocomplete="list" aria-controls="cmdList">
       <button type="button" class="sm ghost" id="cmdClose" aria-label="Đóng bảng lệnh"><kbd class="cmd-kbd">Esc</kbd></button>
     </div>
     <ul id="cmdList" class="cmd-list" role="listbox" aria-label="Kết quả lệnh"></ul>
@@ -116,6 +118,7 @@ export async function openCmd() {
     shown = q ? all.filter(x => fold(x.title + ' ' + x.sub + ' ' + x.keys).includes(q)) : all.slice(0, 18);
     if (idx >= shown.length) idx = Math.max(0, shown.length - 1);
     if (!shown.length) {
+      input.removeAttribute('aria-activedescendant');
       listEl.innerHTML = '<li class="cmd-empty note">Không thấy mục phù hợp.</li>';
       return;
     }
@@ -127,6 +130,7 @@ export async function openCmd() {
         <span class="cmd-main"><b>${esc(x.title)}</b><span class="cmd-sub">${esc(x.sub)}</span></span>
       </li>`;
     }).join('');
+    input.setAttribute('aria-activedescendant', 'cmd-o-' + idx);
     const sel = $(`#cmd-o-${idx}`, listEl);
     if (sel) sel.scrollIntoView({ block: 'nearest' });
   };
@@ -150,7 +154,7 @@ export async function openCmd() {
     if (li) runIdx(Number(li.dataset.i));
   });
   $('#cmdClose', dlg).addEventListener('click', () => close(true));
-  dlg.addEventListener('click', e => { if (e.target === dlg) close(true); });
+  dlg.onclick = e => { if (e.target === dlg) close(true); };
   dlg.oncancel = e => { e.preventDefault(); close(true); };
   dlg.onclose = () => { closed = true; };
 

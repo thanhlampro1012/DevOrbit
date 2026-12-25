@@ -18,7 +18,7 @@
 .save-star { font-size:.88rem; position:relative; z-index:2; border:1px solid var(--line); border-radius:24px; min-height:44px; }
 .save-star[aria-pressed=true] { color:var(--warn); }
 .card-tags .save-star { order:-1; }
-.card .quick-open { margin-left:0; }
+.card:not(.poster) .card-tags .quick-open { margin-left:auto; }
 .poster .save-star { vertical-align:middle; margin:12px 0 0 6px; }
 @media(max-width:380px) {
   .poster :is(.btn.primary, .quick-open, .save-star) { padding-inline:8px; }
@@ -37,6 +37,8 @@
   border-radius:10px; text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:5px;
 }
 [data-theme] .hero-actions .contact .btn:hover, [data-theme] .uses-head .contact .btn:hover { color:var(--link); text-decoration-color:currentColor; }
+.uses-head { padding:12px 0 8px; }
+.uses-head h1 { font-size:clamp(2rem,6.5vw,3.8rem); margin:.12em 0 .18em; }
 .uses-head + #proof { margin-top:30px; }
 .uses-head .contact { margin:10px 0; gap:4px; }
 .uses-head .contact .btn { padding:6px 10px; }
@@ -67,7 +69,7 @@
 @media(min-width:760px) and (max-width:1050px) {
   .hero.hero .role { max-width:56%; }
 }
-.device-note, .lib-status, .library details, .feedback, .personal-note { color:var(--muted); font-size:.92rem; }
+.device-note, .lib-status, .library details, .feedback { color:var(--muted); font-size:.92rem; }
 .lib-tabs, .product-tools, .map-buttons, .lab-buttons, .budget { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .lib-tabs .st-pill, .map-buttons button, .lib-row button { min-height:46px; min-width:46px; }
 .pref, .feedback label { display:flex; align-items:center; gap:10px; min-height:46px; }
@@ -132,7 +134,7 @@
   header.site.scrolled .site-nav { order:1; flex:1 1 0; min-width:0; border:0; padding:0; }
   header.site.scrolled .site-nav a { flex:none; min-height:46px; }
   header.site.scrolled .nav-tools { flex:none; }
-  header.site.scrolled .nav-tools :is(.theme,.site-search-btn) { min-height:44px; height:44px; }
+  header.site.scrolled .nav-tools :is(.theme,.site-search-btn,a.lang) { min-height:44px; height:44px; }
   header.site.scrolled:not(.expanded) :is(.nav-tools .lang,.nav-tools .theme,.site-nav a[href*="/uses/"]) { display:none; }
   header.site.scrolled .lib-open { padding:0 4px; }
   header.site.scrolled .nav-expand:not([hidden]) {
@@ -179,7 +181,7 @@
 
   .hero-actions .contact .btn { padding-inline:9px; }
   .hero.orbiting h1 { font-size:clamp(1.85rem,10vw,2.25rem); }
-  header.site.scrolled .nav-tools .site-search-btn { width:40px; min-width:40px; }
+  header.site.scrolled .nav-tools .site-search-btn { width:44px; min-width:44px; }
   header.site.scrolled .site-nav a { min-width:44px; justify-content:center; font-size:.77rem; padding:0 3px; }
   header.site.scrolled { padding-inline:4px; }
   header.site.scrolled .bar { padding-inline:3px; gap:2px; }

@@ -136,12 +136,19 @@ describe('Q17 sao lưu & khôi phục', () => {
     assert.deepEqual([down.from, down.to], [migrations.length, 5]);
     const t = f => { const db = new DatabaseSync(dbFile, { readOnly: true }); try { return !!db.prepare("SELECT 1 x FROM sqlite_master WHERE name = ?").get(f); } finally { db.close(); } };
     assert.equal(t('campaign'), false);
+    const mid = await migrateDb({ dbFile, to: 6, backupDir: bdir });
+    assert.deepEqual([mid.from, mid.to], [5, 6]);
     const up = await migrateDb({ dbFile, backupDir: bdir });
     assert.equal(up.to, migrations.length);
     assert.equal(t('campaign'), true);
-    assert.equal(listBackups(bdir).length, n0 + 2);
+    assert.equal(listBackups(bdir).length, n0 + 3);
     await assert.rejects(migrateDb({ dbFile, to: 99 }), /Phiên bản đích/);
     assert.deepEqual(published(dbFile), ['giu-lai']); // dữ liệu còn nguyên
+  });
+  test('CLI ops: từ chối cờ thiếu giá trị thay vì ép thành true/1', () => {
+    const p = spawnSync(process.execPath, ['apps/ops/cli.js', 'prune', '--keep'], { encoding: 'utf8' });
+    assert.notEqual(p.status, 0);
+    assert.match((p.stderr || '') + (p.stdout || ''), /Thiếu giá trị cho --keep/);
   });
 });
 

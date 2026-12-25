@@ -427,7 +427,10 @@
           v.setAttribute('aria-label', link.textContent);
           if (cover) v.poster = cover.currentSrc || cover.src;
           v.src = clip; art.appendChild(v);
-          v.addEventListener('error', function () { v.remove(); });
+          v.addEventListener('error', function () {
+            v.remove();
+            if (cover && !art.children.length) art.appendChild((cover.closest('picture') || cover).cloneNode(true));
+          });
         }
         quick.querySelector('h2').textContent = link.textContent;
         quick.querySelector('.eyebrow').textContent = button.dataset.info;
@@ -521,7 +524,10 @@
       leaveScreen(); launch.focus({ preventScroll: true });
     });
     document.addEventListener('fullscreenchange', function () {
-      if (ownsScreen && !document.fullscreenElement && universe.open) universe.close();
+      if (ownsScreen && !document.fullscreenElement && universe.open) {
+        if (quick && quick.open) quick.close();
+        universe.close();
+      }
     });
   }
 
@@ -688,7 +694,7 @@
         e.preventDefault(); openQuickSearch();
       }
     } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey) {
-      if (t.closest('video, audio, button, summary, [role="slider"], [role="button"], .toc, .thumbs, .sample, .lab-stage')) return;
+      if (t.closest('video, audio, button, summary, [role="slider"], [role="button"], .toc, .thumbs, .product-sample, .lab-stage')) return;
       var l = document.querySelector(e.key === 'ArrowRight' ? 'a[rel="next"]' : 'a[rel="prev"]');
       if (!l) return;
       e.preventDefault();
@@ -755,22 +761,13 @@
     });
   }
 
-  // ---- Ảnh/video lỗi mạng: thay khoảng trống vỡ bằng ô dự phòng gọn (CSS .img-fail), chữ thay thế vẫn ở alt ----
+  // ---- Ảnh lỗi mạng: thay khoảng trống vỡ bằng ô dự phòng gọn (CSS .img-fail), chữ thay thế vẫn ở alt ----
   var imgFail = function (t) {
     t.classList.add('broken');
-    var box = t.closest('.media, .thumbs a, .video-poster, .p-hero, .poster-bg, .backdrop, .pn a, .lightbox figure');
+    var box = t.closest('.media, .thumbs a, .video-poster, .p-hero, .poster-bg, .backdrop, .pn a, .lightbox figure, .nf-media, .log-stage-media, .log-mini, .preview-art');
     if (box) box.classList.add('img-fail');
   };
   document.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'IMG') imgFail(e.target); }, true);
   // Ảnh tải ngay (không lazy) có thể đã lỗi TRƯỚC khi script defer này chạy
   Array.prototype.forEach.call(document.querySelectorAll('img:not([loading="lazy"])'), function (i) { if (i.complete && !i.naturalWidth && i.getAttribute('src')) imgFail(i); });
-  document.addEventListener('error', function (e) {
-    var v = e.target;
-    if (!v || v.tagName !== 'VIDEO') return;
-    // video-poster đã quay lại thay trình phát (xử lý ở trên); ghi chú lý do để khách biết vì sao
-    requestAnimationFrame(function () {
-      var a = document.querySelector('a.video-poster');
-      if (a && !a.classList.contains('failed')) { a.classList.add('failed'); var p = a.querySelector('.play'); if (p) p.textContent = a.getAttribute('data-fail') || p.textContent; }
-    });
-  }, true);
 })();

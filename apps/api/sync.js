@@ -16,6 +16,7 @@ export const ACTIVE_STATES = ['queued', 'running', 'retrying'];
 export const JOB_STATES = [...ACTIVE_STATES, 'success', 'stale', 'throttled', 'permission-lost', 'timeout', 'failed', 'cancelled'];
 const ACTIVE_SQL = "('queued','running','retrying')";
 const SINCE_PERMS = ['contents', 'pull_requests']; // phần đọc theo watermark (commit, PR)
+const LIVE_RUNNERS = new Set(); // theo dõi mọi engine đang sống trong cùng tiến trình Node
 
 const abortError = () => Object.assign(new Error('Đã hủy'), { name: 'AbortError' });
 const defaultSleep = (ms, signal) => new Promise((resolve, reject) => {
@@ -38,9 +39,10 @@ export function createSyncEngine(store, adapter, {
   const alive = isAlive || (r => {
     const [pid] = String(r || '').split(':');
     if (!pid) return false;
-    if (Number(pid) === process.pid) return r === runner;
+    if (Number(pid) === process.pid) return LIVE_RUNNERS.has(r);
     try { process.kill(Number(pid), 0); return true; } catch { return false; }
   });
+  LIVE_RUNNERS.add(runner);
   const live = new Map();   // jobId => AbortController (job đang chạy trong tiến trình này)
   const timers = new Map(); // jobId => timeout chờ chạy
   let stopped = false;
@@ -103,8 +105,8 @@ export function createSyncEngine(store, adapter, {
     const ownerId = job.owner_id, repoId = job.repo_id;
     const repo = repoOf(repoId, ownerId);
     const finish = (state, errorText) => {
-      const r = db.prepare(`UPDATE sync_run SET state = ?, error = ?, next_run_at = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND state <> 'cancelled'`)
-        .run(state, errorText, nowIso(), nowIso(), jobId);
+      const r = db.prepare(`UPDATE sync_run SET state = ?, error = ?, next_run_at = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND runner = ? AND state IN ${ACTIVE_SQL}`)
+        .run(state, errorText, nowIso(), nowIso(), jobId, runner);
       if (r.changes) audit(db, ownerId, 'system', 'sync.' + state, repoId, jobId + ' · ' + errorText);
       if (r.changes && ['failed', 'throttled', 'permission-lost', 'timeout'].includes(state)) logEvent('integration_error', { where: 'sync', state, repo: repoId, job: jobId, error: errorText });
       return state;
@@ -115,33 +117,38 @@ export function createSyncEngine(store, adapter, {
     try {
       let result, attemptStartedAt, n = Number(job.attempt) || 0;
       for (;;) {
-        if (isCancelled(jobId)) return;
+        if (stopped || isCancelled(jobId)) return;
         n++;
         attemptStartedAt = nowIso();
-        db.prepare(`UPDATE sync_run SET attempt = ?, state = 'running', next_run_at = NULL, updated_at = ? WHERE id = ? AND state <> 'cancelled'`).run(n, attemptStartedAt, jobId);
+        const upd = db.prepare(`UPDATE sync_run SET attempt = ?, state = 'running', next_run_at = NULL, updated_at = ? WHERE id = ? AND runner = ? AND state IN ('running','retrying')`).run(n, attemptStartedAt, jobId, runner);
+        if (!upd.changes) return;
         try {
           result = await adapter.syncRepo(repo.provider_repo_id, ownerId, { jobId, attempt: n, since: repo.sync_watermark || null, signal: ac.signal });
           break;
         } catch (err) {
-          if (ac.signal.aborted || isCancelled(jobId)) return;
+          if (stopped || ac.signal.aborted || isCancelled(jobId)) return;
           const st = err.status || 0;
           if (n > retries || err.disabled || !(RETRYABLE(st) || (!st && isTimeout(err)))) throw err;
           const wait = delayFor(err, n - 1);
-          db.prepare(`UPDATE sync_run SET state = 'retrying', error = ?, next_run_at = ?, updated_at = ? WHERE id = ? AND state <> 'cancelled'`)
-            .run(`Lần ${n}/${retries + 1} lỗi (${st || 'timeout'}) — thử lại sau ${Math.round(wait / 100) / 10} s`, new Date(Date.now() + wait).toISOString(), nowIso(), jobId);
+          const retrying = db.prepare(`UPDATE sync_run SET state = 'retrying', error = ?, next_run_at = ?, updated_at = ? WHERE id = ? AND runner = ? AND state = 'running'`)
+            .run(`Lần ${n}/${retries + 1} lỗi (${st || 'timeout'}) — thử lại sau ${Math.round(wait / 100) / 10} s`, new Date(Date.now() + wait).toISOString(), nowIso(), jobId, runner);
+          if (!retrying.changes) return;
           try { await sleep(wait, ac.signal); } catch { return; } // bị hủy trong lúc chờ
-          if (isCancelled(jobId)) return;
-          // Tiến trình khác (hoặc lần resume) không được nhận job này trong lúc ta chờ: vẫn giữ runner.
-          db.prepare(`UPDATE sync_run SET state = 'running', runner = ?, updated_at = ? WHERE id = ? AND state = 'retrying'`).run(runner, nowIso(), jobId);
+          if (stopped || isCancelled(jobId)) return;
+          // Chỉ tiếp tục nếu job vẫn còn là retrying và thuộc runner này (không hồi sinh job đã bị reap).
+          const reclaimed = db.prepare(`UPDATE sync_run SET state = 'running', runner = ?, updated_at = ? WHERE id = ? AND runner = ? AND state = 'retrying'`).run(runner, nowIso(), jobId, runner);
+          if (!reclaimed.changes) return;
         }
       }
-      // Hủy trong lúc adapter đang chạy => bỏ kết quả, không ghi gì.
+      // Hủy hoặc bị thu hồi trong lúc adapter đang chạy => bỏ kết quả, không ghi gì.
       tx(() => {
-        if (isCancelled(jobId)) return;
+        if (stopped || isCancelled(jobId)) return;
+        const cur = jobRow(jobId);
+        if (!cur || cur.runner !== runner || !ACTIVE_STATES.includes(cur.state)) return;
         persist(ownerId, repoId, result, attemptStartedAt);
         const missing = Array.isArray(result.missingPermissions) ? result.missingPermissions : [];
-        db.prepare(`UPDATE sync_run SET cursor = ?, state = ?, error = NULL, truncated = ?, missing_permissions = ?, incomplete_reason = ?, next_run_at = NULL, finished_at = ?, updated_at = ? WHERE id = ?`)
-          .run(result.cursor ?? null, result.stale ? 'stale' : 'success', result.truncated ? 1 : 0, JSON.stringify(missing), result.incompleteReason ?? null, nowIso(), nowIso(), jobId);
+        db.prepare(`UPDATE sync_run SET cursor = ?, state = ?, error = NULL, truncated = ?, missing_permissions = ?, incomplete_reason = ?, next_run_at = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND runner = ?`)
+          .run(result.cursor ?? null, result.stale ? 'stale' : 'success', result.truncated ? 1 : 0, JSON.stringify(missing), result.incompleteReason ?? null, nowIso(), nowIso(), jobId, runner);
         audit(db, ownerId, 'system', result.stale ? 'sync.stale' : 'sync.success', repoId, jobId + (result.truncated ? ' · bị cắt' : '') + (missing.length ? ' · thiếu quyền ' + missing.join(',') : ''));
       });
     } catch (err) {
@@ -292,6 +299,7 @@ export function createSyncEngine(store, adapter, {
   // Dừng engine (đóng server/DB): hủy hẹn giờ, ngắt request; job đang dở vẫn nằm trong DB để lần sau resume().
   function stop() {
     stopped = true;
+    LIVE_RUNNERS.delete(runner);
     for (const t of timers.values()) clearTimeout(t);
     timers.clear();
     for (const ac of live.values()) ac.abort();

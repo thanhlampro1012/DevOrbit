@@ -160,13 +160,20 @@ export const migrations = [
   }
 ];
 
-export function migrate(db) {
-  const cur = Number(db.prepare('PRAGMA user_version').get().user_version);
-  for (const m of migrations) {
-    if (m.version > cur) {
-      m.up(db);
-      db.exec(`PRAGMA user_version = ${m.version}`);
+export function migrate(db, targetVersion = Infinity) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const cur = Number(db.prepare('PRAGMA user_version').get().user_version);
+    for (const m of migrations) {
+      if (m.version > cur && m.version <= targetVersion) {
+        m.up(db);
+        db.exec(`PRAGMA user_version = ${m.version}`);
+      }
     }
+    db.exec('COMMIT');
+    return cur;
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw e;
   }
-  return cur;
 }

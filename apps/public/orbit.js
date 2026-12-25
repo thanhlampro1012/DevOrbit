@@ -12,11 +12,16 @@ export function initOrbits(homeItems, still) {
       var suffix = '/p/' + slug + '/';
       var target = null;
       Array.prototype.forEach.call(document.querySelectorAll('.feature .card.poster, .grid > .card'), function (card) {
-        if (target || card.hidden || !card.offsetParent) return;
+        if (target || card.hidden) return;
+        if (!card.offsetParent && !card.classList.contains('is-folded')) return;
         var a = card.querySelector('h3 a[href]');
         if (a && a.getAttribute('href').slice(-suffix.length) === suffix) target = card;
       });
       if (!target) return;
+      if (target.classList.contains('is-folded')) {
+        var grid = target.closest('.grid');
+        if (grid) grid.dispatchEvent(new CustomEvent('devorbit:unfold'));
+      }
       if (e) e.preventDefault();
       target.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
       target.classList.remove('orbit-ping');

@@ -1,4 +1,222 @@
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function vnDay(ms) { return Math.floor((ms + 7 * 3600000) / 86400000); }
+function isoDay(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+}
+
+// Ưu tiên đa dạng nền tảng trong cùng một ngày cập nhật trước khi lấp tiếp cùng ngày.
+function orderFeed(list) {
+  const out = [], used = new Set(), dates = [...new Set(list.map(x => x.date))];
+  for (const date of dates) {
+    const same = list.filter(x => x.date === date), seenPf = new Set();
+    for (const x of same) {
+      if (!seenPf.has(x.pf)) { seenPf.add(x.pf); out.push(x); used.add(x.slug); }
+    }
+    for (const x of same) {
+      if (!used.has(x.slug)) { out.push(x); used.add(x.slug); }
+    }
+  }
+  return out;
+}
+
+function initNewsfeed(syncMaxScroll) {
+  const root = document.querySelector('.newsfeed');
+  const dataEl = document.getElementById('cl-newsfeed-data');
+  if (!root || !dataEl) return;
+  let items;
+  try { items = JSON.parse(dataEl.textContent); } catch { return; }
+  if (!Array.isArray(items) || !items.length) return;
+
+  const en = document.documentElement.lang === 'en';
+  const w = (vi, e) => (en ? e : vi);
+  let nowMs = Date.now();
+  try {
+    const qa = sessionStorage.getItem('qaTime');
+    if (qa && !Number.isNaN(Date.parse(qa))) nowMs = Date.parse(qa);
+  } catch {}
+  const today = vnDay(nowMs);
+  const ageOf = item => {
+    const d = isoDay(item.date);
+    return d == null ? null : today - d;
+  };
+  const freshnessText = item => {
+    const age = ageOf(item);
+    if (age === 0) return w('Hôm nay', 'Today');
+    if (age === 1) return w('Hôm qua', 'Yesterday');
+    if (age != null && age > 1 && age < 7) return w(age + ' ngày trước', age + 'd ago');
+    return item.dateLabel || item.date || '';
+  };
+  const ordered = orderFeed(items);
+  const pools = {
+    today: ordered.filter(x => { const a = ageOf(x); return a === 0; }),
+    week: ordered.filter(x => { const a = ageOf(x); return a != null && a >= 0 && a < 7; }),
+    recent: ordered
+  };
+  const scopesWrap = root.querySelector('.nf-scopes');
+  const scopeBtns = Array.from(root.querySelectorAll('[data-nf-scope]'));
+  const kicker = root.querySelector('.nf-kicker-text');
+  const heading = root.querySelector('#newsfeed-title');
+  const status = root.querySelector('.nf-status');
+  const grid = root.querySelector('.nf-grid');
+  const foot = root.querySelector('.nf-foot');
+  const moreBtn = root.querySelector('.nf-more');
+
+  const baseLabels = new Map(scopeBtns.map(b => [b.dataset.nfScope, b.textContent]));
+  for (const btn of scopeBtns) {
+    const k = btn.dataset.nfScope, count = pools[k].length;
+    btn.textContent = count ? baseLabels.get(k) + ' (' + count + ')' : baseLabels.get(k);
+  }
+  if (scopesWrap) scopesWrap.hidden = false;
+  if (foot) foot.hidden = false;
+
+  const PAGE_SIZE = 3;
+  let active = pools.today.length ? 'today' : pools.week.length ? 'week' : 'recent';
+  let page = 0;
+
+  function buildCard(item) {
+    const card = el('article', 'nf-card tone-' + (item.tone || 'blue'));
+    card.dataset.slug = item.slug;
+    card.dataset.date = item.date || '';
+    const media = el('div', 'nf-media');
+    if (item.thumb) {
+      const img = el('img', '');
+      img.src = item.thumb;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.width = 480;
+      img.height = 270;
+      media.append(img);
+    } else {
+      const fallback = el('div', 'cover-text', (item.name || '?').slice(0, 1));
+      fallback.setAttribute('aria-hidden', 'true');
+      media.append(fallback);
+    }
+    const body = el('div', 'nf-body');
+    const meta = el('p', 'nf-meta');
+    if (item.date) {
+      const age = ageOf(item);
+      const t = el('time', 'nf-time' + (age != null && age >= 0 && age < 7 ? ' is-fresh' : ''), freshnessText(item));
+      t.setAttribute('datetime', item.date);
+      if (item.dateLabel) t.title = item.dateLabel;
+      meta.append(t);
+    }
+    if (item.ver) meta.append(' ', el('span', 'ver-pill', item.ver));
+    meta.append(' ', el('span', 'badge', item.pfLabel));
+    const h3 = el('h3', 'nf-title');
+    const titleLink = el('a', '', item.name);
+    titleLink.href = item.releaseHref;
+    h3.append(titleLink);
+    const note = el('p', 'nf-note', item.notes);
+    body.append(meta, h3, note);
+    if (item.features?.length) {
+      const box = el('div', 'nf-feats');
+      box.append(el('p', 'nf-feats-label', root.dataset.featLabel || w('Tính năng & điểm mới', 'New & notable features')));
+      const ul = el('ul');
+      for (const f of item.features) ul.append(el('li', '', f));
+      box.append(ul);
+      body.append(box);
+    }
+    const actions = el('div', 'nf-actions');
+    const det = el('a', 'nf-link', (root.dataset.details || w('Xem chi tiết', 'View details')) + ' →');
+    det.href = item.prodHref;
+    actions.append(det);
+    if (item.tryLabel && item.tryHref) {
+      const tr = el('a', 'nf-try', item.tryLabel + ' →');
+      tr.href = item.tryHref;
+      if (item.tryExt) tr.rel = 'noopener noreferrer';
+      actions.append(tr);
+    }
+    body.append(actions);
+    card.append(media, body);
+    return card;
+  }
+
+  function render(announce = false) {
+    const list = pools[active] || [];
+    const cap = k => k[0].toUpperCase() + k.slice(1);
+    if (kicker) kicker.textContent = root.dataset['k' + cap(active)] || '';
+    if (heading) heading.textContent = root.dataset['t' + cap(active)] || '';
+    root.dataset.scope = active;
+    for (const btn of scopeBtns) btn.setAttribute('aria-pressed', String(btn.dataset.nfScope === active));
+
+    const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (page >= totalPages) page = 0;
+    const start = page * PAGE_SIZE;
+    const slice = list.slice(start, start + PAGE_SIZE);
+
+    if (!slice.length) {
+      const box = el('div', 'nf-empty');
+      box.append(el('p', '', active === 'today' ? root.dataset.emptyToday : root.dataset.emptyWeek));
+      const fallbackScope = active === 'today' && pools.week.length ? 'week' : 'recent';
+      const sw = el('button', 'st-pill', fallbackScope === 'week' ? root.dataset.swWeek : root.dataset.swRecent);
+      sw.type = 'button';
+      sw.addEventListener('click', () => {
+        active = fallbackScope;
+        page = 0;
+        render(true);
+        scopeBtns.find(b => b.dataset.nfScope === active)?.focus({ preventScroll: true });
+      });
+      box.append(sw);
+      grid.replaceChildren(box);
+      if (moreBtn) moreBtn.hidden = true;
+      if (status) {
+        status.classList.toggle('sr-only', !announce);
+        status.textContent = active === 'today' ? root.dataset.emptyToday : root.dataset.emptyWeek;
+      }
+    } else {
+      grid.replaceChildren(...slice.map(buildCard));
+      const hasMore = list.length > PAGE_SIZE;
+      if (moreBtn) {
+        moreBtn.hidden = !hasMore;
+        if (hasMore) {
+          const nextPage = (page + 1) % totalPages;
+          const nextStart = nextPage * PAGE_SIZE + 1;
+          const nextEnd = Math.min(list.length, (nextPage + 1) * PAGE_SIZE);
+          moreBtn.textContent = nextPage === 0
+            ? w('Quay lại sản phẩm 1–' + nextEnd, 'Back to updates 1–' + nextEnd)
+            : w('Xem tiếp sản phẩm ' + nextStart + '–' + nextEnd + ' / ' + list.length,
+                'Show updates ' + nextStart + '–' + nextEnd + ' of ' + list.length);
+        }
+      }
+      if (status) {
+        const end = start + slice.length;
+        status.classList.toggle('sr-only', !announce && list.length <= PAGE_SIZE);
+        status.textContent = list.length > PAGE_SIZE
+          ? w('Đang hiện ' + (start + 1) + '–' + end + ' trong ' + list.length + ' sản phẩm.', 'Showing ' + (start + 1) + '–' + end + ' of ' + list.length + ' updated products.')
+          : w('Đang hiện ' + slice.length + ' sản phẩm vừa cập nhật.', 'Showing ' + slice.length + ' recently updated product' + (slice.length === 1 ? '' : 's') + '.');
+      }
+    }
+    syncMaxScroll();
+  }
+
+  for (const btn of scopeBtns) {
+    btn.addEventListener('click', () => {
+      active = btn.dataset.nfScope;
+      page = 0;
+      render(true);
+    });
+  }
+  if (moreBtn) {
+    moreBtn.addEventListener('click', () => {
+      page++;
+      render(true);
+      if (innerWidth < 760) root.scrollIntoView({ behavior: document.documentElement.classList.contains('lite') ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+  render(false);
+}
+
 export function initUpdates({ alternate, syncMaxScroll }) {
+  initNewsfeed(syncMaxScroll);
   // ---- Trang /changelog/: lọc dòng thời gian theo nền tảng và sản phẩm ----
   var clTools = document.querySelector('.cl-tools');
   if (clTools) {

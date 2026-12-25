@@ -18,7 +18,7 @@ export async function renderDocs(el) {
       ${docs.length ? `<ul class="plain">${pg.items.map(d => `<li><div class="grow"><button type="button" class="ghost sm" data-doc="${esc(d.id)}"${d.id === view.doc ? ' aria-current="true"' : ''}><b>${esc(d.title)}</b></button>
         ${d.revision_ref ? `<span class="pill mono">${esc(d.revision_ref)}</span>` : ''}<p class="note">${esc(d.excerpt)}</p><p class="note">Cập nhật ${when(d.updated_at)}</p></div></li>`).join('')}</ul>${pg.html}`
         : emptyHtml(q ? 'Không có tài liệu khớp' : 'Chưa có tài liệu', q ? 'Thử từ khóa khác (không dấu cũng được).' : 'Bấm "Tài liệu mới" để ghi quyết định, hướng dẫn, ghi chú phát hành…')}</section>
-      <section class="card" id="docPane" aria-live="polite">${view.doc === 'new' ? docForm(null) : doc ? docViewHtml(doc) : emptyHtml('Chọn một tài liệu để xem', 'Markdown được làm sạch ở máy chủ trước khi hiển thị.')}</section></div>`;
+      <section class="card" id="docPane">${view.doc === 'new' ? docForm(null) : doc ? docViewHtml(doc) : emptyHtml('Chọn một tài liệu để xem', 'Markdown được làm sạch ở máy chủ trước khi hiển thị.')}</section></div>`;
   const open = id => { view.doc = id; writeHash(); render(); };
   $('#docQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); view.qs.docs = e.target.value.trim(); view.pages.docs = 1; writeHash(true); render().then(() => $('#docQ')?.focus()); } });
   bindCounters(el);

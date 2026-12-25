@@ -25,7 +25,7 @@
     var from = window.navigation && navigation.activation && navigation.activation.from;
     if (!from || !from.url || document.querySelector('.p-hero .cover')) return;
     var path = new URL(from.url).pathname.replace(/\/?$/, ''), img = null;
-    document.querySelectorAll('.grid:not(.one) .card h3 a').forEach(function (l) {
+    document.querySelectorAll('.feature .card.poster h3 a, .grid:not(.one) .card:not(.dup) h3 a').forEach(function (l) {
       if (!img && new URL(l.href).pathname.replace(/\/?$/, '') === path) img = l.closest('.card').querySelector('.media img');
     });
     if (!img) return;

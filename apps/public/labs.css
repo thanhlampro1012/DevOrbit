@@ -110,6 +110,7 @@
 #daily-word { font-size:1.45rem; line-height:1.3; font-weight:700; }
 #daily-choices { display:flex; flex-wrap:wrap; gap:8px; }
 #daily-choices button { min-height:44px; }
+#daily-choices button:disabled:not(.correct) { opacity:.55; cursor:default; }
 #daily-choices .correct { border-color:var(--ok); color:var(--ok); opacity:1; }
 .lab-calendar output { display:block; margin-top:8px; color:var(--link); }
 .lab-calendar output:empty { display:none; }

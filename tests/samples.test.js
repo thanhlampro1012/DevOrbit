@@ -56,7 +56,10 @@ test('Quét WAV đúng nội dung và đúng đường dẫn duy nhất của Vo
 const labs = ['piewheel', 'studyos', 'happy-meal'];
 const inline = ['our-little-universe', 'linh-lam-english', 'make-tour-plan', 'money-management',
   'remote-intern-finder', 'desktop-pet', 'voice-studio', 'motion-control-studio', 'horizon-somewhere-away',
-  'eclipse-ascension', 'night-bus-express', 'night-shift-anomaly', 'draw-weld-cart-survival', 'ragdoll-delivery-chaos'];
+  'eclipse-ascension', 'night-bus-express', 'night-shift-anomaly', 'draw-weld-cart-survival', 'ragdoll-delivery-chaos',
+  'celestia-lab', 'inkalive', 'tiem-an-dem-hem-nho', 'sense',
+  'sneaky-classroom-chaos', 'haunted-auction-house', 'airport-customs-chaos',
+  'gravity-flip-heist', 'micro-world-toy-room', 'tiny-planet-terraformer'];
 
 function detail(slug, lang, media = [], preview = false) {
   const pub = projectPublic([{ slug, name:slug, category:'App', summary:'Test', body:'Intro',

@@ -401,6 +401,23 @@ def run_discovery(browser):
     other.close()
     page_checks(page, '/labs/', 'dark')
     page.goto(BASE + '/changelog/#vote')
+    page.wait_for_selector('.newsfeed .nf-scopes:not([hidden])')
+    check('Newsfeed Nhật ký hiện 1–3 thẻ sản phẩm mới', 1 <= page.locator('.nf-card').count() <= 3)
+    # Kiểm mốc giờ Việt Nam: cùng ngày phát hành => "Hôm nay có gì mới?", cách 2 ngày => "Tuần này có gì mới?"
+    page.evaluate("() => { sessionStorage.qaTime = '2026-12-01T05:00:00Z'; }")
+    page.reload(); page.wait_for_selector('.newsfeed .nf-scopes:not([hidden])')
+    check('Newsfeed nhận diện cập nhật Hôm nay (UTC+7)', 'Hôm nay có gì mới?' in page.inner_text('#newsfeed-title')
+          and page.get_attribute('[data-nf-scope="today"]', 'aria-pressed') == 'true')
+    page.evaluate("() => { sessionStorage.qaTime = '2026-12-03T05:00:00Z'; }")
+    page.reload(); page.wait_for_selector('.newsfeed .nf-scopes:not([hidden])')
+    check('Newsfeed nhận diện cập nhật Tuần này (UTC+7)', 'Tuần này có gì mới?' in page.inner_text('#newsfeed-title')
+          and page.get_attribute('[data-nf-scope="week"]', 'aria-pressed') == 'true')
+    page.click('[data-nf-scope="today"]')
+    check('Chuyển tab Hôm nay khi trống có nút quay về Tuần này', page.locator('.nf-empty button').is_visible())
+    page.click('.nf-empty button')
+    check('Bấm nút chuyển trong trạng thái trống mở lại Tuần này', page.get_attribute('[data-nf-scope="week"]', 'aria-pressed') == 'true'
+          and page.locator('.nf-card').count() >= 1)
+    page.evaluate("() => { sessionStorage.removeItem('qaTime'); }")
     page.check('input[name="idea"][value="signal"]')
     page.reload()
     check('Phiếu lưu trên máy', page.is_checked('input[name="idea"][value="signal"]'))
@@ -448,6 +465,8 @@ def run_discovery(browser):
     nojs = new_ctx(browser, java_script_enabled=False)
     fallback = nojs.new_page()
     fallback.goto(BASE + '/changelog/')
+    check('Tắt JS vẫn hiện Newsfeed và ẩn bộ nút JS', fallback.locator('.nf-card').count() >= 1
+          and fallback.locator('.nf-scopes').is_hidden())
     fallback.click('.feedback summary')
     check('Tắt JS có hướng dẫn thay cho ô nhập', not fallback.is_visible('.feedback textarea')
           and 'JavaScript' in fallback.inner_text('.feedback'))
@@ -464,6 +483,11 @@ def run_showcase_ux(browser):
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(BASE + '/'); page.wait_for_load_state('load')
     total = page.evaluate(VIS)
+    check('chú thích quỹ đạo không tràn mép phải ở 1280px', page.evaluate("() => { const r = document.querySelector('.orbit-key')?.getBoundingClientRect(); return !r || (r.left >= 0 && r.right <= innerWidth); }"))
+    check('đáy thẻ sản phẩm nằm trên 1 hàng ở 1280px', page.evaluate("""() => [...document.querySelectorAll('.grid > .card:not(.poster):not([hidden]):not(.dup) .card-tags')].every(t => {
+      const ys = [...t.children].filter(e => getComputedStyle(e).display !== 'none').map(e => e.getBoundingClientRect().top).sort((a,b) => a - b);
+      return ys.length <= 1 || ys.at(-1) - ys[0] <= 12;
+    })"""))
     page.locator('body').click(position={'x': 2, 'y': 300}); page.keyboard.press('/')
     check('phím "/" => focus ô tìm', page.evaluate('document.activeElement.id') == 'q')
     page.keyboard.type('thu cung'); wait_until(page, '() => ' + VIS + " === 1 && location.search.includes('q=thu+cung')")  # không dấu vẫn khớp "Thú cưng"; chờ cả URL: từ khóa dở "thu" cũng ra 1 thẻ

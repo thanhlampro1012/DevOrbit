@@ -39,7 +39,7 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const PUBLIC_ASSETS = ['sky.js', 'catalog.js', 'catalog.css', 'orbit.css', 'orbit.js', 'dialogs.css', 'map.js', 'command.js', 'updates.js', 'updates.css', 'profile.css', 'product.js', 'product.css', ...(SHOW_CV ? ['profile.js'] : []), 'stories.css', 'video.js', 'samples.css', 'samples.js', 'labs.css', 'labs.js', 'discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
 const PUBLIC_ROUTES = Object.fromEntries(PUBLIC_ASSETS.map(file => ['/' + file, [PUBLIC_DIR, file]]));
 
-export function createApp(config, { dbFile, seed = true, adapter, linkChecker, mediaResolver } = {}) {
+export function createApp(config, { dbFile, seed = true, adapter, linkChecker, mediaResolver, resumeSync = true } = {}) {
   setMediaVariants(config.mediaVariants); // ảnh WebP nhiều cỡ (null => chỉ ảnh gốc)
   if (config.mode === 'test' && process.env.LOG_JSON !== '1') setLogSilent(true); // Pha 7: test không xả log (pipe đầy => treo)
   setSiteCounter(config.siteProfile.goatcounter); // đếm lượt xem GoatCounter (trống => tắt)
@@ -61,7 +61,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   const repoSource = adapter?.repos ? adapter : fallbackAdapter();
   const engine = createSyncEngine(store, adapter || repoSource, { retryBaseMs: config.syncRetryBaseMs ?? 1000 });
   // Pha 2: job đồng bộ dở dang (server tắt giữa chừng) được nhận lại khi khởi động — không bị bỏ rơi.
-  engine.resume();
+  if (resumeSync) engine.resume();
   const TEMPLATE = readTemplate();
   // local/test: kiểm link giả lập (không gọi mạng). prod: HEAD thật — chưa xác minh trên mạng thật.
   // Pha 3: LINK_CHECK_REAL=true => kiểm HTTP thật cả ở local; prod luôn kiểm thật.
@@ -102,7 +102,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   function livePublic(o, draft) {
     const rev = db.prepare("SELECT * FROM public_revision WHERE owner_id = ? AND draft_id = ? AND state = 'published'").get(o, draft.id);
     if (!rev) return null;
-    const content = revContent(rev, draft, hosts());
+    let content;
+    try { content = revContent(rev, draft, hosts()); } catch { return null; }
     if (!content) return null;
     let pub;
     try { pub = toPublic(content, hosts()); } catch { return null; } // host bị gỡ khỏi danh sách duyệt => không hiện
@@ -128,8 +129,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   }
   // Kiểm link (không động tới URL đã thu hồi — thu hồi chỉ gỡ khi chủ sở hữu bật lại).
   async function checkLinks(o, draftId, pub) {
+    const targets = linkTargets(pub);
+    const keepUrls = new Set(targets.map(t => t.url));
     const out = [];
-    for (const t of linkTargets(pub)) {
+    for (const t of targets) {
       const prev = db.prepare('SELECT state FROM link_state WHERE owner_id = ? AND draft_id = ? AND url = ?').get(o, draftId, t.url);
       if (prev?.state === 'revoked') { out.push({ ...t, state: 'revoked', note: 'Đã thu hồi' }); continue; }
       const r = await links.check(t.url, hosts(), { kind: t.kind });
@@ -137,6 +140,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
         ON CONFLICT(owner_id,draft_id,url) DO UPDATE SET state = excluded.state, note = excluded.note, checked_at = excluded.checked_at, kind = excluded.kind`)
         .run(o, draftId, t.url, t.kind, r.state, r.note ?? null, nowIso());
       out.push({ ...t, ...r });
+    }
+    // Dọn trạng thái link cũ không còn xuất hiện trên bản công khai (trừ link đã thu hồi) để không kẹt cảnh báo broken mãi.
+    for (const old of db.prepare("SELECT url FROM link_state WHERE owner_id = ? AND draft_id = ? AND state <> 'revoked'").all(o, draftId)) {
+      if (!keepUrls.has(old.url)) db.prepare('DELETE FROM link_state WHERE owner_id = ? AND draft_id = ? AND url = ?').run(o, draftId, old.url);
     }
     return out;
   }
@@ -228,10 +235,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     try { media = packStaticMedia(files, { base: config.publicBaseUrl, mediaBase: config.mediaBase, mediaDir: config.mediaDir, resolver }); }
     catch (e) { throw Object.assign(e, { status: 422, expose: true }); } // ảnh thiếu/sai định dạng, video không ghim => từ chối build, nói rõ lý do
     const ep = analyticsEndpoint(true);
-    // Chỉ host media còn được dùng sau khi đóng gói (ảnh đã về 'self' => thường không còn raw.githubusercontent.com).
+    // Chỉ host media còn được dùng sau khi đóng gói (gồm cả host video vừa ghim sang cdn.jsdelivr.net).
     const html = [...files].filter(([p]) => p.endsWith('.html')).map(([, c]) => String(c)).join('\n');
-    const used = mediaHosts().filter(x => html.includes('https://' + x + '/'));
-    const csp = publicCsp(used, ep ? [new URL(ep).origin] : [], { speculation: usesPrefetch(config.publicBaseUrl) })
+    const pinnedHosts = (media.videos || []).map(v => { try { return new URL(v.url).hostname; } catch { return ''; } }).filter(Boolean);
+    const used = [...new Set([...mediaHosts(), ...pinnedHosts])].filter(x => html.includes('https://' + x + '/'));
+    const epOrigins = !ep ? [] : ep.startsWith('/') ? ["'self'"] : [new URL(ep).origin];
+    const csp = publicCsp(used, epOrigins, { speculation: usesPrefetch(config.publicBaseUrl) })
       .split('; ').filter(d => !d.startsWith('frame-ancestors')).join('; ');
     const meta = `<meta http-equiv="Content-Security-Policy" content="${h(csp)}">`;
     // Danh mục lặp rất nhiều đường dẫn ảnh. Giữ nguyên thư mục con của Pages và URL chia sẻ.
@@ -352,7 +361,11 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const origin = req.headers.origin;
     if (origin) {
       if (trustedOrigins.has(origin)) return true;
-      try { return new URL(origin).host === req.headers.host; } catch { return false; }
+      try {
+        const u = new URL(origin);
+        if (config.mode === 'prod' && u.protocol !== 'https:') return false;
+        return u.host === req.headers.host;
+      } catch { return false; }
     }
     return req.headers['sec-fetch-site'] === 'same-origin';
   }
@@ -602,30 +615,39 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const board = ['todo', 'doing', 'review', 'accepted', 'blocked', 'cancelled'].map(s => ({ state: s, items: items.filter(i => i.state === s) }));
     json(res, 200, { board, dependencies, progress: scopeProgress(items) });
   });
+  const ITEM_STATES = new Set(['todo', 'doing', 'review', 'accepted', 'blocked', 'cancelled']);
   route('POST', '/api/admin/projects/:id/items', (req, res, ctx, body) => {
     const o = ctx.principal.id;
     assertOwner(db, 'project', ctx.params.id, o);
-    if (!body?.title?.trim()) throw new HttpError(422, 'Thiếu tiêu đề');
+    if (!body || typeof body !== 'object' || typeof body.title !== 'string' || !body.title.trim()) throw new HttpError(422, 'Thiếu tiêu đề');
+    const state = body.state ?? 'todo';
+    if (!ITEM_STATES.has(state)) throw new HttpError(422, 'Trạng thái việc không hợp lệ');
     if (body.weight != null && !validWeight(body.weight)) throw new HttpError(422, 'Trọng số phải là nguyên 1-13');
-    if (body.state === 'accepted' && !body.evidence?.trim()) throw new HttpError(422, 'accepted cần bằng chứng');
-    if (body.state === 'blocked' && !body.blockedReason) throw new HttpError(422, 'blocked cần lý do');
+    if (state === 'accepted' && (!String(body.evidence ?? '').trim() || !String(body.reviewer ?? '').trim())) throw new HttpError(422, 'accepted cần bằng chứng và người nghiệm thu');
+    if (state === 'blocked' && !String(body.blockedReason ?? '').trim()) throw new HttpError(422, 'blocked cần lý do');
+    if (body.milestoneId && !db.prepare('SELECT 1 x FROM milestone WHERE id = ? AND owner_id = ? AND project_id = ?').get(body.milestoneId, o, ctx.params.id))
+      throw new HttpError(422, 'Mốc không thuộc dự án này');
     const id = 'i-' + Math.random().toString(36).slice(2, 10);
-    db.prepare('INSERT INTO work_item(owner_id,project_id,milestone_id,id,title,state,weight,blocked_reason,handler,priority,due,labels,issue_ref,evidence,reviewer,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .run(o, ctx.params.id, body.milestoneId ?? null, id, body.title, body.state ?? 'todo', validWeight(body.weight) ? body.weight : 1,
-        body.blockedReason ?? null, body.handler ?? null, body.priority ?? null, body.due ?? null,
-        JSON.stringify(body.labels ?? []), body.issueRef ?? null, body.evidence ?? null, body.reviewer ?? null, nowIso(), nowIso());
-    for (const dep of body.dependencies ?? []) addDependency(db, o, ctx.params.id, id, dep, ctx.principal.id);
-    audit(db, o, ctx.principal.id, 'item.create', id);
+    tx(() => {
+      db.prepare('INSERT INTO work_item(owner_id,project_id,milestone_id,id,title,state,weight,blocked_reason,handler,priority,due,labels,issue_ref,evidence,reviewer,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(o, ctx.params.id, body.milestoneId ?? null, id, body.title.trim(), state, validWeight(body.weight) ? body.weight : 1,
+          body.blockedReason ?? null, body.handler ?? null, body.priority ?? null, body.due ?? null,
+          JSON.stringify(Array.isArray(body.labels) ? body.labels : []), body.issueRef ?? null, body.evidence ?? null, body.reviewer ?? null, nowIso(), nowIso());
+      for (const dep of body.dependencies ?? []) addDependency(db, o, ctx.params.id, id, dep, ctx.principal.id);
+      audit(db, o, ctx.principal.id, 'item.create', id);
+    });
     json(res, 201, { id });
   });
   route('PATCH', '/api/admin/items/:id', (req, res, ctx, body) => {
     const o = ctx.principal.id;
+    if (!body || typeof body !== 'object') throw new HttpError(400, 'Body phải là JSON object');
     const row = checkIfMatch(db, 'work_item', ctx.params.id, o, ctx.headers['if-match']);
     const sets = {}; // cột => giá trị
+    if (body.state != null && !ITEM_STATES.has(body.state)) throw new HttpError(422, 'Trạng thái việc không hợp lệ');
     if (body.state && body.state !== row.state) {
-      if (body.state === 'blocked' && !body.blockedReason) throw new HttpError(422, 'blocked cần lý do và người xử lý');
-      if (body.state === 'cancelled' && !body.cancelReason) throw new HttpError(422, 'cancelled cần lý do (rời mẫu số, ghi lịch sử)');
-      if (body.state === 'accepted' && (!body.evidence?.trim() || !body.reviewer)) throw new HttpError(422, 'accepted cần bằng chứng + người nghiệm thu');
+      if (body.state === 'blocked' && !String(body.blockedReason ?? '').trim()) throw new HttpError(422, 'blocked cần lý do và người xử lý');
+      if (body.state === 'cancelled' && !String(body.cancelReason ?? '').trim()) throw new HttpError(422, 'cancelled cần lý do (rời mẫu số, ghi lịch sử)');
+      if (body.state === 'accepted' && (!String(body.evidence ?? '').trim() || !String(body.reviewer ?? '').trim())) throw new HttpError(422, 'accepted cần bằng chứng + người nghiệm thu');
       if (row.state === 'accepted' && ['todo', 'doing', 'review'].includes(body.state))
         sets.reopen_reason = body.reopenReason || 'Mở lại từ accepted (giảm tiến độ)';
     }
@@ -742,11 +764,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   });
   route('PATCH', '/api/admin/milestones/:id', (req, res, ctx, body) => {
     const o = ctx.principal.id;
+    if (!body || typeof body !== 'object') throw new HttpError(400, 'Body phải là JSON object');
     checkIfMatch(db, 'milestone', ctx.params.id, o, ctx.headers['if-match']);
     assertOwner(db, 'milestone', ctx.params.id, o);
     const sets = {};
-    if (body.title != null) sets.title = body.title;
-    if (body.due != null) sets.due = body.due;
+    if (body.title != null) sets.title = String(body.title).trim();
+    if (body.due !== undefined) sets.due = body.due ? String(body.due).trim() : null;
     if (body.status != null) sets.status = body.status;
     const cols = Object.keys(sets);
     if (cols.length) db.prepare(`UPDATE milestone SET ${cols.map(c => c + ' = ?').join(', ')}, revision = revision + 1, updated_at = ? WHERE id = ? AND owner_id = ?`)
@@ -927,7 +950,11 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
         (SELECT COUNT(*) FROM asset a WHERE a.release_id = r.id AND a.state IN ('unverified','broken')) unverified
       FROM release r WHERE r.owner_id = ? AND r.repo_id IN (${ph}) ORDER BY r.created_at DESC LIMIT 10`).all(o, ...repoIds) : [];
     const latestSha = timeline[0]?.sha ?? checks[0]?.sha ?? null;
-    const ciStatus = latestSha ? (checks.find(c => c.sha === latestSha)?.status || 'unknown') : 'unknown';
+    const shaChecks = latestSha ? checks.filter(c => c.sha === latestSha) : [];
+    const ciStatus = !shaChecks.length ? 'unknown'
+      : shaChecks.some(c => c.status === 'failure') ? 'failure'
+      : shaChecks.some(c => c.status === 'pending') ? 'pending'
+      : shaChecks.every(c => c.status === 'success') ? 'success' : 'unknown';
     // Bản tải của CHÍNH dự án này (trước đây lấy mọi asset của chủ).
     const assets = ph ? db.prepare(`SELECT a.state FROM asset a JOIN release r ON r.id = a.release_id WHERE a.owner_id = ? AND r.repo_id IN (${ph})`).all(o, ...repoIds) : [];
     // Pha 2: độ phủ dữ liệu theo từng loại — thiếu quyền/chưa đồng bộ thì nói rõ, KHÔNG hiện "không có lỗi".
@@ -1073,9 +1100,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const rels = db.prepare(`SELECT r.tag, r.sha, r.channel, r.created_at, c.msg FROM release r
       LEFT JOIN commit_log c ON c.owner_id = r.owner_id AND c.sha = r.sha
       WHERE r.owner_id = ? AND r.repo_id IN (${ph}) ORDER BY r.created_at DESC LIMIT 15`).all(o, ...ids);
-    const existing = new Set((content.changelog || []).map(c => String(c.version || '').toLowerCase()).filter(Boolean));
+    const normVer = v => String(v || '').trim().toLowerCase().replace(/^v/, '');
+    const existing = new Set((content.changelog || []).map(c => normVer(c.version)).filter(Boolean));
     const entries = rels
-      .filter(r => !existing.has(String(r.tag || '').toLowerCase()))
+      .filter(r => !existing.has(normVer(r.tag)))
       .map(r => ({
         version: String(r.tag || '').slice(0, 30),
         date: /^\d{4}-\d{2}-\d{2}/.test(r.created_at || '') ? r.created_at.slice(0, 10) : '',
@@ -1124,12 +1152,13 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const draft = db.prepare('SELECT * FROM product_draft WHERE id = ? AND owner_id = ?').get(rev.draft_id, o);
     const live = livePublic(o, draft);
     if (!live) throw new HttpError(409, 'Hash nội dung khác bản đã duyệt — không cho export (cần revision mới)');
-    const dir = join('dist', 'published', ctx.params.id, 'p', draft.slug);
+    const pubSlug = live.pub.slug;
+    const dir = join('dist', 'published', ctx.params.id, 'p', pubSlug);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'index.html'), renderDetail({ pub: live.pub, downloads: live.downloads, base: config.publicBaseUrl, author: author(), rev }));
     db.prepare('UPDATE public_revision SET export_dir = ? WHERE id = ?').run(dir, ctx.params.id);
     audit(db, o, ctx.principal.id, 'revision.export', ctx.params.id, dir);
-    json(res, 200, { dir, slug: draft.slug, note: 'Bản xuất tĩnh, chỉ dữ liệu công khai' });
+    json(res, 200, { dir, slug: pubSlug, note: 'Bản xuất tĩnh, chỉ dữ liệu công khai' });
   });
   route('POST', '/api/admin/revisions/:id/withdraw', (req, res, ctx) => {
     const o = ctx.principal.id;
@@ -1139,11 +1168,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const at = nowIso();
     db.prepare('UPDATE public_revision SET state = ?, withdrawn_at = ? WHERE id = ? AND owner_id = ?').run('withdrawn', at, ctx.params.id, o);
     const draft = db.prepare('SELECT * FROM product_draft WHERE id = ? AND owner_id = ?').get(rev.draft_id, o);
-    if (LEDGER) appendFileSync(LEDGER, JSON.stringify({ at, ownerId: o, draftId: rev.draft_id, revisionId: rev.id, slug: draft.slug }) + '\n');
+    const pubSlug = (rev.content ? JSON.parse(rev.content).slug : null) || draft.slug;
+    if (LEDGER) appendFileSync(LEDGER, JSON.stringify({ at, ownerId: o, draftId: rev.draft_id, revisionId: rev.id, slug: pubSlug }) + '\n');
     // gỡ: thay URL + tài sản liên quan bằng trang 410; giữ bản nháp và lịch sử để khôi phục
-    const dir = join('dist', 'published', ctx.params.id, 'p', draft.slug);
+    const dir = join('dist', 'published', ctx.params.id, 'p', pubSlug);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'index.html'), '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Đã gỡ</title><meta http-equiv="refresh" content="0; url=/"></head><body><h1>Đã gỡ</h1><p>Sản phẩm ' + h(draft.slug) + ' không còn được công bố.</p></body></html>');
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Đã gỡ</title><meta http-equiv="refresh" content="0; url=/"></head><body><h1>Đã gỡ</h1><p>Sản phẩm ' + h(pubSlug) + ' không còn được công bố.</p></body></html>');
     audit(db, o, ctx.principal.id, 'revision.withdraw', ctx.params.id, dir);
     json(res, 200, { ok: true, note: 'Đã gỡ bản + tài sản liên quan. Không hứa thu hồi bản người khác đã lưu.' });
   });
@@ -1174,13 +1204,15 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const o = ctx.principal.id;
     assertOwner(db, 'product_draft', ctx.params.id, o);
     const id = addMedia(o, ctx.params.id, body);
+    db.prepare('UPDATE product_draft SET updated_at = ? WHERE id = ? AND owner_id = ?').run(nowIso(), ctx.params.id, o);
     audit(db, o, ctx.principal.id, 'media.add', id);
     json(res, 201, { id, note: 'Media chỉ ra public sau lần duyệt kế tiếp' });
   });
   route('DELETE', '/api/admin/media/:id', (req, res, ctx) => {
     const o = ctx.principal.id;
-    assertOwner(db, 'media', ctx.params.id, o);
+    const med = assertOwner(db, 'media', ctx.params.id, o);
     db.prepare('DELETE FROM media WHERE id = ? AND owner_id = ?').run(ctx.params.id, o);
+    db.prepare('UPDATE product_draft SET updated_at = ? WHERE id = ? AND owner_id = ?').run(nowIso(), med.draft_id, o);
     audit(db, o, ctx.principal.id, 'media.remove', ctx.params.id);
     json(res, 200, { ok: true, note: 'Bản đang công khai giữ nguyên tới lần duyệt kế (gỡ ngay: dùng withdraw)' });
   });
@@ -1191,7 +1223,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     let draftPub = null, draftError = null;
     try { draftPub = toPublic(draftContent(o, row), hosts()); } catch (e) { draftError = e.message; }
     const rev = db.prepare("SELECT * FROM public_revision WHERE owner_id = ? AND draft_id = ? AND state = 'published'").get(o, row.id);
-    const livePub = rev ? toPublic(revContent(rev, row, hosts()) || {}, hosts()) : null;
+    let livePub = null;
+    if (rev) { try { const c = revContent(rev, row, hosts()); if (c) livePub = toPublic(c, hosts()); } catch { livePub = null; } }
     const fields = [...new Set([...Object.keys(draftPub || {}), ...Object.keys(livePub || {})])];
     const changes = fields.filter(f => JSON.stringify(draftPub?.[f]) !== JSON.stringify(livePub?.[f]))
       .map(f => ({ field: f, live: livePub?.[f] ?? null, draft: draftPub?.[f] ?? null }));
@@ -1205,8 +1238,11 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     if (!old.content) throw new HttpError(409, 'Revision cũ không có snapshot — không khôi phục được');
     const content = JSON.parse(old.content);
     const pub = toPublic(content, hosts()); // 422 nếu không còn hợp lệ (vd. host bị gỡ khỏi danh sách)
+    const leaked = scanSecrets(JSON.stringify(pub));
+    if (leaked.length) throw new HttpError(422, 'Nội dung chứa bí mật/chuỗi nội bộ: ' + leaked.join(', '));
     const draft = db.prepare('SELECT * FROM product_draft WHERE id = ? AND owner_id = ?').get(old.draft_id, o);
     if (pub.slug !== draft.slug) throw new HttpError(409, 'Slug đã đổi — không khôi phục sang URL khác');
+    assertSlugFree(o, pub.slug, draft.id);
     const linkReport = await checkLinks(o, draft.id, pub);
     const revId = publishRevision(o, draft.id, content, old.content_hash, ctx.principal.id);
     audit(db, o, ctx.principal.id, 'revision.restore', revId, 'from ' + old.id);
@@ -1281,18 +1317,24 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   route('GET', '/api/admin/drafts/:id/share', (req, res, ctx) => {
     const { live, url, target } = shareTarget(ctx.principal.id, ctx.params.id, ctx.query);
     const host = new URL(url).hostname;
+    let svg;
+    try { svg = qrSvg(target, { title: 'Mã QR tới ' + live.pub.name }); }
+    catch (e) { throw new HttpError(422, e.message); }
     json(res, 200, {
       url, target, captions: captions(live.pub, target, { author: author(), downloads: live.downloads }),
-      qrSvg: qrSvg(target, { title: 'Mã QR tới ' + live.pub.name }),
+      qrSvg: svg,
       localOnly: host === '127.0.0.1' || host === 'localhost',
       note: 'Mẫu để bạn tự chỉnh và tự đăng. DevOrbit không gửi bài, không mua quảng cáo.'
     });
   });
   route('GET', '/api/admin/drafts/:id/qr.svg', (req, res, ctx) => {
     const { live, target } = shareTarget(ctx.principal.id, ctx.params.id, ctx.query);
+    let svg;
+    try { svg = qrSvg(target, { title: 'Mã QR tới ' + live.pub.name }); }
+    catch (e) { throw new HttpError(422, e.message); }
     res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Content-Disposition': `attachment; filename="qr-${live.pub.slug}.svg"`,
       'Content-Security-Policy': "default-src 'none'", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
-    res.end(qrSvg(target, { title: 'Mã QR tới ' + live.pub.name }));
+    res.end(svg);
   });
   const campaignOut = (o, c) => {
     const d = db.prepare('SELECT * FROM product_draft WHERE id = ? AND owner_id = ?').get(c.draft_id, o);
@@ -1512,16 +1554,22 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const artifactsDir = process.env.ARTIFACTS_DIR || 'dist/artifacts';
     const buildEnv = {
       ...process.env,
+      APP_MODE: config.mode,
       PUBLIC_BASE_URL: config.publicBaseUrl,
       ALLOWED_MEDIA_HOSTS: (config.allowedMediaHosts || []).join(','),
       ALLOWED_DOWNLOAD_HOSTS: (config.allowedDownloadHosts || []).join(','),
       ...(config.siteAuthor ? { SITE_AUTHOR: config.siteAuthor } : {}),
       ...(config.siteProfilePath ? { SITE_PROFILE: config.siteProfilePath } : {}),
       ...(config.mediaBase ? { MEDIA_BASE: config.mediaBase } : {}),
-      ...(config.mediaDir ? { MEDIA_DIR: config.mediaDir } : {})
+      ...(config.mediaDir ? { MEDIA_DIR: config.mediaDir, MEDIA_VARIANTS: join(config.mediaDir, 'variants.json') } : {})
     };
     try {
       const built = ops.buildArtifact({ dbFile: DB_PATH, env: buildEnv, outDir: artifactsDir });
+      // Khôi phục trạng thái render cấp module cho server đang sống sau khi buildArtifact chạy in-process.
+      setMediaVariants(config.mediaVariants);
+      setSiteCounter(config.siteProfile.goatcounter);
+      setAssetVersions(assetVersions());
+      if (config.mode !== 'test' || process.env.LOG_JSON === '1') setLogSilent(false);
       const approval = ops.approveArtifact(built.dir, approver);
       const deployed = ops.deployArtifact({ dir: built.dir, target, dbFile: DB_PATH });
       const sm = await ops.smoke({ target, dbFile: DB_PATH });
@@ -1641,10 +1689,13 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     route('GET', pre + '/search-index.json', searchIndexPage(lang));
     route('GET', pre + '/feed.xml', feedPage(lang));
     route('GET', pre + '/p/:slug/feed.xml', feedPage(lang));
-    for (const page of ['labs', 'devlog']) route('GET', pre + '/' + page + '/', (req, res) => {
-      const items = publishedItems().map(x => x.pub);
-      publicHtml(res, 200, renderDiscovery({ page, items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
-    });
+    for (const page of ['labs', 'devlog']) {
+      route('GET', pre + '/' + page + '/', (req, res) => {
+        const items = publishedItems().map(x => x.pub);
+        publicHtml(res, 200, renderDiscovery({ page, items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
+      });
+      route('GET', pre + '/' + page, (req, res) => { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/' + page + '/')), 'Cache-Control': 'public, max-age=300' }); res.end(); });
+    }
     route('GET', pre + '/c/:cat', categoryPage(lang));
     route('GET', pre + '/c/:cat/', categoryPage(lang));
     route('GET', pre + '/p/:slug/', productPage(lang));
@@ -1710,7 +1761,9 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   }
 
   const handle = function handle(req, res) {
-    const url = new URL(req.url, 'http://localhost');
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); }
+    catch { return json(res, 400, { error: 'URL không hợp lệ' }); }
     const path = url.pathname;
     (async () => {
       try {
@@ -1797,6 +1850,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
         }
         publicHtml(res, 404, render404(config.publicBaseUrl));
       } catch (e) {
+        if (res.headersSent) { res.destroy(); return; }
         if (e instanceof HttpError) json(res, e.status, { error: e.message });
         else if (e?.expose && Number.isInteger(e.status) && e.status >= 400 && e.status < 600) json(res, e.status, { error: e.message });
         else { logEvent('integration_error', { where: 'http', method: req.method, path, error: e, stack: String(e?.stack || '').split('\n').slice(0, 6).join('\n') }); json(res, 500, { error: 'Lỗi nội bộ' }); }
@@ -1812,7 +1866,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const out = [];
     for (const d of db.prepare('SELECT * FROM product_draft WHERE owner_id = ? ORDER BY id').all(o)) {
       const rev = db.prepare("SELECT * FROM public_revision WHERE owner_id = ? AND draft_id = ? AND state = 'published'").get(o, d.id);
-      const content = rev && revContent(rev, d, hosts());
+      let content;
+      try { content = rev && revContent(rev, d, hosts()); } catch { continue; }
       if (!content) continue;
       let pub;
       try { pub = toPublic(content, hosts()); } catch { continue; }
@@ -1835,6 +1890,8 @@ function assertOwner(db, table, id, ownerId) {
 function validWeight(w) { return Number.isInteger(w) && w >= 1 && w <= 13; }
 function addDependency(db, o, projectId, fromId, toId, actor) {
   if (fromId === toId) throw new HttpError(422, 'Việc không thể phụ thuộc chính nó');
+  if (!db.prepare('SELECT 1 x FROM work_item WHERE id = ? AND owner_id = ? AND project_id = ?').get(toId, o, projectId))
+    throw new HttpError(422, 'Việc phụ thuộc không tồn tại trong dự án: ' + toId);
   const edges = db.prepare('SELECT from_id a, to_id b FROM dependency WHERE owner_id = ? AND project_id = ?').all(o, projectId).map(r => [r.a, r.b]);
   const cycle = findCycle(edges, fromId, toId);
   if (cycle) throw new HttpError(409, 'Phụ thuộc tạo vòng: ' + cycle);

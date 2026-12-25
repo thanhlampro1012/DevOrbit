@@ -198,8 +198,7 @@ export async function openDraft() {
     showSec('publish'); $('#comparePanel').scrollIntoView({ block: 'nearest' });
   }));
   $('#renameDraft').addEventListener('click', () => act(async () => {
-    const cur = await req('GET', '/drafts/' + editing.id);
-    const r = await req('POST', `/drafts/${editing.id}/rename`, { slug: $('#newSlug').value.trim() }, { ifMatch: cur.revision });
+    const r = await req('POST', `/drafts/${editing.id}/rename`, { slug: $('#newSlug').value.trim() }, { ifMatch: editing.rev });
     flash('Đã đổi slug thành ' + r.slug + ' — duyệt lại để áp dụng'); render();
   }));
   const utm = () => { const p = { source: $('#uSource').value.trim(), medium: $('#uMedium').value.trim(), campaign: $('#uCampaign').value.trim() }; return p.source || p.medium || p.campaign ? p : null; };
@@ -314,7 +313,10 @@ function syncBuilders() {
   clBox.innerHTML = cls.length ? cls.map((x, i) => clRowHtml(x, i)).join('') : '<p class="note">Chưa có dòng thay đổi nào. Bấm "+ Thêm dòng" hoặc "Kéo release từ GitHub".</p>';
   const faqs = parseFaq($('#eFaq').value);
   faqBox.innerHTML = faqs.length ? faqs.map((x, i) => faqRowHtml(x, i)).join('') : '<p class="note">Chưa có câu hỏi nào.</p>';
-  const dls = linesOf('eDownloads').map(l => { const [os = 'windows', arch = 'x64', ver = '', ch = 'stable', url = '', sha = ''] = l.split(',').map(s => s.trim()); return { os, arch, ver, ch, url, sha }; });
+  const dls = linesOf('eDownloads').map(l => {
+    const [os, arch, ver = '', ch, url = '', sha = ''] = l.split(',').map(s => s.trim());
+    return { os: os || 'windows', arch: arch || 'x64', ver, ch: ch || 'stable', url, sha };
+  });
   dlBox.innerHTML = dls.length ? dls.map((x, i) => dlRowHtml(x, i)).join('') : '<p class="note">Chưa có bản tải chi tiết nào.</p>';
 }
 const clRowHtml = (x, i) => `<div class="row-item cl-row" data-row>
@@ -347,8 +349,9 @@ function bindRowBuilders(onEdit) {
   };
   const flushFaq = () => {
     $('#eFaq').value = $$('#faqRows [data-row]').map(r => {
-      const q = $('[data-k=q]', r).value.trim(), a = $('[data-k=a]', r).value.trim();
-      return (q || a) ? `${q}\n${a}` : '';
+      const q = $('[data-k=q]', r).value.replace(/\r?\n+/g, ' ').trim();
+      const a = $('[data-k=a]', r).value.replace(/\r?\n\s*\r?\n+/g, '\n').trim();
+      return (q && a) ? `${q}\n${a}` : q ? `${q}\n` : '';
     }).filter(Boolean).join('\n\n');
     onEdit();
   };
@@ -470,7 +473,7 @@ export const editorFields = () => $$('#editor [data-f]');
 export function backupEditor() {
   if (!editing) return;
   const v = {}; for (const x of editorFields()) v[x.id] = x.type === 'checkbox' ? x.checked : x.value;
-  localStorage.setItem(BACKUP + editing.id, JSON.stringify({ at: new Date().toISOString(), rev: editing.rev, v }));
+  try { localStorage.setItem(BACKUP + editing.id, JSON.stringify({ at: new Date().toISOString(), rev: editing.rev, v })); } catch {}
 }
 export function offerRestore(d) {
   $('#restoreBar')?.remove();
@@ -554,6 +557,7 @@ export async function renderLinks() {
   const id = editing.id, box = $('#linkPanel');
   let data;
   try { data = await req('GET', `/drafts/${id}/links`); } catch (e) { box.innerHTML = failHtml(e.message); $('[data-retry]', box).onclick = renderLinks; return; }
+  if (!editing || editing.id !== id || !box.isConnected) return;
   const label = { ok: 'ok', broken: 'hỏng', revoked: 'đã thu hồi', unchecked: 'chờ kiểm' };
   box.innerHTML = `<p class="note">Bộ kiểm: ${esc(data.checker.name)}${data.checker.verified ? '' : ' · chưa xác minh trên mạng thật'}</p>
     ${data.links.length ? `<ul class="plain">${data.links.map(l => `<li><span class="pill">${esc(l.kind)}</span>
@@ -564,12 +568,15 @@ export async function renderLinks() {
     <button type="button" id="checkLinks">Kiểm tra link ngay</button>`;
   box.onclick = e => {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b || b.disabled) return;
+    b.disabled = true;
     act(async () => {
-      if (b.dataset.revoke) await req('POST', `/drafts/${id}/links/revoke`, { url: b.dataset.revoke });
-      else if (b.dataset.unrevoke) await req('POST', `/drafts/${id}/links/restore`, { url: b.dataset.unrevoke });
-      else if (b.id === 'checkLinks') await req('POST', `/drafts/${id}/check-links`, {});
-      renderLinks();
+      try {
+        if (b.dataset.revoke) await req('POST', `/drafts/${id}/links/revoke`, { url: b.dataset.revoke });
+        else if (b.dataset.unrevoke) await req('POST', `/drafts/${id}/links/restore`, { url: b.dataset.unrevoke });
+        else if (b.id === 'checkLinks') await req('POST', `/drafts/${id}/check-links`, {});
+        await renderLinks();
+      } finally { if (b.isConnected) b.disabled = false; }
     });
   };
 }

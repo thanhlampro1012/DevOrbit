@@ -6,7 +6,7 @@ import {
   projectPublic, safeMarkdown, scanSecrets, releaseGate, normalize
 } from '../packages/domain/rules.js';
 import { migrate, migrations } from '../packages/domain/schema.js';
-import { createMockGitHubAdapter } from '../packages/domain/adapters.js';
+import { createMockGitHubAdapter, issueToItem } from '../packages/domain/adapters.js';
 
 const accepted = { state: 'accepted', weight: 2, evidence: 'abc', reviewer: 'owner' };
 const leaf = (over = {}) => ({ id: 'a', weight: 3, state: 'todo', parentId: null, ...over });
@@ -40,6 +40,7 @@ test('findCycle: chặn vòng 2-3 việc, không vòng thì trả về chuỗi r
   assert.equal(findCycle([['a', 'b'], ['b', 'c']], 'c', 'a'), 'a → b → c');
   assert.equal(findCycle([['a', 'b'], ['b', 'c'], ['c', 'a']]), 'a → b → c');
   assert.equal(findCycle([['a', 'b']], 'b', 'a'), 'a → b');
+  assert.equal(findCycle([['a', 'a']]), 'a');
   assert.equal(findCycle([['a', 'b'], ['b', 'c']]), '');
   assert.equal(findCycle([]), '');
 });
@@ -50,8 +51,9 @@ test('cleanUrl: HTTPS, host đúng, không query/fragment/port/userinfo', () => 
     assert.throws(() => cleanUrl(u, ['example.org']), /Liên kết/);
 });
 
-test('videoSourceOk: YouTube 11 ký tự hoặc MP4/WebM HTTPS', () => {
+test('videoSourceOk: YouTube 11 ký tự (và idempotent youtube:<id>) hoặc MP4/WebM HTTPS', () => {
   assert.equal(videoSourceOk('abcdefghijk', ['example.org']), 'youtube:abcdefghijk');
+  assert.equal(videoSourceOk('youtube:abcdefghijk', ['example.org']), 'youtube:abcdefghijk');
   assert.equal(videoSourceOk('https://example.org/v.mp4', ['example.org']), 'https://example.org/v.mp4');
   assert.throws(() => videoSourceOk('<iframe>', ['example.org']), /Video/);
   assert.throws(() => videoSourceOk('https://example.org/v.png', ['example.org']), /Video/);
@@ -65,6 +67,7 @@ test('projectPublic: ẩn nháp/mẫu/chưa duyệt, chặn slug trùng, không 
   assert.throws(() => projectPublic([sample, sample]), /Slug/);
   assert.throws(() => projectPublic([{ ...sample, slug: '../abc' }]), /Slug/);
   assert.throws(() => projectPublic([{ ...sample, video: 'https://example.org/evil.png' }], ['example.org']), /Video/);
+  assert.throws(() => projectPublic([{ ...sample, changelog: [{ date: '2026-02-30', notes: 'Ngày không có thật' }] }]), /Ngày/);
 });
 
 test('safeMarkdown: bỏ tag HTML (mở và đóng), giữ định dạng an toàn, link ngoài host bị chặn', () => {
@@ -81,6 +84,8 @@ test('scanSecrets: phát hiện chuỗi mồi, không dính chuỗi bình thư�
   assert.ok(scanSecrets('-----BEGIN RSA PRIVATE KEY-----').includes('private_key'));
   assert.ok(scanSecrets('INTERNAL-ONLY fixture').includes('fixture_marker'));
   assert.ok(scanSecrets('ghp_' + 'a'.repeat(20)).includes('github_token'));
+  assert.ok(scanSecrets('github_pat_' + 'A'.repeat(22) + '_' + 'B'.repeat(59)).includes('github_token'));
+  assert.ok(scanSecrets('sk-proj-' + 'x'.repeat(24)).includes('openai_key'));
   assert.ok(scanSecrets('const secret = "abcdefghijklmnopqrstuvwxyz"').includes('secret_field'));
   assert.deepEqual(scanSecrets('Một câu bình thường về dự án'), []);
 });
@@ -121,4 +126,6 @@ test('adapter mock: trả item theo repo, cursor tăng, stale giảm dần; repo
   assert.equal(r2.stale, false);
   assert.ok(a.repos().length === 3);
   await assert.rejects(a.syncRepo('gh:owner/khong-ton-tai'), /không tồn tại/);
+  const mapped = issueToItem(1)({ number: 7, title: 'Fix', state: 'open', labels: ['weight:99'] });
+  assert.equal(mapped.weight, 13);
 });

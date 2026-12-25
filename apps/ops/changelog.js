@@ -4,7 +4,9 @@
 // - Commit mới hơn mục changelog gần nhất chỉ được LIỆT KÊ làm gợi ý (lời commit là ngôn ngữ kỹ thuật, không tự đăng).
 // - Nội dung release/commit là dữ liệu không tin cậy: chỉ lấy chữ thuần, bỏ markdown/ký tự điều khiển, cắt độ dài.
 import { DatabaseSync } from 'node:sqlite';
+import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { OpsError } from './ops.js';
 
 const MAX_ENTRIES = 10;
 const AUTO_LINE = /^\s*(?:#+\s*)?(?:\*\*)?\s*(?:full changelog|what's changed|new contributors)\b|\bby @[\w-]+ in https?:\/\//i;
@@ -57,10 +59,14 @@ export function mergeChangelog(existing = [], entries = []) {
   return { changelog: all.slice(0, MAX_ENTRIES), added };
 }
 
-export function githubClient({ token = '', fetchImpl = fetch } = {}) {
+export function githubClient({ token = '', fetchImpl = fetch, timeoutMs = 15000 } = {}) {
   const get = async path => {
-    const r = await fetchImpl('https://api.github.com' + path, { headers: {
-      accept: 'application/vnd.github+json', 'user-agent': 'devorbit-changelog', ...(token ? { authorization: 'Bearer ' + token } : {}) } });
+    const r = await fetchImpl('https://api.github.com' + path, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: {
+        accept: 'application/vnd.github+json', 'user-agent': 'devorbit-changelog', ...(token ? { authorization: 'Bearer ' + token } : {})
+      }
+    });
     if (r.status === 404) return [];
     if (r.status >= 400) throw new Error(`GitHub ${r.status} khi đọc ${path.split('?')[0]}`);
     return r.json();
@@ -79,9 +85,10 @@ export async function planChangelog({ drafts, gh }) {
     if (!repo) continue;
     const entries = (await gh.releases(repo)).map(releaseEntry).filter(Boolean);
     const { changelog, added } = mergeChangelog(d.content.changelog || [], entries);
-    const latest = changelog.map(c => c.date).filter(Boolean).sort().at(-1) || '';
+    const latest = changelog.map(c => c.date).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || '')).sort().at(-1) || '';
+    const latestMs = latest ? Date.parse(latest + 'T00:00:00Z') : NaN;
     // Gợi ý: commit sau ngày của mục mới nhất (bỏ merge), để chủ tự viết ghi chú cho bản web không đánh số phiên bản.
-    const since = latest ? new Date(Date.parse(latest + 'T00:00:00Z') + 86400000).toISOString() : '';
+    const since = Number.isFinite(latestMs) ? new Date(latestMs + 86400000).toISOString() : '';
     const commits = (await gh.commits(repo, since))
       .map(c => ({ date: String(c.commit?.author?.date || '').slice(0, 10), msg: plainText(String(c.commit?.message || '').split('\n')[0], 120) }))
       .filter(c => c.msg && !/^merge\b/i.test(c.msg));
@@ -93,18 +100,21 @@ export async function planChangelog({ drafts, gh }) {
 // Chạy trên DB: --apply mới ghi (bản nháp + revision + nhật ký kiểm toán). Không bao giờ tự duyệt.
 // Pha 6: bỏ hardcode slug — mọi bản nháp có repo nguồn GitHub đều được xét; muốn bỏ qua thì truyền skip (--skip a,b).
 export async function syncChangelog({ dbFile, gh, apply = false, skip = [] }) {
-  const db = new DatabaseSync(dbFile);
+  if (!dbFile || !existsSync(dbFile)) throw new OpsError('Không thấy DB: ' + dbFile);
+  const db = new DatabaseSync(dbFile, { readOnly: !apply });
   try {
+    if (apply) db.exec('PRAGMA busy_timeout = 5000');
     const skipSet = new Set(skip.map(x => String(x).trim()).filter(Boolean));
-    const rows = db.prepare('SELECT owner_id, id, slug, content FROM product_draft ORDER BY slug').all().filter(r => !skipSet.has(r.slug));
-    const drafts = rows.map(r => ({ id: r.id, slug: r.slug, owner: r.owner_id, content: JSON.parse(r.content) }));
+    const rows = db.prepare('SELECT owner_id, id, slug, revision, content FROM product_draft ORDER BY slug').all().filter(r => !skipSet.has(r.slug));
+    const drafts = rows.map(r => ({ id: r.id, slug: r.slug, owner: r.owner_id, revision: r.revision, content: JSON.parse(r.content) }));
     const plan = await planChangelog({ drafts, gh });
     if (apply) {
       const now = new Date().toISOString();
       for (const p of plan.filter(x => x.added.length)) {
         const d = drafts.find(x => x.id === p.id);
-        db.prepare('UPDATE product_draft SET content = ?, revision = revision + 1, updated_at = ? WHERE id = ?')
-          .run(JSON.stringify({ ...d.content, changelog: p.changelog }), now, p.id);
+        const upd = db.prepare('UPDATE product_draft SET content = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?')
+          .run(JSON.stringify({ ...d.content, changelog: p.changelog }), now, p.id, d.revision);
+        if (!upd.changes) continue; // bản nháp vừa bị chỉnh sửa song song — không ghi đè
         db.prepare('INSERT INTO audit_event(owner_id,id,actor,action,subject,at,detail) VALUES (?,?,?,?,?,?,?)')
           .run(d.owner, 'ae-' + randomBytes(5).toString('hex'), 'ops:changelog', 'draft.changelog-sync', p.id, now, p.added.map(a => a.version).join(', '));
       }

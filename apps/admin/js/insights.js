@@ -1,5 +1,5 @@
 // DevOrbit · Admin · tab Thống kê (Q15)
-import { $, $$, api, esc, emptyHtml, req, view, writeHash, render } from './core.js';
+import { $, $$, api, esc, emptyHtml, req, flash, view, writeHash, render } from './core.js';
 
 // ==================== THỐNG KÊ (Q15) ====================
 // Biểu đồ xu hướng SVG thuần (0 thư viện): đường + vùng toàn chiều ngang cho lượt xem và lượt nhấp demo/tải theo ngày.
@@ -49,9 +49,20 @@ function svgTrend(days) {
   </svg>`;
 }
 export async function renderInsights(el) {
+  if (view.insFrom && view.insTo && view.insFrom > view.insTo) { view.insFrom = ''; view.insTo = ''; writeHash(true); }
   const p = new URLSearchParams();
-  for (const [k, v] of [['from', view.from], ['to', view.to], ['slug', view.slug], ['campaign', view.camp]]) if (v) p.set(k, v);
-  const [q, drafts] = await Promise.all([req('GET', '/insights?' + p), api.drafts ? Promise.resolve(api.drafts) : req('GET', '/drafts').catch(() => [])]);
+  for (const [k, v] of [['from', view.insFrom], ['to', view.insTo], ['slug', view.slug], ['campaign', view.camp]]) if (v) p.set(k, v);
+  let q, drafts;
+  try {
+    [q, drafts] = await Promise.all([req('GET', '/insights?' + p), api.drafts ? Promise.resolve(api.drafts) : req('GET', '/drafts').catch(() => [])]);
+  } catch (e) {
+    if (e.status === 422 && (view.insFrom || view.insTo)) {
+      view.insFrom = ''; view.insTo = ''; writeHash(true);
+      flash('Khoảng ngày không hợp lệ — đã đặt về mặc định', false);
+      return renderInsights(el);
+    }
+    throw e;
+  }
   const slugs = [...new Set(drafts.map(d => d.slug))];
   const t = q.totals, cols = ['page_view', 'demo_click', 'download_click', 'video_start', 'source_click', 'share'];
   const table = (title, key, rows) => rows.length ? `<section class="card"><h2>${title}</h2><div class="table-wrap"><table><thead><tr><th scope="col">${key}</th>${cols.map(c => `<th scope="col">${c}</th>`).join('')}<th scope="col">CTR</th></tr></thead>
@@ -80,7 +91,9 @@ export async function renderInsights(el) {
   $$('.bar-fill[data-w]', el).forEach(b => { b.style.width = b.dataset.w + '%'; }); // CSSOM — không vi phạm CSP style-src
   $('#iForm').addEventListener('submit', e => {
     e.preventDefault();
-    view.from = $('#iFrom').value; view.to = $('#iTo').value; view.slug = $('#iSlug').value; view.camp = $('#iCamp').value.trim();
+    const from = $('#iFrom').value, to = $('#iTo').value;
+    if (from && to && from > to) return flash('Từ ngày phải nhỏ hơn hoặc bằng Đến ngày', false);
+    view.insFrom = from; view.insTo = to; view.slug = $('#iSlug').value; view.camp = $('#iCamp').value.trim();
     writeHash(); render();
   });
 }

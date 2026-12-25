@@ -1,4 +1,12 @@
-# DevOrbit · HANDOFF (cập nhật 23/12/2026)
+# DevOrbit · HANDOFF (cập nhật 25/12/2026)
+
+## Newsfeed Nhật ký, rà soát sâu toàn dự án, tinh chỉnh UI & đủ 27/27 bản thử ngày 25/12/2026 (đã đăng)
+
+- **Đã đăng** [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/): `site-2026-12-25T05-47-06-745Z-1f4166` (`758` tệp, duyệt dưới tên `Phạm Thành Lâm` theo yêu cầu chủ dự án), nhánh `gh-pages` `f8bcce5`, giữ nguyên `.local/devorbit.db` (không sửa 9 sản phẩm đã trả về bản cũ; bản sao lưu `devorbit-2026-12-25T05-47-02-238Z-e1f437.db`).
+- **Newsfeed trang Nhật ký (`/changelog/` & `/en/changelog/`):** bổ sung khu "Hôm nay / Tuần này / Gần đây có gì mới?" hiển thị 1–3 sản phẩm mới cập nhật kèm tính năng mới, lọc mốc giờ UTC+7, chuyển trang mượt, chạy tốt cả khi tắt JS.
+- **Rà soát sâu & sửa lỗi toàn bộ repo:** bảo mật & domain (`Map` chặn prototype pollution trong analytics/promo, mở rộng `scanSecrets`, `findCycle`/`isoDate`/link-checker streaming), API/Sync/Release Gate (gộp toàn bộ check-run `latestSha`, dọn `link_state`, CSP video host, `LIVE_RUNNERS`), Ops CLI/scripts (chặn cờ thiếu giá trị, `inside()`, `switchLive()`, `rollback()`, `publishPages()`), Admin Workbench (tách khoảng ngày Insights/Activity, chống CSV formula injection, `If-Match`, `logout()` sạch).
+- **Tinh chỉnh giao diện & đủ 27/27 bản thử `#sample`/Labs:** sửa tràn mép phải chú thích quỹ đạo Hero trên `1280px`, tăng độ tương phản navbar Dark Mode, gom nút lẻ `Chọn giúp mình` và dải 5 nút Nhật ký về 1 hàng, đưa nhãn thẻ 3 cột lên góc ảnh bìa để thanh nút giữ 1 hàng, thu gọn mặc định 10 thẻ Bento trang chủ kèm nút xem đủ 25 thẻ, và bổ sung 10 khung bấm thử `#sample` song ngữ VI/EN cho 10 sản phẩm mới (`celestia-lab`, `inkalive`, `tiem-an-dem-hem-nho`, `sense`, 6 game Roblox 09–14).
+- **Kiểm thử:** `npm.cmd run ci` đạt (`91` tệp lint, quét bí mật sạch `749` tệp, `variants OK`, `395/395` unit test, `1.060/1.060` Playwright), `smoke --check-external` đạt `1.536/1.536` (`0` link hỏng), `portfolio_check.py` trên gói Pages đạt toàn bộ và xác nhận đủ `20/20` trang VI/EN cho 10 `#sample` mới.
 
 ## Trả 9 sản phẩm về bản cũ ngày 23/12/2026 (đã đăng)
 

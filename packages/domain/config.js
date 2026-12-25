@@ -117,10 +117,11 @@ export function loadConfig(env = process.env) {
     // Chế độ demo có đăng nhập mock => tuyệt đối không mở ra ngoài máy.
     if (bind !== '127.0.0.1' && bind !== 'localhost') errors.push('APP_MODE=local chỉ bind loopback (127.0.0.1)');
     if (errors.length) fail();
+    const normOrigin = o => { try { return new URL(o).origin; } catch { return String(o || '').replace(/\/+$/, ''); } };
     return {
       mode, port, bind, demo: true,
       publicBaseUrl: env.PUBLIC_BASE_URL || `http://127.0.0.1:${port}`,
-      adminOrigin: env.ADMIN_ORIGIN || `http://127.0.0.1:${port}`,
+      adminOrigin: normOrigin(env.ADMIN_ORIGIN || `http://127.0.0.1:${port}`),
       dbFile: env.DB_FILE || DEFAULT_DB(),
       ...optional(env),
       demoLabel: 'Bản mẫu cục bộ · Dữ liệu giả lập · Chưa kết nối GitHub'
@@ -145,7 +146,7 @@ export function loadConfig(env = process.env) {
     if (errors.length) fail();
     return {
       mode, port, bind: env.BIND_HOST || '0.0.0.0', demo: false,
-      publicBaseUrl: env.PUBLIC_BASE_URL, adminOrigin: env.ADMIN_ORIGIN,
+      publicBaseUrl: env.PUBLIC_BASE_URL, adminOrigin: new URL(env.ADMIN_ORIGIN).origin,
       dbFile: env.DB_FILE || DEFAULT_DB(),
       ownerUid: env.OWNER_UID,
       githubDisabled,

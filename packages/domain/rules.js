@@ -37,7 +37,10 @@ export function findCycle(edges, fromId, toId) {
     if (a === b) return a;
     (next.get(a) ?? next.set(a, []).get(a)).push(b);
   };
-  for (const [a, b] of edges) addEdge(a, b);
+  for (const [a, b] of edges) {
+    const self = addEdge(a, b);
+    if (self) return self;
+  }
   if (fromId != null && toId != null) {
     if (fromId === toId) return fromId;
     addEdge(fromId, toId);
@@ -79,6 +82,7 @@ export function cleanUrl(value, hosts) {
 
 export function videoSourceOk(value, hosts) {
   if (!value) return '';
+  if (/^youtube:[A-Za-z0-9_-]{11}$/.test(value)) return value;
   if (/^[A-Za-z0-9_-]{11}$/.test(value)) return 'youtube:' + value;
   let u;
   try { u = new URL(value); } catch { throw Error('Video chỉ nhận ID YouTube hoặc MP4/WebM HTTPS hợp lệ'); }
@@ -179,6 +183,9 @@ function oneOf(v, list, dflt) {
 function isoDate(v) {
   if (!v) return '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw Error('Ngày phải dạng YYYY-MM-DD');
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== v) throw Error('Ngày không tồn tại: ' + v);
   return v;
 }
 // Một bản tải: URL HTTPS trên host được duyệt (cleanUrl đã chặn query => không token/link hết hạn).
@@ -251,8 +258,8 @@ export function safeMarkdown(text, { hosts = [] } = {}) {
 const SECRET_PATTERNS = [
   ['private_key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ['google_api_key', /AIza[0-9A-Za-z_-]{35}/],
-  ['github_token', /\b(ghp_|gho_|ghs_|github_pat_)[A-Za-z0-9]{16,}\b/],
-  ['openai_key', /\bsk-[A-Za-z0-9]{20,}\b/],
+  ['github_token', /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,})\b/],
+  ['openai_key', /\bsk-[A-Za-z0-9_-]{20,}\b/],
   ['slack_token', /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/],
   ['secret_field', /\b(api[_-]?key|token|secret|password)\b\s*[:=]\s*["']?[A-Za-z0-9+\/_-]{16,}/i],
   ['fixture_marker', /\b(INTERNAL-ONLY|DO-NOT-SHIP)\b/],

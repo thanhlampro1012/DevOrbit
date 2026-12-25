@@ -11,13 +11,6 @@
 
 /* Sản phẩm tiếp theo + link về sản phẩm trước */
 
-/* Gợi ý phím tắt: chỉ khi có JS (phím chạy được) và có bàn phím/chuột */
-.kbd { display:none; }
-@media (hover:hover) and (pointer:fine) {
-  html.kbd-js .kbd { display:inline-grid; place-items:center; min-width:1.6em; height:1.6em; margin-left:6px; padding:0 .35em; border-radius:6px;
-    border:1px solid var(--glass-edge); background:rgba(255,255,255,.06); color:var(--fg-strong); font:600 .8rem/1 ui-monospace,SFMono-Regular,Consolas,monospace; }
-}
-
 /* Trước / tiếp theo: hai thẻ nhỏ cạnh nhau thay cho thẻ lớn trống chữ */
 .pn { display:grid; gap:12px; margin:40px 0 0; }
 @media (min-width:640px) { .pn { grid-template-columns:1fr 1fr; } .pn-next { grid-column:2; text-align:right; flex-direction:row-reverse; } }
@@ -328,7 +321,7 @@ p.smartscreen small { display:block; font-size:.92rem; line-height:1.55; color:v
 .lightbox figure img { cursor:zoom-in; }
 .lightbox.zoomed figure { overflow:auto; overscroll-behavior:contain; justify-content:flex-start; align-items:flex-start; }
 .lightbox.zoomed figure img { flex:none; cursor:zoom-out; max-height:none; max-width:none; width:auto; height:auto; margin:auto; }
-@media (forced-colors: active), print { dialog.pub-cmd, .site-search-btn, .catalog-tools, .cl-tools, .qr-fold { display:none !important; } }
+@media print { .qr-fold { display:none !important; } }
 
 /* Launch Console: ghi rõ trạng thái ký số ngay gần nút tải */
 .lc-sign-note { display:inline-flex; align-items:center; color:var(--warn); font-weight:600; font-size:.84rem; }

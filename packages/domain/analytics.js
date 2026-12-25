@@ -23,18 +23,26 @@ export function ctr(clicks, views) {
 // Gom các dòng daily_metric {date, slug, kind, campaign, n} thành tổng theo slug, ngày, chiến dịch.
 export function summarize(rows) {
   const blank = () => Object.fromEntries(EVENT_KINDS.map(k => [k, 0]));
-  const add = (map, key, r) => { const o = (map[key] ??= blank()); o[r.kind] = (o[r.kind] || 0) + r.n; };
-  const bySlug = {}, byDay = {}, byCampaign = {};
+  const add = (map, key, r) => {
+    const k = String(key ?? '');
+    let o = map.get(k);
+    if (!o) { o = blank(); map.set(k, o); }
+    if (EVENT_KINDS.includes(r.kind)) o[r.kind] = (o[r.kind] || 0) + r.n;
+  };
+  const bySlug = new Map(), byDay = new Map(), byCampaign = new Map();
   for (const r of rows) {
     add(bySlug, r.slug, r);
     add(byDay, r.date, r);
     add(byCampaign, r.campaign || '(không có)', r);
   }
-  const withCtr = o => Object.fromEntries(Object.entries(o).map(([k, v]) => {
+  const withCtr = map => Object.fromEntries([...map.entries()].map(([k, v]) => {
     const clicks = CLICK_KINDS.reduce((s, c) => s + v[c], 0);
     return [k, { ...v, clicks, ctr: ctr(clicks, v.page_view) }];
   }));
-  const totals = rows.reduce((t, r) => { t[r.kind] = (t[r.kind] || 0) + r.n; return t; }, blank());
+  const totals = rows.reduce((t, r) => {
+    if (EVENT_KINDS.includes(r.kind)) t[r.kind] = (t[r.kind] || 0) + r.n;
+    return t;
+  }, blank());
   const totalClicks = CLICK_KINDS.reduce((s, c) => s + totals[c], 0);
   return {
     totals: { ...totals, clicks: totalClicks, ctr: ctr(totalClicks, totals.page_view) },
@@ -45,13 +53,22 @@ export function summarize(rows) {
 }
 
 // Giới hạn tốc độ trong bộ nhớ theo (slug, loại) — không cần IP. Vượt ngưỡng thì bỏ qua, không lỗi.
-export function createRateLimiter({ max = 300, windowMs = 60_000, now = () => Date.now() } = {}) {
+export function createRateLimiter({ max = 300, windowMs = 60_000, now = () => Date.now(), maxKeys = 10_000 } = {}) {
   const buckets = new Map();
+  let lastSweep = 0;
   return function allow(key) {
     const t = now();
     let b = buckets.get(key);
-    if (!b || t - b.start >= windowMs) { b = { start: t, n: 0 }; buckets.set(key, b); }
-    if (buckets.size > 5000) for (const [k, v] of buckets) if (t - v.start >= windowMs) buckets.delete(k);
+    if (!b || t - b.start >= windowMs) {
+      b = { start: t, n: 0 };
+      buckets.delete(key);
+      buckets.set(key, b);
+    }
+    if (buckets.size > 5000 && t - lastSweep >= windowMs) {
+      lastSweep = t;
+      for (const [k, v] of buckets) if (t - v.start >= windowMs) buckets.delete(k);
+    }
+    while (buckets.size > maxKeys) buckets.delete(buckets.keys().next().value);
     return ++b.n <= max;
   };
 }

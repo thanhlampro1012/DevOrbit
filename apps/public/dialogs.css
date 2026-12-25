@@ -15,6 +15,7 @@ dialog.pub-cmd::backdrop { background:rgba(12,16,22,.66); -webkit-backdrop-filte
 @media (forced-colors:active) { .pc-item.is-on a { border-color:Highlight; } }
 .pc-close { flex:none; width:44px; height:44px; display:inline-grid; place-items:center; border:0; border-radius:999px; background:none; color:var(--muted); cursor:pointer; }
 .pc-close:hover { color:var(--fg-strong); background:rgba(205,217,229,.1); }
+[data-theme="light"] .pc-close:hover { background:rgba(60,48,30,.08); }
 .pc-close svg { stroke:currentColor; }
 .pc-list { list-style:none; margin:0; padding:8px; overflow-y:auto; flex:1 1 auto; display:grid; gap:4px; }
 .pc-item a { display:flex; flex-direction:column; gap:3px; padding:10px 14px; border-radius:12px; text-decoration:none; color:var(--fg); border:1px solid transparent; }
@@ -26,7 +27,7 @@ dialog.pub-cmd::backdrop { background:rgba(12,16,22,.66); -webkit-backdrop-filte
 .pc-sum { font-size:.86rem; color:var(--muted); margin:0; }
 .pc-empty { margin:18px 14px; text-align:center; color:var(--muted); }
 .pc-foot { padding:8px 16px; border-top:1px solid var(--line); font-size:.8rem; color:var(--muted); display:flex; justify-content:space-between; }
-html:has(.preview-dialog[open], .universe[open]) { overflow:hidden; }
+html:has(.preview-dialog[open], .universe[open], dialog.pub-cmd[open]) { overflow:hidden; }
 .preview-dialog, .universe { padding:0; margin:auto; border:1px solid var(--line); color:var(--fg); background:var(--bg); overscroll-behavior:contain; }
 .preview-dialog { width:min(540px,94vw); max-height:90dvh; border-radius:22px; box-shadow:var(--glass-shadow); }
 .preview-dialog::backdrop, .universe::backdrop { background:rgba(9,15,26,.76); }
@@ -52,9 +53,9 @@ html:has(.preview-dialog[open], .universe[open]) { overflow:hidden; }
   display:grid; justify-items:center; align-items:center; gap:20px; }
 .star-map { width:min(100%,50dvh,580px); aspect-ratio:1; position:relative; isolation:isolate; }
 .star-map .planet { inset:40%; pointer-events:none; }
-.star-ring { position:absolute; inset:4%; border-radius:50%; border:1px solid var(--line); pointer-events:none; }
-.star-ring:nth-of-type(1) { inset:30%; }
-.star-ring:nth-of-type(2) { inset:17%; }
+.star-ring { position:absolute; inset:3%; border-radius:50%; border:1px solid var(--line); pointer-events:none; }
+.star-ring:nth-of-type(1) { inset:26%; }
+.star-ring:nth-of-type(2) { inset:14%; }
 .star-node { position:absolute; width:44px; height:44px; transform:translate(-50%,-50%); cursor:pointer;
   padding:0; border:0; border-radius:50%; background:transparent; pointer-events:auto; display:grid; place-items:center; }
 .star-node::after { content:""; width:16px; height:16px; border-radius:50%; background:rgb(var(--pf)); box-shadow:0 0 16px rgba(var(--pf),.65); }

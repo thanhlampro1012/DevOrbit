@@ -1,6 +1,6 @@
 /* Quỹ đạo và thẻ xem trước trên desktop */
 .orbit-key { top:calc(100% + 14px); font:600 .86rem/1.4 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif; letter-spacing:.01em;
-  color:var(--fg); padding:6px 14px; border-radius:999px; width:max-content; max-width:100%; margin:0 auto;
+  color:var(--fg); padding:6px 14px; border-radius:999px; width:max-content; max-width:min(100%, calc(100vw - 32px));
   background-color:rgba(28,33,40,.88); border:1px solid rgba(205,217,229,.16);
   transition:opacity .2s var(--ease-out); }
 .orbits.live.card-open .orbit-key { opacity:0; pointer-events:none; }

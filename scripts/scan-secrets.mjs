@@ -24,8 +24,8 @@ export function scanTexts(entries) {
     for (const [re, why] of FORBIDDEN_PATH) if (re.test(path) && !ALLOWED_ENV.test(path)) findings.push({ path, line: 0, kind: 'forbidden_path', note: why });
     if (text == null || SKIP.some(re => re.test(path))) continue;
     text.split('\n').forEach((line, i) => {
-      if (ALLOW_VALUES.some(re => re.test(line))) return;
-      for (const kind of scanSecrets(line)) findings.push({ path, line: i + 1, kind });
+      const cleaned = ALLOW_VALUES.reduce((acc, re) => acc.replace(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'), ''), line);
+      for (const kind of scanSecrets(cleaned)) findings.push({ path, line: i + 1, kind });
     });
   }
   return findings;

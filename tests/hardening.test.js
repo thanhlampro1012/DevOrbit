@@ -55,6 +55,11 @@ describe('M6.1 body & giới hạn', () => {
     const r = await api('POST', '/api/admin/drafts', { raw: JSON.stringify({ pad: 'x'.repeat(500_000) }) });
     assert.equal(r.status, 401);
   });
+  test('URL sai cú pháp trả 400 và không làm sập máy chủ', async () => {
+    const bad = await rawSend('GET', 'http://[bad', []);
+    assert.equal(bad.status, 400);
+    assert.equal((await api('GET', '/healthz')).status, 200);
+  });
   test('đăng nhập: quá 20 lần/phút từ một địa chỉ => 429', async () => {
     const codes = [];
     for (let i = 0; i < 22; i++) codes.push((await api('POST', '/api/admin/auth/login', { body: { token: 'sai-' + i } })).status);

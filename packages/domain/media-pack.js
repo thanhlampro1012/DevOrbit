@@ -75,7 +75,9 @@ export function gitMediaResolver({ repoDir, mediaBase, git = 'git', remoteRef })
       if (!m) return null;
       const j = /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)@([0-9a-f]{7,40})\/(.+)$/i.exec(url);
       if (!j || j[1].toLowerCase() !== m[1].toLowerCase() || j[2].toLowerCase() !== m[2].toLowerCase()) return null;
-      const blob = run(['show', `${j[3]}:${decodeURIComponent(j[4])}`], 'buffer');
+      let rel;
+      try { rel = decodeURIComponent(j[4]); } catch { return null; }
+      const blob = run(['show', `${j[3]}:${rel}`], 'buffer');
       return blob.status === 0 ? { commit: j[3], body: blob.stdout } : null;
     }
   };

@@ -890,4 +890,69 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
     const detWin = renderDetail({ pub: items[2], downloads: items[2].downloads, base, author: 'Tác giả', lang: 'vi' });
     assert.match(detWin, /class="lc-sign-note">Chưa ký số EV/);
   });
+
+  test('Newsfeed trang Nhật ký: chọn 1–3 sản phẩm mới nhất ưu tiên đa dạng nền tảng, hiện tính năng mới (VI/EN)', async () => {
+    const { renderChangelog } = await import('../apps/api/public-site.js');
+    const base = 'https://me.github.io/DevOrbit/';
+    const row = (slug, extra = {}) => ({ slug, name: slug, category: 'App', summary: 'Tóm tắt ' + slug, body: 'B',
+      platform: 'web', status: 'released', state: 'published', approved: true, sample: false, ...extra });
+    const items = projectPublic([
+      row('web-a', { name: 'Alpha Web', platform: 'web', features: ['Tính năng A1', 'Tính năng A2'],
+        changelog: [{ version: '2.0', date: '2026-12-23', notes: 'Sửa giao diện mới cho Web A.' }],
+        en: { name: 'Alpha Web', features: ['Feature A1', 'Feature A2'], changelog: ['Refreshed UI for Web A.'] } }),
+      row('web-b', { name: 'Beta Web', platform: 'web', features: ['Tính năng B1'],
+        changelog: [{ version: '1.5', date: '2026-12-23', notes: 'Nâng cấp tìm kiếm Web B.' }] }),
+      row('win-a', { name: 'Win Tool', platform: 'windows', features: ['Chạy offline', 'Ít RAM'],
+        changelog: [{ version: '1.1', date: '2026-12-23', notes: 'Bản sửa lỗi taskbar Windows.' }] }),
+      row('game-a', { name: 'Space Game', platform: 'game', features: ['Chặn đòn mới', 'Leo tháp'],
+        changelog: [{ version: '0.3', date: '2026-12-23', notes: 'Thêm 5 tầng tháp mới.' }] }),
+      row('old-app', { name: 'Old App', platform: 'web', features: ['Cũ'],
+        changelog: [{ version: '1.0', date: '2026-11-01', notes: 'Bản cũ.' }] })
+    ]);
+
+    const viHtml = renderChangelog({ items, author: 'Tác giả', base, lang: 'vi' });
+    assert.match(viHtml, /<section class="newsfeed"/);
+    assert.match(viHtml, /Gần đây có gì mới\?/);
+    // Chọn đúng 3 thẻ trong ngày mới nhất và ưu tiên đa dạng nền tảng (Web, Game, Windows theo tên A–Z trước khi lặp Web).
+    const cardSlugs = [...viHtml.matchAll(/<article class="nf-card[^"]*" data-slug="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(cardSlugs, ['web-a', 'game-a', 'win-a']);
+    assert.match(viHtml, /Sửa giao diện mới cho Web A\./);
+    assert.match(viHtml, /Tính năng A1/);
+    assert.match(viHtml, /Chặn đòn mới/);
+    assert.match(viHtml, /data-nf-scope="today"[\s\S]*data-nf-scope="week"[\s\S]*data-nf-scope="recent"/);
+    const feedJson = JSON.parse(viHtml.match(/id="cl-newsfeed-data">([^<]+)</)[1]);
+    assert.equal(feedJson.length, 5);
+    assert.equal(feedJson[0].features.length, 2);
+
+    const enHtml = renderChangelog({ items, author: 'Author', base, lang: 'en' });
+    assert.match(enHtml, /What’s new recently\?/);
+    assert.match(enHtml, /Refreshed UI for Web A\./);
+    assert.match(enHtml, /Feature A1/);
+    assert.match(enHtml, /New &amp; notable features/);
+
+    // Không có bản cập nhật nào => không vẽ khung newsfeed rỗng
+    const emptyHtml = renderChangelog({ items: [], author: 'Tác giả', base, lang: 'vi' });
+    assert.doesNotMatch(emptyHtml, /<section class="newsfeed"/);
+  });
+
+  test('Tinh chỉnh UI trang chủ: tách card-badges, gộp catalog-links và thu gọn mặc định 10 thẻ khi >10 dự án', async () => {
+    const { renderCatalog } = await import('../apps/api/public-site.js');
+    const { normalize } = await import('../packages/domain/rules.js');
+    const base = 'https://me.github.io/DevOrbit/';
+    const items = projectPublic(Array.from({ length: 14 }, (_, i) => ({
+      slug: `app-${i + 1}`, name: `App ${i + 1}`, category: 'Game', summary: `Tóm tắt ${i + 1}`, body: 'B',
+      platform: 'game', status: 'beta', state: 'published', approved: true, sample: false, featured: i < 2
+    })));
+    const homeVi = renderCatalog({ items, base, normalize, lang: 'vi' });
+    const homeEn = renderCatalog({ items, base, normalize, lang: 'en' });
+    const catGame = renderCatalog({ items, base, normalize, cat: 'game', lang: 'vi' });
+    assert.match(homeVi, /<ul class="grid bento" data-fold-limit="10">/);
+    assert.match(homeVi, /class="catalog-more" hidden><button type="button" class="btn ghost catalog-more-btn"/);
+    assert.match(homeVi, /data-more-tpl="Xem thêm \{n\} dự án khác/);
+    assert.match(homeEn, /data-more-tpl="Show \{n\} more projects/);
+    assert.doesNotMatch(catGame, /data-fold-limit/);
+    assert.match(homeVi, /<p class="card-badges"><span class="badge ?">Game<\/span> <span class="badge st-beta">Thử nghiệm<\/span><\/p>/);
+    assert.match(homeVi, /<p class="card-tags"><button type="button" class="quick-open"/);
+    assert.match(homeVi, /<div class="catalog-status">[\s\S]*?<div class="catalog-links" hidden><\/div><\/div>/);
+  });
 });

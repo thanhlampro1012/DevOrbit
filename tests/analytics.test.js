@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { start } from '../apps/api/server.js';
 import { isBot, localDate, ctr, summarize, createRateLimiter } from '../packages/domain/analytics.js';
+import { utmValue } from '../packages/domain/promo.js';
 import { loadConfig } from '../packages/domain/config.js';
 
 const BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 DevOrbitTestUA';
@@ -71,6 +72,17 @@ describe('M5.2 domain', () => {
     assert.equal(s.byCampaign.fb.clicks, 3);
     assert.equal(s.byCampaign['(không có)'].page_view, 4);
     assert.equal(s.totals.ctr, '75%');
+  });
+  test('summarize & utmValue: chống prototype pollution với khóa __proto__/constructor', () => {
+    const s = summarize([
+      { date: '2026-12-25', slug: '__proto__', kind: 'page_view', campaign: '__proto__', n: 5 },
+      { date: '2026-12-25', slug: 'a', kind: 'demo_click', campaign: 'constructor', n: 2 }
+    ]);
+    assert.equal(({}).page_view, undefined);
+    assert.equal(({}).clicks, undefined);
+    assert.equal(s.totals.page_view, 5);
+    assert.equal(s.totals.clicks, 2);
+    for (const bad of ['__proto__', 'constructor', 'prototype']) assert.throws(() => utmValue(bad), /utm/);
   });
   test('rate limiter: vượt trần bị chặn, cửa sổ mới mở lại', () => {
     let t = 0;

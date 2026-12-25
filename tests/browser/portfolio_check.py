@@ -362,6 +362,29 @@ def responsive_home(browser):
     assert abs(p.locator('.feature').bounding_box()['y'] - before) < 1
     p.close()
 
+    # Kiểm tra tinh chỉnh bố cục 1280px trên dữ liệu thật 27 sản phẩm: chú thích quỹ đạo, 1 hàng đáy thẻ, gập 10 thẻ & 5 nút Nhật ký.
+    p = browser.new_page(viewport={'width':1280,'height':800}, color_scheme='dark', reduced_motion='reduce')
+    p.route('**/*', serve)
+    p.goto(BASE)
+    p.wait_for_selector('.catalog-more-btn')
+    assert p.evaluate("() => { const r = document.querySelector('.orbit-key').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }")
+    assert p.locator('.grid.bento > .card:not(.dup):visible').count() == 10
+    assert p.evaluate("""() => [...document.querySelectorAll('.grid.bento > .card.b-s:not(.dup):not(.is-folded) .card-tags')].every(t => {
+      const ys = [...t.children].filter(e => getComputedStyle(e).display !== 'none').map(e => e.getBoundingClientRect().top).sort((a,b) => a - b);
+      return ys.length <= 1 || ys.at(-1) - ys[0] <= 12;
+    })""")
+    p.click('.catalog-more-btn')
+    assert p.locator('.grid.bento > .card:not(.dup):visible').count() == 25
+    p.click('.catalog-more-btn')
+    assert p.locator('.grid.bento > .card:not(.dup):visible').count() == 10
+    p.goto(BASE + 'changelog/')
+    p.wait_for_selector('.cl-head-actions')
+    assert p.evaluate("""() => {
+      const ys = [...document.querySelectorAll('.cl-head-actions > *')].map(e => e.getBoundingClientRect().top).sort((a,b) => a - b);
+      return ys.length >= 4 && ys.at(-1) - ys[0] <= 14;
+    }""")
+    p.close()
+
     p = browser.new_page(viewport={'width':390,'height':844}, device_scale_factor=3, has_touch=True)
     p.route('**/*', serve)
     p.goto(BASE)

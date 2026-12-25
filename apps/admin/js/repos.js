@@ -1,5 +1,5 @@
 // DevOrbit · Admin · tab Repo & đồng bộ (Q03 Q04)
-import { $, $$, icon, esc, when, emptyHtml, req, flash, confirmAsk, projects, dirtyProjects, view, render } from './core.js';
+import { $, $$, api, icon, esc, when, emptyHtml, req, flash, confirmAsk, projects, dirtyProjects, view, render } from './core.js';
 
 let pollTimer = 0;
 
@@ -34,7 +34,7 @@ export async function renderRepos(el) {
       ${repos.map(r => `<tr><td><b>${esc(r.name)}</b> <span class="badge">${r.is_private ? 'Riêng tư' : 'Công khai'}</span><br><span class="note mono">${esc(r.provider_repo_id)}</span></td>
         <td>${esc(pname(r.linkedProject) || '—')}</td>
         <td>${r.last_sync ? when(r.last_sync) : 'chưa đồng bộ'}${r.disconnected ? ' <span class="badge bad">ĐÃ NGẮT</span>' : ''} ${jobLine(r.lastJob)} ${dataNote(r)}</td>
-        <td class="actions"><button type="button" class="sm" data-sync="${esc(r.id)}">${icon('refresh')} Đồng bộ</button>
+        <td class="actions"><button type="button" class="sm" data-sync="${esc(r.id)}"${r.disconnected ? ' disabled' : ''}>${icon('refresh')} Đồng bộ</button>
           ${r.disconnected ? `<button type="button" class="sm primary" data-reconnect="${esc(r.id)}">Nối lại</button>`
             : `<button type="button" class="sm danger" data-disconnect="${esc(r.id)}" data-name="${esc(r.name)}">Ngắt</button>`}</td></tr>`).join('')}
       </tbody></table></div>` : emptyHtml('Chưa kết nối repo nào', 'Chọn repo ở mục "Repo có thể nhập" bên dưới.')}</section>
@@ -56,7 +56,7 @@ export async function renderRepos(el) {
       <p class="note">Ngắt kết nối: ngừng đọc, giữ dữ liệu cũ, không tự xóa hay xuất bản (Q03).</p></section>`;
   if (activeCount) {
     pollTimer = setTimeout(() => {
-      if (view.tab === 'repos' && el.isConnected) { dirtyProjects(); render(); }
+      if (api.authed && view.tab === 'repos' && el.isConnected) { dirtyProjects(); render(); }
     }, 1500);
   }
   el.onclick = async e => {

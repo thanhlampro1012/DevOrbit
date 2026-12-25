@@ -21,7 +21,8 @@ export function tokenFrom(headers = {}) {
   const bearer = String(headers.authorization || '').match(/^Bearer\s+(\S+)$/i);
   if (bearer) return { token: bearer[1], via: 'bearer' };
   const c = String(headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(SESSION_COOKIE + '='));
-  const v = c ? decodeURIComponent(c.slice(SESSION_COOKIE.length + 1)) : '';
+  let v = '';
+  if (c) { try { v = decodeURIComponent(c.slice(SESSION_COOKIE.length + 1)); } catch { v = ''; } }
   return v ? { token: v, via: 'cookie' } : { token: '', via: null };
 }
 
@@ -36,6 +37,7 @@ export function createAuthService(store, config) {
     const token = randomBytes(32).toString('base64url');
     const id = 'ses-' + randomBytes(9).toString('base64url');
     const created = nowIso(), expires = new Date(Date.now() + ttlMs).toISOString();
+    store.db.prepare('DELETE FROM session WHERE owner_id = ? AND expires_at < ?').run(o.id, created);
     store.db.prepare('INSERT INTO session(owner_id,id,token_hash,uid,name,created_at,expires_at) VALUES (?,?,?,?,?,?,?)')
       .run(o.id, id, hashToken(token), uid, name, created, expires);
     audit(store.db, o.id, uid, 'auth.login', id);
@@ -67,7 +69,8 @@ export function createAuthService(store, config) {
     try { res = await fetch(config.googleJwksUrl, { signal: AbortSignal.timeout(10000) }); }
     catch { throw new HttpError(503, 'Không tải được khóa công khai Google, thử lại sau'); }
     if (!res.ok) throw new HttpError(503, 'Không tải được khóa công khai Google, thử lại sau');
-    const body = await res.json();
+    let body;
+    try { body = await res.json(); } catch { throw new HttpError(503, 'Khóa công khai Google trả định dạng lỗi, thử lại sau'); }
     const maxAge = Number((res.headers.get('cache-control') || '').match(/max-age=(\d+)/)?.[1] || 3600);
     jwks.keys = Array.isArray(body.keys) ? body.keys : [];
     jwks.fetchedAt = Date.now(); jwks.until = Date.now() + Math.min(maxAge, 86400) * 1000;
@@ -100,7 +103,9 @@ export function createAuthService(store, config) {
       try { res = await fetch(config.googleTokenInfoUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ id_token: token }), signal: AbortSignal.timeout(10000) }); }
       catch { throw new HttpError(503, 'Không kết nối được Google để xác minh, thử lại sau'); }
       if (!res.ok) throw new HttpError(401, 'ID token không hợp lệ hoặc hết hạn');
-      return claimsOk(await res.json());
+      let info;
+      try { info = await res.json(); } catch { throw new HttpError(503, 'Phản hồi xác minh Google không hợp lệ'); }
+      return claimsOk(info);
     }
     return claimsOk(await verifyJwt(token));
   }

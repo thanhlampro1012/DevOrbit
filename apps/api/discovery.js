@@ -107,7 +107,7 @@ export function homeLinks(items, url, lang) {
   const w = words(lang);
   const links = [
     ['labs/#piewheel', 'piewheel', 'PieWheel', w('Đổi chữ bằng một cử chỉ.', 'Change text with a gesture.')],
-    ['labs/#happy-meal', 'happy-meal', 'Happy Meal', w('Chọn bữa trưa với 35.000 đ.', 'Pick lunch for 35,000 đ.')],
+    ['labs/#happy-meal', 'happy-meal', 'Happy Meal', w('Chọn bữa trưa với 35.000 ₫.', 'Pick lunch for 35,000 ₫.')],
     ['labs/#studyos', 'studyos', 'StudyOS', w('Ôn 5 từ tuần này với StudyOS', 'Practice this week’s five words with StudyOS')],
     ['labs/#signal', '', w('Bắt tín hiệu','Catch the signal'), w('Thử tốc độ phản xạ.', 'Test your reaction speed.')]
   ].filter(([,id]) => !id || items.some(p => p.slug === id)).slice(0, 3);

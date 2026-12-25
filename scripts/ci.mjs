@@ -61,8 +61,10 @@ ok = await step('media variants --check', () => {
 }) && ok;
 ok = await step('unit + integration (node --test)', () => {
   const p = run(process.execPath, ['--test', 'tests/*.test.js']); // glob: Node 24 không nhận thư mục
-  const m = (k) => (p.stdout.match(new RegExp('ℹ ' + k + ' (\\d+)')) || [])[1];
-  return { status: p.status === 0 ? 'pass' : 'fail', detail: `${m('pass')}/${m('tests')} đạt` };
+  const outText = p.stdout || '';
+  const m = (k) => (outText.match(new RegExp('ℹ ' + k + ' (\\d+)')) || [])[1];
+  const pass = m('pass'), total = m('tests');
+  return { status: p.status === 0 ? 'pass' : 'fail', detail: pass && total ? `${pass}/${total} đạt` : (p.stderr || outText).trim().split('\n').pop() || 'lỗi chạy test' };
 }) && ok;
 ok = await step('browser (Playwright)', () => {
   if (noBrowser) return { status: 'skip', detail: '--no-browser' };
@@ -79,8 +81,9 @@ ok = await step('build artifact', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'devorbit-ci-'));
   const dbFile = join(dir, 'ci.db');
   const env = { APP_MODE: 'test', PUBLIC_BASE_URL: 'https://example.invalid/DevOrbit/', ALLOWED_DOWNLOAD_HOSTS: 'dl.example.org' };
+  let s = null;
   try {
-    const s = await start({ env: { ...env, PORT: '0' }, dbFile, seed: true });
+    s = await start({ env: { ...env, PORT: '0' }, dbFile, seed: true });
     const base = 'http://127.0.0.1:' + s.server.address().port;
     const call = async (m, p, body, h = {}) => (await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: body && JSON.stringify(body) })).json();
     const token = (await call('POST', '/api/admin/auth/login', { token: 'devorbit-owner-token' })).sessionId;
@@ -88,10 +91,13 @@ ok = await step('build artifact', async () => {
     const { id } = await call('POST', '/api/admin/drafts', { slug: 'mau-ci', content: { name: 'Mẫu CI', summary: 'Sản phẩm mẫu cho pipeline', platform: 'web', demo: 'https://dl.example.org/app' } }, A);
     const rev = (await call('GET', '/api/admin/drafts/' + id, undefined, A)).revision;
     await call('POST', `/api/admin/drafts/${id}/approve`, {}, { ...A, 'if-match': String(rev) });
-    await s.close();
+    await s.close(); s = null;
     art = buildArtifact({ dbFile, env, outDir: join(out, 'artifacts') });
     return { status: 'pass', detail: art.id };
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    if (s) { try { await s.close(); } catch {} }
+    rmSync(dir, { recursive: true, force: true });
+  }
 }) && ok;
 ok = await step('quét artifact (checksum + bí mật/mồi + source map + preview)', () => {
   if (!art) return { status: 'fail', detail: 'không có artifact' };

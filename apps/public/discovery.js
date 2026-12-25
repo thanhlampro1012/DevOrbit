@@ -215,6 +215,12 @@
     clearTimeout(noticeTimer);
     notice.hidden = true;
   }
+  function armNoticeHide(ms) {
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { if (!notice.matches(':focus-within, :hover')) hideNotice(); }, ms);
+  }
+  notice.addEventListener('pointerleave', () => { if (!notice.hidden) armNoticeHide(3500); });
+  notice.addEventListener('focusout', () => { if (!notice.hidden) armNoticeHide(3500); });
   function announceSave(p, removing) {
     hideNotice();
     const source = document.activeElement;
@@ -230,7 +236,7 @@
     noticeText.textContent = durable
       ? (removing ? w('Đã bỏ lưu ', 'Removed ') : w('Đã lưu trên máy này · ', 'Saved on this device · ')) + p.n
       : w('Thay đổi chỉ có hiệu lực trong trang này.', 'Storage is unavailable. This change is temporary.');
-    noticeTimer = setTimeout(() => { if (!notice.matches(':focus-within, :hover')) hideNotice(); }, 8000);
+    armNoticeHide(8000);
   }
   function unread() {
     const read = new Set(state.read);
@@ -376,25 +382,29 @@
   const picks = one('.cl-page .release-picks');
   const originalPicks = picks && Array.from(picks.childNodes);
   function updatePicks(news) {
-    if (!picks || (!news.length && picks.firstChild === originalPicks[0])) return;
+    const origFirst = originalPicks?.[0] || null;
+    if (!picks || (!news.length && picks.firstChild === origFirst)) return;
     const shown = new Set(), rows = make('ul');
     const links = new Map(all('.cl-name').map(a => [a.href, a]));
     for (const { p, i, label } of news) {
       if (shown.has(p.id)) continue;
       const release = links.get(p.u + '#release-' + i);
-      const action = release?.closest('.cl-body').querySelector('.cl-try');
-      if (!action) continue;
+      const action = release?.closest('.cl-body')?.querySelector('.cl-try');
+      const href = action?.href || release?.href;
+      if (!href) continue;
       shown.add(p.id);
       const row = make('li'), link = make('a');
-      link.href = action.href;
-      link.append(make('strong', '', p.n), make('small', '', label), make('span', '', action.textContent));
+      link.href = href;
+      link.append(make('strong', '', p.n), make('small', '', label), make('span', '', action ? action.textContent : w('Xem bản cập nhật →', 'View release notes →')));
       row.append(link); rows.append(row);
       if (shown.size === 3) break;
     }
     if (!shown.size) {
-      if (picks.firstChild !== originalPicks[0]) picks.replaceChildren(...originalPicks);
+      if (picks.firstChild !== origFirst) picks.replaceChildren(...originalPicks);
+      if (picks.dataset.dynamic === '1') picks.hidden = true;
       return;
     }
+    picks.hidden = false;
     picks.replaceChildren(make('h2', '', w('Có gì mới với dự án của bạn?', 'What’s new in your saved projects?')), rows,
       button(w('Xem tin mới', 'View updates') + ' →', () => openLibrary('new'), 'news-open'));
   }

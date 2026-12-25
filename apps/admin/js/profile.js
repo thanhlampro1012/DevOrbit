@@ -139,7 +139,8 @@ export async function renderProfile(el) {
         const list = $('[data-uitems]', g);
         const cnt = $$('[data-uitem]', list).length;
         if (cnt >= 10) return flash('Mỗi nhóm tối đa 10 mục', false);
-        list.insertAdjacentHTML('beforeend', usesItemHtml({ name: '', note: '' }, 0, cnt));
+        const grpIdx = Math.max(0, $$('[data-ugroup]', box).indexOf(g));
+        list.insertAdjacentHTML('beforeend', usesItemHtml({ name: '', note: '' }, grpIdx, cnt));
         list.lastElementChild?.querySelector('input')?.focus();
         return;
       }

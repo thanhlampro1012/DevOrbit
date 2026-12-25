@@ -31,14 +31,36 @@ import {
 import { syncChangelog, githubClient } from './changelog.js';
 
 const [cmd, ...rest] = process.argv.slice(2);
+const BOOL_FLAGS = new Set(['dry-run', 'include-safety', 'strict', 'push', 'check-external', 'apply']);
 const opt = {};
-for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) opt[rest[i].slice(2)] = rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[++i] : true;
+const cliEnv = { APP_MODE: process.env.APP_MODE || 'local', ...process.env };
+const gitOrigin = async () => {
+  const { spawnSync } = await import('node:child_process');
+  const p = spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' });
+  return p.status === 0 ? String(p.stdout || '').trim() || null : null;
+};
 const defaultDb = () => process.env.DB_FILE || loadConfig({ APP_MODE: 'local' }).dbFile;
 const db = () => opt.db || defaultDb();
 const out = () => opt.out || 'backups';
 const print = x => console.log(JSON.stringify(x, null, 1));
 
 try {
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i];
+    if (!arg.startsWith('--')) continue;
+    const eq = arg.indexOf('=');
+    if (eq > 2) {
+      const k = arg.slice(2, eq), v = arg.slice(eq + 1);
+      if (!BOOL_FLAGS.has(k) && !v) throw new OpsError('Thiếu giá trị cho --' + k);
+      opt[k] = BOOL_FLAGS.has(k) ? v !== 'false' && v !== '0' : v;
+      continue;
+    }
+    const k = arg.slice(2);
+    if (BOOL_FLAGS.has(k)) { opt[k] = true; continue; }
+    if (i + 1 >= rest.length || rest[i + 1].startsWith('--')) throw new OpsError('Thiếu giá trị cho --' + k);
+    opt[k] = rest[++i];
+  }
+  const reqStr = (k, label) => { if (!opt[k] || typeof opt[k] !== 'string') throw new OpsError(`Cần --${k} (${label})`); return opt[k]; };
   switch (cmd) {
     case 'backup': {
       const r = await backupDb({ dbFile: db(), outDir: out(), label: opt.label || 'manual' });
@@ -48,7 +70,7 @@ try {
       break;
     }
     case 'prune': print(pruneBackups({ outDir: out(), keep: opt.keep === undefined ? 20 : Number(opt.keep), includeSafety: opt['include-safety'] === true, dryRun: opt['dry-run'] === true })); break;
-    case 'backup-copy': print(backupCopy({ outDir: out(), dest: opt.dest, file: opt.file === true ? undefined : opt.file })); break;
+    case 'backup-copy': print(backupCopy({ outDir: out(), dest: opt.dest, file: opt.file })); break;
     case 'status': {
       const h = opsStatus({ dbFile: db(), backupDir: out(), stagingDir: opt.target || 'dist/staging' });
       print(h);
@@ -59,9 +81,9 @@ try {
     }
     case 'release': {
       if (opt.push !== undefined) { console.error('Từ chối: release không bao giờ đẩy lên Internet. Sau khi xem lại, chạy: npm run pages -- --push'); process.exitCode = 1; break; }
-      let remote = opt.remote && opt.remote !== true ? opt.remote : null;
-      if (!remote && !opt.base) { const { spawnSync } = await import('node:child_process'); remote = spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout.trim() || null; }
-      const r = await release({ dbFile: db(), by: opt.by, env: process.env, backupDir: out(), target: opt.target, remote, expectBase: opt.base,
+      let remote = opt.remote || null;
+      if (!remote && !opt.base) remote = await gitOrigin();
+      const r = await release({ dbFile: db(), by: opt.by, env: cliEnv, backupDir: out(), target: opt.target, remote, expectBase: opt.base,
         artifactsDir: opt.artifacts || 'dist/artifacts', pagesDir: opt['pages-out'] || 'dist/pages' });
       print(r);
       for (const st of r.steps) console.error((st.ok ? '✔ ' : '✖ ') + st.step + (st.ok ? '' : ': ' + st.error) + ' (' + st.ms + ' ms)');
@@ -69,36 +91,36 @@ try {
       if (!r.ok) process.exitCode = 1;
       break;
     }
-    case 'verify': print(verifyBackup(opt.file)); break;
+    case 'verify': print(verifyBackup(reqStr('file', 'tệp backup .db'))); break;
     case 'list': {
       print(listBackups(out()).map(b => ({ file: b.file, createdAt: b.createdAt, label: b.label, schema: b.schema, counts: b.counts })));
       const w = backupAgeWarning(out()); if (w) console.error('CẢNH BÁO: ' + w);
       break;
     }
-    case 'restore': print(await restoreDb({ backupFile: opt.file, dbFile: db(), backupDir: opt.out })); break;
+    case 'restore': print(await restoreDb({ backupFile: reqStr('file', 'tệp backup .db'), dbFile: db(), backupDir: opt.out })); break;
     case 'migrate': print(await migrateDb({ dbFile: db(), to: opt.to === undefined ? undefined : Number(opt.to), backupDir: out() })); break;
-    case 'artifact': print(buildArtifact({ dbFile: db(), env: process.env, outDir: opt.out || 'dist/artifacts' })); break;
-    case 'approve': print(approveArtifact(opt.dir, opt.by)); break;
-    case 'deploy': print(deployArtifact({ dir: opt.dir, target: opt.target, dbFile: db() })); break;
+    case 'artifact': print(buildArtifact({ dbFile: db(), env: cliEnv, outDir: opt.out || 'dist/artifacts' })); break;
+    case 'approve': print(approveArtifact(reqStr('dir', 'thư mục artifact'), reqStr('by', 'tên người duyệt'))); break;
+    case 'deploy': print(deployArtifact({ dir: reqStr('dir', 'thư mục artifact'), target: opt.target, dbFile: db() })); break;
     case 'rollback': print(rollback({ target: opt.target, to: opt.to, dbFile: db() })); break;
-    case 'smoke': { const r = await smoke({ target: opt.target, dbFile: db(), checkExternal: opt['check-external'] === true }); print(r); if (!r.ok) process.exitCode = 1; break; }
-    case 'check-links': { const r = await checkPublicLinks({ dbFile: db() }); print(r); if (!r.ok) process.exitCode = 1; break; }
+    case 'smoke': { const r = await smoke({ target: opt.target, dbFile: db(), checkExternal: opt['check-external'] === true, env: cliEnv }); print(r); if (!r.ok) process.exitCode = 1; break; }
+    case 'check-links': { const r = await checkPublicLinks({ dbFile: db(), env: cliEnv }); print(r); if (!r.ok) process.exitCode = 1; break; }
     case 'pages': {
-      let remote = opt.remote && opt.remote !== true ? opt.remote : null;
-      if (!remote) { const { spawnSync } = await import('node:child_process'); remote = spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout.trim() || null; }
+      let remote = opt.remote || null;
+      if (!remote) remote = await gitOrigin();
       print(await publishPages({ target: opt.target, dbFile: db(), remote, push: opt.push === true, expectBase: opt.base }));
       if (opt.push !== true) console.error('Chạy thử: chưa đẩy gì. Thêm --push để đăng lên nhánh gh-pages.');
       break;
     }
     case 'sync': {
-      const r = await syncRepos({ dbFile: db(), repo: opt.repo === true ? undefined : opt.repo, env: process.env });
+      const r = await syncRepos({ dbFile: db(), repo: opt.repo, env: process.env });
       print(r); if (!r.ok) process.exitCode = 1; break;
     }
     case 'changelog':
       print(await syncChangelog({ dbFile: db(), apply: opt.apply === true, skip: typeof opt.skip === 'string' ? opt.skip.split(',') : [], gh: githubClient({ token: process.env.GITHUB_TOKEN || '' }) }));
       break;
     default:
-      console.error('Lệnh: backup | prune | backup-copy | status | release | verify | list | restore | migrate | artifact | approve | deploy | rollback | smoke | pages | sync | changelog (xem đầu tệp apps/ops/cli.js)');
+      console.error('Lệnh: backup | prune | backup-copy | status | release | verify | list | restore | migrate | artifact | approve | deploy | rollback | smoke | check-links | pages | sync | changelog (xem đầu tệp apps/ops/cli.js)');
       process.exitCode = 2;
   }
 } catch (e) {

@@ -62,12 +62,20 @@ const T = {
     noStage: 'Chưa có sản phẩm ở giai đoạn này.', nextStage: 'Giai đoạn tiếp theo',
     filterToggle: 'Bộ lọc', filterClearNeed: 'Xóa lọc nhu cầu', filterClearSt: 'Xóa lọc trạng thái',
     pinnedJump: 'Xem mục Nổi bật ↑',
+    catalogMoreTpl: 'Xem thêm {n} dự án khác · đang hiện {shown}/{total}', catalogLessTpl: 'Thu gọn về {limit} dự án đầu',
     catDesc: (n, label, a) => `${n} sản phẩm ${label} của ${a || 'tác giả'} — ảnh thật, thông số kỹ thuật và link dùng thử/tải về.`,
     universeLegend: 'Chú giải màu nền tảng', relReasonSame: 'Cùng mục đích & nền tảng', relReasonNeed: 'Cùng mục đích sử dụng', relReasonPf: 'Cùng nền tảng',
     demoLive: 'Dùng thử trực tiếp', signedNote: 'Chưa ký số EV (kiểm SHA-256 trước khi chạy)',
     changelogTitle: 'Nhật ký phát triển', changelogDesc: 'Toàn bộ lịch sử cập nhật và phát hành của các sản phẩm đã công bố.',
     changelogAll: 'Xem toàn bộ nhật ký →', changelogFilter: 'Lọc theo sản phẩm', changelogAllProd: 'Tất cả sản phẩm',
     changelogCount: n => `${n} bản cập nhật`, rssSub: 'Theo dõi RSS',
+    newsKickerToday: 'Hôm nay', newsKickerWeek: 'Tuần này', newsKickerRecent: 'Mới cập nhật',
+    newsTodayTitle: 'Hôm nay có gì mới?', newsWeekTitle: 'Tuần này có gì mới?', newsRecentTitle: 'Gần đây có gì mới?',
+    newsLead: 'Điểm qua các tính năng mới và thay đổi sau chỉnh sửa ở những sản phẩm vừa cập nhật.',
+    newsScopeLabel: 'Chọn khung thời gian điểm tin', newsToday: 'Hôm nay', newsWeek: 'Tuần này', newsRecent: 'Gần đây',
+    newsFeatures: 'Tính năng & điểm mới', newsAllTimeline: 'Xem toàn bộ dòng thời gian ↓',
+    newsEmptyToday: 'Hôm nay chưa có bản cập nhật mới.', newsEmptyWeek: 'Tuần này chưa có bản cập nhật mới.',
+    newsSwitchWeek: 'Xem cập nhật tuần này', newsSwitchRecent: 'Xem cập nhật gần đây',
     quickSearch: 'Tìm nhanh sản phẩm', quickSearchPh: 'Gõ tên, mô tả hoặc công nghệ…', quickSearchEmpty: 'Không tìm thấy sản phẩm phù hợp.', quickSearchHint: '↑↓ chọn · Enter mở · Esc đóng',
     statusFilter: 'Lọc theo trạng thái', sortLabel: 'Sắp xếp', sortFeatured: 'Nổi bật', sortUpdated: 'Mới cập nhật', sortName: 'Tên A–Z',
     caseStudyTitle: 'Bài toán & Giải pháp', caseStudyToc: 'Giải pháp', csProblem: 'Thách thức', csSolution: 'Giải pháp', csResult: 'Kết quả',
@@ -111,12 +119,20 @@ const T = {
     noStage: 'No products at this stage yet.', nextStage: 'Next stage',
     filterToggle: 'Filters', filterClearNeed: 'Clear goal filter', filterClearSt: 'Clear status filter',
     pinnedJump: 'Jump to Featured ↑',
+    catalogMoreTpl: 'Show {n} more projects · showing {shown}/{total}', catalogLessTpl: 'Show fewer (first {limit} projects)',
     catDesc: (n, label, a) => `${n} ${label} products by ${a || 'the author'} — real screenshots, specs, and verified demo/download links.`,
     universeLegend: 'Platform color legend', relReasonSame: 'Same goal & platform', relReasonNeed: 'Same use case', relReasonPf: 'Same platform',
     demoLive: 'Try live demo', signedNote: 'Unsigned indie build (verify SHA-256 before running)',
     changelogTitle: 'Changelog', changelogDesc: 'Full release and update timeline across all published products.',
     changelogAll: 'View full changelog →', changelogFilter: 'Filter by product', changelogAllProd: 'All products',
     changelogCount: n => `${n} update${n === 1 ? '' : 's'}`, rssSub: 'Subscribe RSS',
+    newsKickerToday: 'Today', newsKickerWeek: 'This week', newsKickerRecent: 'Recently updated',
+    newsTodayTitle: 'What’s new today?', newsWeekTitle: 'What’s new this week?', newsRecentTitle: 'What’s new recently?',
+    newsLead: 'Highlights of new features and post-fix improvements from recently updated products.',
+    newsScopeLabel: 'Filter newsfeed by timeframe', newsToday: 'Today', newsWeek: 'This week', newsRecent: 'Recent',
+    newsFeatures: 'New & notable features', newsAllTimeline: 'Browse full timeline ↓',
+    newsEmptyToday: 'No new updates released today yet.', newsEmptyWeek: 'No updates released this week yet.',
+    newsSwitchWeek: 'View this week’s updates', newsSwitchRecent: 'View recent updates',
     quickSearch: 'Quick search products', quickSearchPh: 'Type name, summary, or tech…', quickSearchEmpty: 'No matching products found.', quickSearchHint: '↑↓ navigate · Enter open · Esc close',
     statusFilter: 'Filter by status', sortLabel: 'Sort by', sortFeatured: 'Featured', sortUpdated: 'Recently updated', sortName: 'Name A–Z',
     caseStudyTitle: 'Technical Case Study', caseStudyToc: 'Case study', csProblem: 'Challenge', csSolution: 'Solution', csResult: 'Outcome',
@@ -358,9 +374,9 @@ function devLog(items, base, max = 6, lang = 'vi') {
 // Đoạn giới thiệu chỉ có khi chủ dự án tự viết trong site-profile.json (about) — không có thì khối chỉ là "Công nghệ đã dùng".
 const TECH = [
   ['Web', [['TypeScript', /typescript/i], ['JavaScript', /javascript/i], ['React', /\breact\b/i], ['Next.js', /next\.js/i], ['Vite', /\bvite\b/i],
-    ['Tailwind CSS', /tailwind/i], ['PWA', /\bpwa\b/i], ['IndexedDB', /indexeddb|dexie/i], ['Firebase', /firebase/i], ['Supabase', /supabase/i]]],
-  ['Ứng dụng máy tính', [['Rust', /\brust\b/i], ['C# / .NET', /c#|\.net\b/i], ['WPF', /\bwpf\b/i], ['Win32', /win32/i], ['Direct2D', /direct2d/i], ['macOS AppKit', /appkit/i]]],
-  ['Game', [['Godot', /godot/i], ['GDScript', /gdscript/i], ['GDShader', /gdshader/i]]]];
+    ['Tailwind CSS', /tailwind/i], ['Three.js', /three\.js/i], ['PWA', /\bpwa\b/i], ['IndexedDB', /indexeddb|dexie/i], ['Firebase', /firebase/i], ['Supabase', /supabase/i]]],
+  ['Ứng dụng máy tính', [['Rust', /\brust\b/i], ['C# / .NET', /c#|\.net\b/i], ['C++', /\bc\+\+/i], ['Python', /\bpython\b/i], ['WPF', /\bwpf\b/i], ['Win32', /win32/i], ['Direct2D', /direct2d/i], ['macOS AppKit', /appkit/i]]],
+  ['Game', [['Roblox Studio', /roblox/i], ['Luau', /\bluau\b/i], ['Godot', /godot/i], ['GDScript', /gdscript/i], ['GDShader', /gdshader/i]]]];
 // Tên công nghệ chuẩn (đúng chữ trên chip) mà một sản phẩm dùng — đưa vào chỉ mục tìm để bấm chip là lọc đúng.
 export function techNames(p) {
   return TECH.flatMap(([, list]) => list.filter(([, re]) => (p.stack || []).some(s => re.test(s))).map(([name]) => name));
@@ -422,9 +438,9 @@ function latestLogDate(p) {
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
 // Phân nhóm theo slug để cả hai ngôn ngữ luôn lọc giống nhau.
 const NEEDS = {
-  work: ['Làm việc hiệu quả', 'Productivity', ['piewheel', 'remote-intern-finder', 'desktop-pet']],
+  work: ['Làm việc hiệu quả', 'Productivity', ['piewheel', 'remote-intern-finder', 'desktop-pet', 'sense']],
   create: ['Sáng tạo nội dung', 'Create content', ['voice-studio', 'motion-control-studio']],
-  learn: ['Học tập', 'Learning', ['studyos', 'linh-lam-english']],
+  learn: ['Học tập', 'Learning', ['studyos', 'linh-lam-english', 'celestia-lab']],
   plan: ['Quản lý đời sống', 'Daily life', ['make-tour-plan', 'money-management', 'happy-meal', 'our-little-universe']],
   play: ['Chơi game', 'Gaming', []],
   other: ['Khác', 'Other', []]
@@ -498,9 +514,10 @@ function accessLabel(p, lang) {
 function card(p, base, extra = '', linkAttr = '', cls = '', lang = 'vi', reason = '') {
   // "Stretched link": link chỉ bọc tên (trình đọc màn hình đọc gọn), lớp phủ CSS làm cả card bấm được.
   return `<li class="card tone-${h(p.tone || 'blue')}${cls}"${extra}><div class="media">${p.cover ? pic(p.cover, ' alt="" loading="lazy" decoding="async" width="400" height="225"', 'auto, ' + (cls.includes(' b-') ? '(max-width:639px) 112px, ' : '') + SZ.card) : '<div class="cover-text" aria-hidden="true">' + h(p.name.slice(0, 1)) + '</div>'}</div>
+    <p class="card-badges">${badge(accessLabel(p, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)}</p>
     ${reason ? `<p class="rel-reason">${h(reason)}</p>` : ''}<h3><a href="${h(link(base, lang, pPath(p.slug)))}"${linkAttr}>${h(p.name)}</a></h3>
     <p class="card-sum">${h(p.summary)}</p>
-    ${specLine(p, lang)}<p class="card-tags">${badge(accessLabel(p, lang))} ${badge(statusLabel(p.status, lang), 'st-' + p.status)} ${quickButton(p, lang)}</p></li>`;
+    ${specLine(p, lang)}<p class="card-tags">${quickButton(p, lang)}</p></li>`;
 }
 
 // Banner "Nổi bật" kiểu poster phim: nền là chính ảnh bìa phóng lớn + làm mờ (trải hết bề ngang), ảnh bìa nét đứng nguyên
@@ -572,7 +589,9 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
   const shown = inCat.filter(hit).length;
   // Trang chủ đang hiện banner => thẻ của sản phẩm nổi bật ẩn khỏi lưới bento (không lặp), vẫn ở trong lưới để tìm/lọc ra được.
   const dupOf = p => !cat && !q && featured.includes(p);
-  const sizes = bentoSizes(inCat.filter(p => !dupOf(p)).length);
+  const nonDupCount = inCat.filter(p => !dupOf(p)).length;
+  const foldLimit = !cat && !q && nonDupCount > 10 ? 10 : 0;
+  const sizes = bentoSizes(nonDupCount);
   let si = 0;
   const catPath = k => (k ? `/c/${k}/` : '/');
   // Chỉ hiện bộ lọc có sản phẩm (không tạo trang rỗng/liên kết chết ở bản tĩnh).
@@ -633,14 +652,13 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
     ${filterBtnHtml}<button type="submit">${t.searchBtn}</button></form>
   </div>
   ${toolsHtml}
-  <div class="catalog-links" hidden></div>
-  <div class="catalog-status"><p class="count" role="status" data-total="${items.length}" data-unit="${t.nProducts}">${h(initialCount)}</p>${pinnedHint}</div>
+  <div class="catalog-status"><p class="count" role="status" data-total="${items.length}" data-unit="${t.nProducts}">${h(initialCount)}</p>${pinnedHint}<div class="catalog-links" hidden></div></div>
   <div class="active-chips" data-clear-need="${h(t.filterClearNeed)}" data-clear-st="${h(t.filterClearSt)}" hidden></div>
-  ${inCat.length ? `<ul class="grid bento${shown < inCat.length ? ' flat' : ''}">${inCat.map((p, idx) => {
+  ${inCat.length ? `<ul class="grid bento${shown < inCat.length ? ' flat' : ''}"${foldLimit ? ` data-fold-limit="${foldLimit}"` : ''}>${inCat.map((p, idx) => {
     const isDup = dupOf(p), sz = isDup ? ' b-s dup' : ' b-' + sizes[si++], spot = !isDup && si === 1;
     const meta = ` data-platform="${h(p.platform)}" data-st="${h(p.status)}" data-need="${needOf(p)}" data-upd="${h(latestLogDate(p))}" data-ord="${idx}" data-name="${h(p.name)}"${spot ? ' data-spot="1"' : ''}`;
     return card(p, base, ` data-k="${h(key(p))}"${hit(p) ? '' : ' hidden'}`, meta, sz, lang);
-  }).join('')}</ul>` : ''}
+  }).join('')}</ul>${foldLimit ? `<div class="catalog-more" hidden><button type="button" class="btn ghost catalog-more-btn" aria-expanded="false" data-more-tpl="${h(t.catalogMoreTpl)}" data-less-tpl="${h(t.catalogLessTpl)}"></button></div>` : ''}` : ''}
   <p class="empty"${shown ? ' hidden' : ''}>${t.empty} <a class="btn ghost show-all" href="${h(link(base, lang, '/'))}#danh-muc">${t.showAll}</a></p>
   </section>
   ${items.length ? quickDialog(t) + (cat ? '' : universeDialog(sorted, base, lang)) : ''}
@@ -783,11 +801,7 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   const pub = loc(raw), related = rel.map(loc), prev = loc(pv), next = loc(nx);
   const url = link(base, lang, pPath(pub.slug));
   const en = L(lang) === 'en', info = guide(pub.slug, lang);
-  const lead = pub.slug === 'motion-control-studio'
-    ? (en ? 'Control Windows 11 with hand gestures using a webcam. Processing stays on your computer.' : 'Điều khiển Windows 11 bằng cử chỉ tay qua webcam. Ứng dụng xử lý ngay trên máy.')
-    : pub.slug === 'voice-studio'
-      ? (en ? 'Change your voice, adjust pitch or record offline on Windows 11.' : 'Đổi giọng, chỉnh cao độ và thu âm ngay trên máy Windows 11.')
-      : pub.summary;
+  const lead = pub.summary;
   const example = !preview && sample(pub.slug, lang, i => {
     const m = pub.media[i];
     return m ? pic(m.url, ` alt="${h(m.description)}" loading="lazy" decoding="async"`, '(min-width:780px) 520px, 92vw') : '';
@@ -976,13 +990,15 @@ function releaseAction(p, base, lang) {
       studyos: en ? 'Review five words' : 'Ôn thử 5 từ',
       'happy-meal': en ? 'Pick a meal on a budget' : 'Quay chọn món theo ngân sách'
     };
-    return { href:link(base, lang, '/labs/') + '#' + p.slug, label:labels[p.slug] };
+    return { href: link(base, lang, '/labs/') + '#' + p.slug, label: labels[p.slug], external: false };
   }
   const label = p.slug === 'voice-studio'
     ? (en ? 'Compare the original and the echo' : 'Nghe thử bản gốc và bản có tiếng vọng')
     : sampleLabel(p.slug, lang);
   const href = link(base, lang, pPath(p.slug));
-  return { href:label ? href + '#sample' : href, label };
+  if (label) return { href: href + '#sample', label, external: false };
+  if (p.demo) return { href: p.demo, label: guide(p.slug, lang).demo || T[L(lang)].tryIt, external: true };
+  return { href, label: '', external: false };
 }
 
 function releasePitch(p, entry, lang) {
@@ -993,6 +1009,25 @@ function releasePitch(p, entry, lang) {
     'night-bus-express': en ? 'Take the wheel and get your team through a snowy mountain pass.' : 'Cầm lái và đưa đồng đội vượt đèo giữa bão tuyết.'
   };
   return Object.hasOwn(pitch, p.slug) ? pitch[p.slug] : clip(entry.notes, 110);
+}
+
+function pickNewsfeed(pool, max = 3) {
+  if (pool.length <= max) return pool;
+  const picked = [], used = new Set(), dates = [...new Set(pool.map(e => e.date))];
+  for (const date of dates) {
+    const same = pool.filter(e => e.date === date), seenPf = new Set();
+    // Ưu tiên đa dạng nền tảng trong cùng một ngày cập nhật trước, rồi mới lấy tiếp cùng ngày.
+    for (const e of same) {
+      if (picked.length >= max) break;
+      if (!seenPf.has(e.p.platform)) { seenPf.add(e.p.platform); picked.push(e); used.add(e.p.slug); }
+    }
+    for (const e of same) {
+      if (picked.length >= max) break;
+      if (!used.has(e.p.slug)) { picked.push(e); used.add(e.p.slug); }
+    }
+    if (picked.length >= max) break;
+  }
+  return picked;
 }
 
 export function renderChangelog({ items: raw, author, base, profile = null, lang = 'vi' }) {
@@ -1028,24 +1063,73 @@ export function renderChangelog({ items: raw, author, base, profile = null, lang
       `<button type="button" class="st-pill" data-pf="${h(k)}" aria-pressed="${k === '' ? 'true' : 'false'}">${h(lb)}</button>`).join('')}</div>` : ''}
     ${prods.length >= 2 ? `<label class="sort-wrap"><span>${h(t.changelogFilter)}</span><select id="cl-prod" aria-label="${h(t.changelogFilter)}"><option value="">${h(t.changelogAllProd)}</option>${prods.map(([slug, name]) => `<option value="${h(slug)}">${h(name)}</option>`).join('')}</select></label>` : ''}
   </div>` : '';
-  const highlights = [];
+  const feedPool = [];
   for (const entry of entries) {
-    if (!highlights.some(e => e.p.slug === entry.p.slug)) highlights.push(entry);
-    if (highlights.length === 3) break;
+    if (!feedPool.some(e => e.p.slug === entry.p.slug)) feedPool.push(entry);
   }
+  const feedPicks = pickNewsfeed(feedPool, 3);
+  const renderFeedCard = ({ p, c, i }) => {
+    const prodHref = link(base, lang, pPath(p.slug));
+    const releaseHref = prodHref + '#release-' + i;
+    const action = releaseAction(p, base, lang);
+    const ver = c.version ? 'v' + c.version.replace(/^v/i, '') : '';
+    const feats = (p.features || []).slice(0, 3);
+    const media = p.cover
+      ? pic(p.cover, ' alt="" loading="lazy" decoding="async" width="480" height="270"', '(min-width:900px) 340px, 92vw')
+      : `<div class="cover-text" aria-hidden="true">${h(p.name.slice(0, 1))}</div>`;
+    return `<article class="nf-card tone-${h(p.tone || 'blue')}" data-slug="${h(p.slug)}" data-date="${h(c.date || '')}">
+      <div class="nf-media">${media}</div>
+      <div class="nf-body">
+        <p class="nf-meta">${c.date ? `<time class="nf-time" datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''}${ver ? ` <span class="ver-pill">${h(ver)}</span>` : ''} ${badge(platformLabel(p.platform, lang))}</p>
+        <h3 class="nf-title"><a href="${h(releaseHref)}">${h(p.name)}</a></h3>
+        <p class="nf-note">${h(clip(c.notes || releasePitch(p, c, lang), 240))}</p>
+        ${feats.length ? `<div class="nf-feats"><p class="nf-feats-label">${h(t.newsFeatures)}</p><ul>${feats.map(f => `<li>${h(f)}</li>`).join('')}</ul></div>` : ''}
+        <div class="nf-actions"><a class="nf-link" href="${h(prodHref)}">${h(t.viewDetails)} →</a>${action.label ? `<a class="nf-try" href="${h(action.href)}"${action.external ? ' rel="noopener noreferrer"' : ''}>${h(action.label)} →</a>` : ''}</div>
+      </div></article>`;
+  };
+  const feedData = feedPool.map(({ p, c, i }) => {
+    const prodHref = link(base, lang, pPath(p.slug));
+    const action = releaseAction(p, base, lang);
+    return {
+      slug: p.slug, name: p.name, tone: p.tone || 'blue', pf: p.platform, pfLabel: platformLabel(p.platform, lang),
+      ver: c.version ? 'v' + c.version.replace(/^v/i, '') : '', date: c.date || '', dateLabel: c.date ? fmtDate(c.date, lang) : '',
+      notes: clip(c.notes || releasePitch(p, c, lang), 240), features: (p.features || []).slice(0, 3),
+      releaseHref: prodHref + '#release-' + i, prodHref, tryHref: action.label ? action.href : '', tryLabel: action.label || '', tryExt: !!action.external,
+      thumb: p.cover ? previewCover(p.cover, 480) : ''
+    };
+  });
+  const newsfeedHtml = feedPicks.length ? `<section class="newsfeed" aria-labelledby="newsfeed-title" data-k-today="${h(t.newsKickerToday)}" data-k-week="${h(t.newsKickerWeek)}" data-k-recent="${h(t.newsKickerRecent)}" data-t-today="${h(t.newsTodayTitle)}" data-t-week="${h(t.newsWeekTitle)}" data-t-recent="${h(t.newsRecentTitle)}" data-feat-label="${h(t.newsFeatures)}" data-details="${h(t.viewDetails)}" data-empty-today="${h(t.newsEmptyToday)}" data-empty-week="${h(t.newsEmptyWeek)}" data-sw-week="${h(t.newsSwitchWeek)}" data-sw-recent="${h(t.newsSwitchRecent)}">
+    <div class="nf-head">
+      <div class="nf-title-wrap">
+        <p class="nf-kicker"><span class="nf-dot" aria-hidden="true"></span><span class="nf-kicker-text">${h(t.newsKickerRecent)}</span></p>
+        <h2 id="newsfeed-title">${h(t.newsRecentTitle)}</h2>
+        <p class="nf-lead">${h(t.newsLead)}</p>
+      </div>
+      <div class="nf-scopes" role="group" aria-label="${h(t.newsScopeLabel)}" hidden>
+        <button type="button" class="st-pill" data-nf-scope="today" aria-pressed="false">${h(t.newsToday)}</button>
+        <button type="button" class="st-pill" data-nf-scope="week" aria-pressed="false">${h(t.newsWeek)}</button>
+        <button type="button" class="st-pill" data-nf-scope="recent" aria-pressed="true">${h(t.newsRecent)}</button>
+      </div>
+    </div>
+    <p class="nf-status sr-only" role="status" aria-atomic="true"></p>
+    <div class="nf-grid">${feedPicks.map(renderFeedCard).join('')}</div>
+    <div class="nf-foot" hidden><button type="button" class="st-pill nf-more" hidden></button><a href="#timeline">${h(t.newsAllTimeline)}</a></div>
+    <script type="application/json" id="cl-newsfeed-data">${JSON.stringify(feedData).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')}</script>
+  </section>` : '';
   const monthNav = [...groups.keys()].map(ym => `<a href="#month-${h(ym)}">${h(monthLabel(ym))}</a>`).join(' ');
   const groupsHtml = [...groups].map(([ym, list], i) => `<details id="month-${h(ym)}" class="cl-group"${i ? '' : ' open'}><summary class="cl-month">${h(monthLabel(ym))}</summary><ol class="cl-list">${list.map(({ p, c, i }) => {
     const href = link(base, lang, pPath(p.slug)) + '#release-' + i;
     const action = releaseAction(p, base, lang);
     const ver = c.version ? 'v' + c.version.replace(/^v/i, '') : '';
     const thumb = p.cover ? `<span class="log-mini" aria-hidden="true">${pic(p.cover, ' alt="" loading="lazy" decoding="async" width="96" height="54"', '96px')}</span>` : `<span class="log-mini log-mini-ch" aria-hidden="true">${h(p.name.slice(0, 1))}</span>`;
-    return `<li class="cl-item tone-${h(p.tone || 'blue')}" data-pf="${h(p.platform)}" data-slug="${h(p.slug)}"${ver ? ' data-versioned' : ''}>${thumb}<div class="cl-body"><p class="cl-meta"><a class="cl-name" href="${h(href)}">${h(p.name)}</a>${ver ? ` <span class="ver-pill">${h(ver)}</span>` : ''} ${badge(platformLabel(p.platform, lang))}${c.date ? ` <time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''}</p><p class="cl-note">${h(c.notes)}</p>${action.label ? `<a class="cl-try" href="${h(action.href)}">${h(action.label)} →</a>` : ''}</div></li>`;
+    return `<li class="cl-item tone-${h(p.tone || 'blue')}" data-pf="${h(p.platform)}" data-slug="${h(p.slug)}"${ver ? ' data-versioned' : ''}>${thumb}<div class="cl-body"><p class="cl-meta"><a class="cl-name" href="${h(href)}">${h(p.name)}</a>${ver ? ` <span class="ver-pill">${h(ver)}</span>` : ''} ${badge(platformLabel(p.platform, lang))}${c.date ? ` <time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''}</p><p class="cl-note">${h(c.notes)}</p>${action.label ? `<a class="cl-try" href="${h(action.href)}"${action.external ? ' rel="noopener noreferrer"' : ''}>${h(action.label)} →</a>` : ''}</div></li>`;
   }).join('')}</ol></details>`).join('');
   const body = `<article class="cl-page">${crumbNav}
     <header class="uses-head sky-head">${scene('orbit')}<p class="eyebrow">${h(author || 'DevOrbit')}</p><h1 class="glow-title">${t.changelogTitle}</h1>
     <p class="lead">${t.changelogDesc}</p>
     <div class="cl-head-actions"><span class="badge">${h(t.changelogCount(entries.length))}</span><a class="btn ghost" href="${h(link(base, lang, '/feed.xml'))}">${t.rssSub}</a>${items.length ? `<a class="btn ghost" href="#roadmap">${t.roadmap}</a><a class="btn ghost" href="#vote">${L(lang) === 'en' ? 'Suggest a project' : 'Đề xuất dự án'}</a>` : ''}<a class="btn ghost" href="${h(link(base, lang, '/devlog/'))}">${L(lang) === 'en' ? 'Devlog' : 'Hậu trường'}</a></div></header>
-    ${highlights.length ? `<section class="release-picks"><h2>${L(lang) === 'en' ? 'What to try next' : 'Đáng thử gần đây'}</h2><ul>${highlights.map(({ p, c }) => `<li><a href="${h(releaseAction(p, base, lang).href)}"><strong>${h(p.name)} →</strong><span>${h(releasePitch(p, c, lang))}</span></a></li>`).join('')}</ul></section>` : ''}
+    ${newsfeedHtml}
+    ${entries.length ? '<section class="release-picks" data-dynamic="1" hidden></section>' : ''}
     <h2 id="timeline">${t.timeline}</h2>
     ${groups.size > 1 ? `<nav class="month-nav" aria-label="${t.timeline}">${monthNav}</nav>` : ''}
     ${filterBar}

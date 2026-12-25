@@ -10,14 +10,14 @@ import { createServer } from 'node:http';
 import {
   existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync, rmSync, readdirSync, cpSync, statSync, copyFileSync
 } from 'node:fs';
-import { join, dirname, basename, resolve, relative, sep } from 'node:path';
+import { join, dirname, basename, resolve, relative, sep, isAbsolute } from 'node:path';
 import { migrations, migrate } from '../../packages/domain/schema.js';
 import { scanSecrets } from '../../packages/domain/rules.js';
 import { createApp, dbLockPath, withdrawLedgerPath } from '../api/server.js';
 import { loadConfig } from '../../packages/domain/config.js';
 import { IMAGE_MIME, sniffImage, sniffVideo } from '../../packages/domain/media-pack.js';
 import { clipSlugs } from '../api/discovery.js';
-import { createHttpLinkChecker } from '../../packages/domain/adapters.js';
+import { createHttpLinkChecker, createDisabledGitHubAdapter } from '../../packages/domain/adapters.js';
 import { fileURLToPath } from 'node:url';
 import { logEvent } from '../../packages/domain/logger.js';
 import { collectHealth, latestBackup, BACKUP_MAX_AGE_H } from '../../packages/domain/health.js';
@@ -130,7 +130,7 @@ export function backupAgeWarning(outDir, maxAgeH = BACKUP_MAX_AGE_H) {
 // ---------- Pha 6: sao lưu ra ngoài ổ repo (OneDrive / Google Drive / ổ rời) ----------
 // Chép bản mới nhất (hoặc --file) gồm .db, manifest .db.json và sổ gỡ .db.withdrawn.jsonl; ghi qua tệp tạm rồi đổi tên;
 // verify TẠI ĐÍCH: SHA-256 khớp manifest + integrity_check + schema, manifest/sổ gỡ trùng byte với nguồn.
-const inside = (child, parent) => { const r = relative(resolve(parent), resolve(child)); return r === '' || (!r.startsWith('..') && !/^[A-Za-z]:/.test(r)); };
+const inside = (child, parent) => { const r = relative(resolve(parent), resolve(child)); return r === '' || (r !== '..' && !r.startsWith('..' + sep) && !isAbsolute(r)); };
 export function backupCopy({ outDir = 'backups', dest, file, repoRoot = REPO_ROOT }) {
   if (!dest || dest === true) fail('Cần --dest "<thư mục ngoài repo>" (OneDrive / Google Drive / ổ rời)');
   if (inside(dest, repoRoot)) fail('Đích nằm trong repo (' + resolve(dest) + ') — chọn thư mục NGOÀI ổ/thư mục dự án');
@@ -231,13 +231,19 @@ export async function restoreDb({ backupFile, dbFile, backupDir }) {
 export async function migrateDb({ dbFile, to = migrations.length, backupDir }) {
   if (!Number.isInteger(to) || to < 0 || to > migrations.length) fail(`Phiên bản đích phải 0…${migrations.length}`);
   assertDbFree(dbFile);
+  if (existsSync(dbFile)) {
+    const checkDb = new DatabaseSync(dbFile, { readOnly: true });
+    let cur;
+    try { cur = Number(checkDb.prepare('PRAGMA user_version').get().user_version); } finally { checkDb.close(); }
+    if (cur === to) return { from: cur, to: cur, preBackup: null };
+  }
   const pre = existsSync(dbFile) && backupDir ? (await backupDb({ dbFile, outDir: backupDir, label: 'pre-migrate' })).file : null;
   mkdirSync(dirname(resolve(dbFile)), { recursive: true });
   const db = new DatabaseSync(dbFile);
   try {
     const from = Number(db.prepare('PRAGMA user_version').get().user_version);
-    if (to >= from) migrate(db);
-    else {
+    if (to > from) migrate(db, to);
+    else if (to < from) {
       db.exec('BEGIN IMMEDIATE');
       try {
         for (const m of [...migrations].reverse()) if (m.version <= from && m.version > to) { m.down(db); db.exec(`PRAGMA user_version = ${m.version - 1}`); }
@@ -286,7 +292,7 @@ export function scanArtifactFiles(files) {
 export function buildArtifact({ dbFile, env = {}, outDir = 'dist/artifacts' }) {
   if (!existsSync(dbFile)) fail('Không thấy DB: ' + dbFile);
   const config = loadConfig({ APP_MODE: 'test', ...env });
-  const app = createApp(config, { dbFile, seed: false });
+  const app = createApp(config, { dbFile, seed: false, resumeSync: false, adapter: createDisabledGitHubAdapter() });
   let out;
   try { out = app.buildStaticSite(); } finally { app.closeStore(); }
   const problems = scanArtifactFiles(out.files);
@@ -372,8 +378,16 @@ function switchLive(target, dir) {
   const live = join(target, 'live'), next = join(target, 'live.next'), old = join(target, 'live.old');
   rmSync(next, { recursive: true, force: true }); rmSync(old, { recursive: true, force: true });
   cpSync(join(dir, 'site'), next, { recursive: true });
-  if (existsSync(live)) renameSync(live, old);
-  renameSync(next, live);
+  const hadLive = existsSync(live);
+  if (hadLive) renameSync(live, old);
+  try {
+    renameSync(next, live);
+  } catch (e) {
+    if (hadLive && existsSync(old) && !existsSync(live)) {
+      try { renameSync(old, live); } catch {}
+    }
+    throw e;
+  }
   rmSync(old, { recursive: true, force: true });
 }
 
@@ -401,19 +415,21 @@ export function rollback({ target = 'dist/staging', to, dbFile }) {
   const cur = currentRelease(target);
   if (!cur) fail('Chưa có bản nào đang chạy ở ' + target);
   const history = readJsonl(join(target, 'deploy-log.jsonl')).filter(e => e.action === 'deploy' || e.action === 'rollback');
-  // Mặc định: bản đã chạy ngay trước bản hiện tại.
+  // Mặc định: bản trước bản hiện tại, bỏ qua các bản vừa bị rollback khỏi để không quay vòng ngược lại bản lỗi.
+  const rolledBackFrom = new Set(history.filter(e => e.action === 'rollback' && e.from).map(e => e.from));
   const chain = history.map(e => e.id);
-  const want = to || [...chain].reverse().find(id => id !== cur);
+  const want = to || [...chain].reverse().find(id => id !== cur && !rolledBackFrom.has(id));
   if (!want) fail('Không có bản trước để rollback');
+  if (want === cur) fail('Bản ' + want + ' hiện đang chạy');
   const rel = join(target, 'releases', want);
   if (!existsSync(rel)) fail('Không thấy bản ' + want + ' trong releases/');
-  const { meta } = assertApproved(rel);
+  const { meta, approval } = assertApproved(rel);
   const bad = withdrawnInArtifact(meta, dbFile);
   if (bad.length) fail(`Rollback bị chặn: bản ${want} chứa sản phẩm đã gỡ (${bad.join(', ')}). Không khôi phục sản phẩm đã gỡ — build artifact mới từ DB hiện tại.`);
   switchLive(target, rel);
-  writeFileSync(join(target, 'current.json'), JSON.stringify({ id: want, deployedAt: new Date().toISOString(), rollbackFrom: cur }, null, 1) + '\n');
-  log(join(target, 'deploy-log.jsonl'), { action: 'rollback', id: want, from: cur });
-  logEvent('deploy', { action: 'rollback', id: want, from: cur });
+  writeFileSync(join(target, 'current.json'), JSON.stringify({ id: want, deployedAt: new Date().toISOString(), approvedBy: approval.by, rollbackFrom: cur }, null, 1) + '\n');
+  log(join(target, 'deploy-log.jsonl'), { action: 'rollback', id: want, from: cur, approvedBy: approval.by });
+  logEvent('deploy', { action: 'rollback', id: want, from: cur, approvedBy: approval.by });
   return { id: want, from: cur };
 }
 
@@ -440,7 +456,7 @@ export async function smoke({ target = 'dist/staging', dbFile, checkExternal = f
     if (!u.startsWith(basePath)) { res.writeHead(404); return res.end(); }
     let p = u.slice(basePath.length); if (p === '' || p.endsWith('/')) p += 'index.html';
     let full = join(live, p);
-    if (!resolve(full).startsWith(resolve(live))) { res.writeHead(400); return res.end(); }
+    if (!inside(full, live)) { res.writeHead(400); return res.end(); }
     if (existsSync(full) && statSync(full).isDirectory()) full = join(full, 'index.html'); // như GitHub Pages: /p/slug → /p/slug/index.html
     if (!existsSync(full) || statSync(full).isDirectory()) { res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }); return res.end(existsSync(join(live, '404.html')) ? readFileSync(join(live, '404.html')) : ''); }
     res.writeHead(200); res.end(readFileSync(full));
@@ -466,14 +482,27 @@ export async function smoke({ target = 'dist/staging', dbFile, checkExternal = f
       if (!l || seen.has(l)) continue;
       seen.add(l);
       const r = await fetch(l, { redirect: 'manual' });
-      ok('link ' + new URL(l).pathname, r.status === 200, r.status);
+      const pathname = new URL(l).pathname;
+      ok('link ' + pathname, r.status === 200, r.status);
+      // Chỉ phân tích HTML trên các trang tài liệu (không đọc nhị phân .jpg/.webp/.webm/.js như HTML).
+      if (!(pathname.endsWith('/') || pathname.endsWith('.html'))) { try { await r.body?.cancel?.(); } catch {} continue; }
       const html = await r.text();
       for (const m of html.matchAll(/(?:href|src)="([^"#]+)"/g)) { const n = local(m[1]); if (n && !seen.has(n)) queue.push(m[1]); }
       // Ảnh WebP nhiều cỡ trong srcset cũng phải có trong artifact (Pha 3).
       for (const m of html.matchAll(/srcset="([^"]+)"/g)) for (const part of m[1].split(',')) {
         const u = part.trim().split(/\s+/)[0]; const n = u && local(u); if (n && !seen.has(n)) queue.push(u);
       }
-      for (const m of html.matchAll(/data-(?:ev="(?:download_click|demo_click|source_click)"[^>]*?href|video)="(https:[^"]+)"/g)) external.add(m[1].replace(/&amp;/g, '&'));
+      for (const m of html.matchAll(/<a\b[^>]*>/gi)) {
+        const tag = m[0];
+        if (!/data-ev="(?:download_click|demo_click|source_click)"/i.test(tag)) continue;
+        const hm = /\bhref="(https:[^"]+)"/i.exec(tag);
+        const u = hm && hm[1].replace(/&amp;/g, '&');
+        if (u && internalPath(u, man.base) === null) external.add(u);
+      }
+      for (const m of html.matchAll(/data-video="(https:[^"]+)"/gi)) {
+        const u = m[1].replace(/&amp;/g, '&');
+        if (internalPath(u, man.base) === null) external.add(u);
+      }
     }
     // Media đóng gói: mọi ảnh trong manifest.media có mặt trong danh sách tệp với cùng SHA-256 (đã tải + so ở trên).
     const files = new Map(man.files.map(f => [f.path, f.sha256]));
@@ -521,7 +550,7 @@ function withdrawnSlugs(dbFile) {
 export async function checkPublicLinks({ dbFile, env = process.env, checker } = {}) {
   if (!dbFile || !existsSync(dbFile)) fail('Không thấy DB: ' + dbFile);
   const config = loadConfig({ APP_MODE: 'test', ...env });
-  const app = createApp(config, { dbFile, seed: false, linkChecker: checker || createHttpLinkChecker() });
+  const app = createApp(config, { dbFile, seed: false, resumeSync: false, adapter: createDisabledGitHubAdapter(), linkChecker: checker || createHttpLinkChecker() });
   try {
     const results = await app.checkPublishedLinks();
     const broken = results.flatMap(p => p.links.filter(l => l.state !== 'ok' && l.state !== 'revoked').map(l => ({ slug: p.slug, url: l.url, kind: l.kind, note: l.note })));
@@ -562,14 +591,23 @@ export async function publishPages({ target = 'dist/staging', dbFile, remote, br
   if (push) {
     if (!remote) fail('Cần --remote (URL repo GitHub) để đẩy');
     const { spawnSync } = await import('node:child_process');
-    const run = (...a) => { const p = spawnSync(git, a, { cwd: dir, encoding: 'utf8' }); if (p.status !== 0) fail('git ' + a[0] + ' lỗi: ' + (p.stderr || p.stdout).trim().split('\n').pop()); return p.stdout.trim(); };
-    run('init', '-q', '-b', branch);
-    run('add', '-A');
-    run('-c', 'user.name=DevOrbit ops', '-c', 'user.email=ops@devorbit.invalid', 'commit', '-q', '-m', `Đăng ${id} (duyệt bởi ${approval.by})`);
-    run('push', '-q', '--force', remote, `${branch}:${branch}`);
-    result.commit = run('rev-parse', 'HEAD');
-    result.pushed = true;
-    rmSync(join(dir, '.git'), { recursive: true, force: true });
+    const mask = s => String(s || '').replace(/\/\/[^@/\s]+@/g, '//***@');
+    const run = (...a) => {
+      const p = spawnSync(git, a, { cwd: dir, encoding: 'utf8' });
+      if (p.error) fail('git ' + a[0] + ' lỗi: ' + mask(p.error.message));
+      if (p.status !== 0) fail('git ' + a[0] + ' lỗi: ' + mask((p.stderr || p.stdout || '').trim().split('\n').pop()));
+      return String(p.stdout || '').trim();
+    };
+    try {
+      run('init', '-q', '-b', branch);
+      run('add', '-A');
+      run('-c', 'user.name=DevOrbit ops', '-c', 'user.email=ops@devorbit.invalid', 'commit', '-q', '-m', `Đăng ${id} (duyệt bởi ${approval.by})`);
+      run('push', '-q', '--force', remote, `${branch}:${branch}`);
+      result.commit = run('rev-parse', 'HEAD');
+      result.pushed = true;
+    } finally {
+      rmSync(join(dir, '.git'), { recursive: true, force: true });
+    }
   }
   log(join(target, 'pages-log.jsonl'), { action: push ? 'pages.push' : 'pages.prepare', id, base, approvedBy: approval.by, commit: result.commit || null });
   logEvent('deploy', { action: push ? 'pages.push' : 'pages.prepare', id, base, approvedBy: approval.by, commit: result.commit || null });
