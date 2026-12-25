@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../packages/domain/schema.js';
-import { repoOf, plainText, releaseEntry, mergeChangelog, syncChangelog, githubClient } from '../apps/ops/changelog.js';
+import { repoOf, plainText, vnIsoDate, releaseEntry, releaseHighlights, downloadVersionLag, mergeChangelog, syncChangelog, githubClient } from '../apps/ops/changelog.js';
 
 describe('changelog: chuyển release thành mục changelog', () => {
   test('repoOf chỉ nhận github.com/<chủ>/<repo>', () => {
@@ -41,6 +41,19 @@ describe('changelog: chuyển release thành mục changelog', () => {
     const ten = Array.from({ length: 12 }, (_, i) => ({ date: `2026-02-${String(i + 1).padStart(2, '0')}`, notes: 'n' }));
     assert.equal(mergeChangelog(ten, []).changelog.length, 10);
   });
+  test('vnIsoDate đổi giờ UTC sang lịch Việt Nam (UTC+7); releaseHighlights & downloadVersionLag', () => {
+    assert.equal(vnIsoDate('2026-12-18T18:30:00Z'), '2026-12-19');
+    assert.equal(vnIsoDate('2026-12-19T02:00:00Z'), '2026-12-19');
+    assert.equal(vnIsoDate('2026-12-19'), '2026-12-19');
+    assert.equal(vnIsoDate('not-a-date'), '');
+    assert.equal(releaseEntry({ tag_name: 'v1.2.0', published_at: '2026-12-18T19:00:00Z', body: '- Sửa lỗi' }).date, '2026-12-19');
+    assert.deepEqual(releaseHighlights({ tag_name: 'v2.0', body: "## What's Changed\n- Thêm **Newsfeed**\n- Tối ưu `canvas`\n* Cải thiện a11y\n- Dòng thứ 4" }),
+      ['Thêm Newsfeed', 'Tối ưu canvas', 'Cải thiện a11y']);
+    assert.deepEqual(downloadVersionLag([{ version: '2.9.2' }], 'v3.0.0'),
+      { latestRelease: '3.0.0', downloadVersions: ['2.9.2'], lagged: true });
+    assert.equal(downloadVersionLag([{ version: 'v3.0.0' }], '3.0.0'), null);
+    assert.equal(downloadVersionLag([], '3.0.0'), null);
+  });
 });
 
 describe('changelog: chạy trên DB', () => {
@@ -51,7 +64,7 @@ describe('changelog: chạy trên DB', () => {
     const now = '2026-12-01T00:00:00Z';
     db.prepare("INSERT INTO owner(id, display_name) VALUES ('o1', 'Chủ')").run();
     const add = (id, slug, content) => db.prepare('INSERT INTO product_draft(owner_id,id,slug,content,created_at,updated_at) VALUES (?,?,?,?,?,?)').run('o1', id, slug, JSON.stringify(content), now, now);
-    add('d1', 'cong-cu', { slug: 'cong-cu', source: 'https://github.com/o/tool', changelog: [{ version: '1.0.0', date: '2026-11-01', notes: 'Cũ' }] });
+    add('d1', 'cong-cu', { slug: 'cong-cu', source: 'https://github.com/o/tool', downloads: [{ version: '1.0.0' }], changelog: [{ version: '1.0.0', date: '2026-11-01', notes: 'Cũ' }] });
     add('d2', 'rieng', { slug: 'rieng', changelog: [] });
     db.close();
     return { dir, file };
@@ -68,6 +81,8 @@ describe('changelog: chạy trên DB', () => {
       assert.equal(dry.applied, false);
       assert.deepEqual(dry.products.map(p => p.slug), ['cong-cu']);
       assert.deepEqual(dry.products[0].newReleases, [{ version: '1.1.0', date: '2026-12-10', notes: 'Thêm tính năng' }]);
+      assert.deepEqual(dry.products[0].newsfeedHighlights, ['Thêm tính năng']);
+      assert.deepEqual(dry.products[0].downloadLag, { latestRelease: '1.1.0', downloadVersions: ['1.0.0'], lagged: true });
       assert.deepEqual(dry.products[0].commitSuggestions, [{ date: '2026-12-11', msg: 'fix: sửa lỗi lưu' }]);
       let db = new DatabaseSync(file);
       assert.equal(db.prepare("SELECT revision FROM product_draft WHERE id='d1'").get().revision, 1);

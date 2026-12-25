@@ -134,13 +134,28 @@ export function playground(items, url, lang) {
       `<label class="budget">${w('Bộ thẻ', 'Deck')} <select id="deck-topic"></select></label>
        <div class="deck-status"><span id="deck-count"></span><progress max="5" value="0" aria-labelledby="deck-count"></progress></div><button type="button" id="flashcard"></button><div class="lab-buttons"><button type="button" data-rate="0">${w('Ôn lại','Review again')}</button>
       <button type="button" data-rate="1">${w('Đã nhớ','Got it')}</button><button type="button" id="restart-deck">${w('Bắt đầu lại','Restart')}</button></div><output id="deck-out"></output>`],
+    ['orbit-lab', w('Phóng hành tinh', 'Planet slingshot'), w('Trọng lực · Celestia', 'Gravity · Celestia'),
+      w('Chỉnh vận tốc rồi phóng một hành tinh quanh sao trung tâm. Bấm Đảo chiều để tua ngược quỹ đạo.', 'Adjust the speed and launch a planet around the central star. Press Reverse to retrace its orbit.'),
+      `<svg class="orbit-sim" viewBox="0 0 260 180" role="img" aria-label="${w('Mô phỏng quỹ đạo hành tinh quanh ngôi sao trung tâm', 'Orbit simulation of a planet around a central star')}">
+        <circle class="orbit-ring" cx="130" cy="90" r="58" fill="none"/>
+        <path class="orbit-trail" id="orbit-trail" d="" fill="none"/>
+        <circle class="orbit-star" cx="130" cy="90" r="13"/>
+        <circle class="orbit-body" id="orbit-body" cx="130" cy="32" r="6"/>
+      </svg>
+      <label class="budget orbit-ctrl">${w('Vận tốc', 'Speed')} <input type="range" id="orbit-speed" min="60" max="155" step="5" value="100"> <span id="orbit-speed-val">100%</span></label>
+      <div class="lab-buttons">
+        <button type="button" class="btn primary" id="orbit-launch">${w('Phóng hành tinh', 'Launch planet')}</button>
+        <button type="button" class="st-pill" id="orbit-reverse" aria-pressed="false">${w('Đảo chiều', 'Reverse')}</button>
+        <button type="button" class="st-pill" id="orbit-reset">${w('Đặt lại', 'Reset')}</button>
+      </div>
+      <output id="orbit-out">${w('100% tạo quỹ đạo tròn · 75% rơi vào sao · 145% bay thoát.', '100% for a circular orbit · 75% falls inward · 145% escapes.')}</output>`],
     ['signal', w('Bắt tín hiệu', 'Signal test'), w('Phản xạ','Reaction'), w('Chờ chữ “Bấm ngay” rồi bấm nút hoặc nhấn Space. Thử 5 lượt để xem trung vị.', 'Wait for “Go” and click or press Space. Finish five rounds to see your median.'),
       `<button type="button" id="signal-start">${w('Bắt đầu', 'Start')}</button><output id="signal-out"></output>
       <p id="rounds" class="device-note"></p>
       <label class="meal-option"><input type="checkbox" id="remember-score"> ${w('Lưu kỷ lục trên máy này', 'Remember my best on this device')}</label>
       <p id="best-score" hidden></p><button class="st-pill" id="reset-signal" type="button">${w('Xóa kết quả', 'Clear scores')}</button>`]
   ];
-  const available = panels.filter(([id]) => id === 'signal' || items.some(p => p.slug === id));
+  const available = panels.filter(([id]) => id === 'signal' || (id === 'orbit-lab' ? items.some(p => p.slug === 'celestia-lab') : items.some(p => p.slug === id)));
   return `<nav class="lab-buttons" aria-label="Labs">${available.map(([id, name])=>`<a href="#${id}">${name}</a>`).join('')}</nav>
     <noscript>${w('Bật JavaScript để trải nghiệm các bản mô phỏng.', 'Enable JavaScript to use the simulations.')}</noscript>
     <section id="today" class="lab-calendar" aria-busy="true" aria-label="${w('Hôm nay trong Labs','Today in Labs')}">
@@ -159,7 +174,9 @@ export function playground(items, url, lang) {
     <div class="lab-grid">${available.map(([id, name, category, hint, body],i) => `<section class="lab-panel" id="${id}">
       <header><p class="eyebrow"><span>0${i + 1}</span> ${category}</p><h2>${name}</h2><p>${hint}</p></header>
       <div class="lab-stage" hidden>${body}</div>
-      ${id !== 'signal' ? `<a href="${h(url('p/'+id+'/'))}">${w('Xem sản phẩm','View product')} →</a>` : `<a href="${h(url('changelog/#vote'))}">${w('Đề xuất thử nghiệm', 'Suggest an experiment')} →</a>`}
+      ${id === 'orbit-lab' ? `<a href="${h(url('p/celestia-lab/'))}">${w('Xem Celestia Lab', 'View Celestia Lab')} →</a>`
+        : id !== 'signal' ? `<a href="${h(url('p/'+id+'/'))}">${w('Xem sản phẩm','View product')} →</a>`
+        : `<a href="${h(url('changelog/#vote'))}">${w('Đề xuất thử nghiệm', 'Suggest an experiment')} →</a>`}
     </section>`).join('')}</div>`;
 }
 
@@ -182,11 +199,29 @@ export function journal(items, url, lang, author, base, renderCover) {
     w('Từ nét vẽ đến một chiếc xe chạy được', 'From a sketch to a moving cart'),
     w('Bảng vẽ chỉ có 12 × 7 ô. Từng khối đặt lên lưới sẽ thành một phần của xe trong thế giới 3D. Điều thú vị là bản vẽ đẹp chưa chắc đã đi qua được đoạn cầu gãy.', 'The drawing board has just 12 × 7 cells. Each block becomes a part of the cart in 3D. A beautiful design can still fail at the broken bridge.'),
     w('Mình muốn người chơi có thể sửa một chi tiết và thử lại. Bản xem trước 3D cho thấy cách các khối ghép với nhau, còn lịch sử hoàn tác giữ lại tối đa 15 bước.', 'I wanted players to be able to revise one detail and try again. The 3D preview shows how blocks fit together, and undo keeps up to 15 steps.')]);
+  if (items.some(p => p.slug === 'celestia-lab')) stories.push(['celestia-lab',
+    w('Bánh xe thời gian không cần phim quay sẵn', 'A time wheel without pre-recorded animation'),
+    w('Ở nhà chiếu hình vũ trụ, mọi thiên thể đều chạy theo lực hấp dẫn tính thật. Điều khó nhất là khi người xem kéo bánh xe thời gian đi ngược lại, hành tinh vẫn phải quay về đúng vị trí cũ.', 'In a gravity planetarium, every body moves under live physics. The hard part is scrubbing the time wheel backwards and having planets retrace their exact orbits.'),
+    w('Thay vì ghi lại lịch sử tọa độ rất tốn RAM, mô phỏng dùng phép tích phân đối xứng theo thời gian (Velocity Verlet) để tua xuôi hay ngược đều mượt như nhau.', 'Instead of buffering heavy coordinate histories in RAM, the simulation uses time-symmetric Velocity Verlet integration so forward and reverse scrubbing stay equally smooth.')]);
+  if (items.some(p => p.slug === 'eclipse-ascension')) stories.push(['eclipse-ascension',
+    w('Chặn đòn bằng nhịp nhìn thay vì đoán mò', 'Parrying by sight instead of guesswork'),
+    w('Với một trận đấu boss tốc độ nhanh, cảm giác "bấm đúng mà vẫn trúng đòn" làm người chơi nản rất nhanh. Mình muốn mọi đòn phản công đều đọc được rõ ràng ngay trên màn hình.', 'In a fast boss encounter, feeling like you timed a block right and still took damage breaks trust fast. Every counter window needed to read clearly on screen.'),
+    w('Mỗi đòn lao tới gắn với một vòng tròn khép dần quanh Kỵ Sĩ. Nhấn F đúng lúc chuyển đòn đánh sang tay bạn để ném trả bằng phím E — toàn bộ logic được khóa bởi 846 bài test tự động.', 'Each lunge pairs with a closing ring around the Knight. Pressing F on time captures the blow to throw back with E — locked down by 846 automated tests.')]);
   const notes = {
     [gameId]: [
       w('Thử thay đổi một chi tiết', 'Change just one detail'),
       w('Chọn một mẫu, chạy thử ở Dốc Phóng, rồi thay đổi vị trí một bánh xe. Giữ nguyên các phần còn lại để dễ nhận ra khác biệt khi tiếp đất.', 'Pick a template, test it on the ramp and then move one wheel. Keep everything else the same to see what changes on landing.'),
       w('Bản thử cần Roblox Studio. Trang dự án có hướng dẫn mở tệp và lịch sử thay đổi.', 'This build needs Roblox Studio. The project page includes file instructions and a release history.')
+    ],
+    'celestia-lab': [
+      w('Thử giữ quỹ đạo không bị vỡ', 'Keep an orbit from breaking'),
+      w('Đặt vận tốc ở mức 100% trong bản Phóng hành tinh ở Labs để tạo quỹ đạo gần tròn, sau đó thử giảm xuống 75% hoặc đẩy lên 145% để thấy ranh giới giữa rơi vào sao và vận tốc thoát.', 'Set speed to 100% in the Planet Slingshot Lab for a nearly circular orbit, then try 75% or 145% to feel the boundary between inward spiral and escape velocity.'),
+      w('Bản Labs mô phỏng hệ 2 vật thể gọn nhẹ; bản đầy đủ Celestia Lab hỗ trợ 9 cảnh nhiều thiên thể và hố đen.', 'The Labs widget runs a lightweight two-body model; full Celestia Lab supports nine multi-body scenes and black holes.')
+    ],
+    'eclipse-ascension': [
+      w('Nhịp 2 bước: Chặn rồi Ném trả', 'Two-beat rhythm: Parry then Return'),
+      w('Thay vì chỉ giảm sát thương, mỗi pha chặn đúng bằng phím F giúp bạn giữ lại chính đòn của boss rồi ném ngược lại bằng phím E để phá thế phòng thủ.', 'Rather than merely mitigating damage, a well-timed F parry stores the boss’s own strike so E throws it back to break stance.'),
+      w('Trang dự án có câu thử nhịp chặn đòn ở mục #sample, video 22 giây trận đấu thật và bản tải Windows thử nghiệm.', 'The project page includes a timing prompt in #sample, a 22-second gameplay video and a Windows preview build.')
     ],
     piewheel: [
       w('Làm sao tránh chọn nhầm?', 'How can I avoid accidental commands?'),
@@ -209,13 +244,16 @@ export function journal(items, url, lang, author, base, renderCover) {
     piewheel: [w('Tìm lệnh trong menu', 'Find a menu item'), w('Kéo và thả ngay tại con trỏ', 'Drag and release at the cursor')],
     studyos: [w('Ôn lại toàn bộ', 'Repeat the whole deck'), w('Ôn lại những thẻ chưa nhớ', 'Revisit missed cards')],
     'happy-meal': [w('Xem mọi địa điểm', 'Browse every place'), w('Chỉ quay món vừa túi tiền', 'Spin within a budget')],
-    'draw-weld-cart-survival': [w('Nét vẽ trên mặt phẳng', 'A flat sketch'), w('Xe lăn bánh trong không gian 3D', 'A vehicle that moves in 3D')]
+    'draw-weld-cart-survival': [w('Nét vẽ trên mặt phẳng', 'A flat sketch'), w('Xe lăn bánh trong không gian 3D', 'A vehicle that moves in 3D')],
+    'celestia-lab': [w('Phim quỹ đạo dựng sẵn', 'Pre-baked orbit clip'), w('Lực hấp dẫn tính thật, tua xuôi ngược', 'Live gravity, forward & reverse')],
+    'eclipse-ascension': [w('Đoán khung chặn đòn ẩn', 'Guessing hidden parry frames'), w('Vòng tín hiệu rõ để chặn & ném trả', 'Clear telegraph to parry & return')]
   };
   const posts = stories.filter(([slug]) => items.some(p => p.slug === slug));
   return `<p class="byline">${h(author)} · DevOrbit</p>
     <nav class="lab-buttons" aria-label="Devlog">${posts.map(([id]) => `<a href="#${id}">${h(items.find(p=>p.slug===id).name)}</a>`).join('')}</nav>
       ${posts.length ? `<details class="build-notes" id="build-notes"><summary>${w('Đang làm gì với DevOrbit?', 'DevOrbit updates')}</summary>
       <ol>
+        <li><time datetime="2026-12-25">25/12/2026</time><p>${w('Mình thêm Newsfeed "Hôm nay / Tuần này có gì mới?" trên Nhật ký, rà soát bảo mật/Ops toàn dự án, tinh chỉnh giao diện 1280px và hoàn thiện đủ 27/27 bản thử tương tác.', 'Added the "What’s new today / this week?" Newsfeed on Changelog, completed a full security/Ops audit, refined 1280px layouts and finished interactive samples for all 27 projects.')}</p></li>
         <li><time datetime="2026-12-20">20/12/2026</time><p>${w('Mình đang giảm dung lượng trang chủ trên điện thoại, tách phần tải và thư viện ảnh sang trang dự án. Nền sao giờ tiếp tục trôi khi cuộn.', 'I’m reducing the mobile home page payload by moving downloads and gallery code to project pages. The stars now keep moving as you scroll.')}</p></li>
         <li><time datetime="2026-12-19">19/12/2026</time><p>${w('Mình thêm cách chọn dự án theo nhu cầu và mở bản đồ toàn màn hình. Bạn có thể tìm bằng tên hoặc khám phá từng quỹ đạo.', 'I added filters for what you want to do and a full-screen map. Search by name or explore each orbit.')}</p></li>
       </ol>
@@ -229,11 +267,15 @@ export function journal(items, url, lang, author, base, renderCover) {
       const poster = shot ? renderCover(shot.url, shot.description) : p.cover ? renderCover(p.cover) : '';
       const play = w('Xem thao tác trong Labs', 'Watch the Labs demo');
       const media = video ? `<a class="video-poster" data-ev="video_start" href="${h(video)}" data-video="${h(video)}" data-title="PieWheel · Labs" data-fail="${w('Mở video gốc', 'Open original video')}">${poster}<span class="play">${play} ▶</span></a>` : poster;
+      const actionLink = id === gameId ? `<a href="${h(url('p/'+id+'/#bat-dau'))}">Roblox Studio →</a>`
+        : id === 'celestia-lab' ? `<a href="${h(url('labs/#orbit-lab'))}">${w('Thử phóng hành tinh','Try Planet Slingshot')} →</a>`
+        : id === 'eclipse-ascension' ? `<a href="${h(url('p/'+id+'/#sample'))}">${w('Thử canh chặn đòn','Try parry timing')} →</a>`
+        : `<a href="${h(url('labs/#'+id))}">${w('Thử tương tác','Try it')} →</a>`;
       return `<article id="${id}">${media}
         <p class="eyebrow">${h(p.name)}</p><h2>${title}</h2><p>${intro}</p>
         <div class="story-change"><span>${before}</span><strong>→ ${after}</strong></div><p>${detail}</p>
         <h3>${notes[id][0]}</h3><p>${notes[id][1]}</p><p>${notes[id][2]}</p>${study(id, lang)}
-        ${id === gameId ? `<a href="${h(url('p/'+id+'/#bat-dau'))}">Roblox Studio →</a>` : `<a href="${h(url('labs/#'+id))}">${w('Thử tương tác','Try it')} →</a>`} · <a href="${h(url('p/'+id+'/'))}">${h(p.name)}</a></article>`;
+        ${actionLink} · <a href="${h(url('p/'+id+'/'))}">${h(p.name)}</a></article>`;
     }).join('')}</div>
     <h2>${w('Những dấu mốc của mình', 'Milestones')}</h2><ol class="journey">${items.map(p=>({p,c:releases(p).filter(c=>c.date).at(-1)})).filter(x=>x.c)
       .sort((a,b)=>a.c.date.localeCompare(b.c.date)).map(({p,c})=>`<li><time>${h(c.date)}</time> <a href="${h(url('p/'+p.slug+'/#thay-doi'))}">${h(p.name)}</a></li>`).join('')}</ol>

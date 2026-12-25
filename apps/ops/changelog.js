@@ -9,8 +9,18 @@ import { randomBytes } from 'node:crypto';
 import { OpsError } from './ops.js';
 
 const MAX_ENTRIES = 10;
+const VN_OFFSET_MS = 7 * 3600 * 1000;
 const AUTO_LINE = /^\s*(?:#+\s*)?(?:\*\*)?\s*(?:full changelog|what's changed|new contributors)\b|\bby @[\w-]+ in https?:\/\//i;
-const normVersion = v => String(v || '').trim().replace(/^v(?=\d)/i, '');
+export const normVersion = v => String(v || '').trim().replace(/^v(?=\d)/i, '');
+
+// Đổi mốc ISO UTC sang ngày lịch Việt Nam (UTC+7); chuỗi ngày thuần YYYY-MM-DD giữ nguyên.
+export function vnIsoDate(ts) {
+  const s = String(ts || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const ms = Date.parse(s);
+  if (!Number.isFinite(ms)) return '';
+  return new Date(ms + VN_OFFSET_MS).toISOString().slice(0, 10);
+}
 
 export function repoOf(source) {
   const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/.exec(String(source || ''));
@@ -32,11 +42,28 @@ export function plainText(s, max = 400) {
   return t;
 }
 
+// Tách tối đa 3 gạch đầu dòng thuần văn bản để chủ đưa nhanh lên Newsfeed.
+export function releaseHighlights(rel, max = 3) {
+  if (!rel || rel.draft) return [];
+  const lines = String(rel.body || '').split(/\r?\n/).filter(l => !AUTO_LINE.test(l));
+  return lines.filter(l => /^\s*[-*+]\s+\S/.test(l)).slice(0, max).map(l => plainText(l, 160)).filter(Boolean);
+}
+
+// So sánh bản tải hiện có với bản release mới nhất trên GitHub để cảnh báo lệch phiên bản.
+export function downloadVersionLag(downloads = [], latestVersion = '') {
+  const target = normVersion(latestVersion);
+  if (!target || !Array.isArray(downloads) || !downloads.length) return null;
+  const dlVers = [...new Set(downloads.map(d => normVersion(d?.version)).filter(Boolean))];
+  if (!dlVers.length) return null;
+  const matched = dlVers.some(v => v.toLowerCase() === target.toLowerCase());
+  return matched ? null : { latestRelease: target, downloadVersions: dlVers, lagged: true };
+}
+
 // Một release GitHub => mục changelog. Ghi chú: các gạch đầu dòng đầu tiên của nội dung, hoặc tên release nếu khác số phiên bản.
 export function releaseEntry(rel) {
   if (!rel || rel.draft) return null;
   const version = normVersion(rel.tag_name);
-  const date = String(rel.published_at || rel.created_at || '').slice(0, 10);
+  const date = vnIsoDate(rel.published_at || rel.created_at || '');
   if (!/^[0-9A-Za-z][0-9A-Za-z.+-]{0,29}$/.test(version) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   // Bỏ các dòng GitHub tự sinh ("What's Changed", "Full Changelog: …", "* x by @y in …", "New Contributors").
   const lines = String(rel.body || '').split(/\r?\n/).filter(l => !AUTO_LINE.test(l));
@@ -83,16 +110,22 @@ export async function planChangelog({ drafts, gh }) {
   for (const d of drafts) {
     const repo = repoOf(d.content.source);
     if (!repo) continue;
-    const entries = (await gh.releases(repo)).map(releaseEntry).filter(Boolean);
+    const rawRels = await gh.releases(repo);
+    const entries = rawRels.map(releaseEntry).filter(Boolean);
     const { changelog, added } = mergeChangelog(d.content.changelog || [], entries);
-    const latest = changelog.map(c => c.date).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || '')).sort().at(-1) || '';
-    const latestMs = latest ? Date.parse(latest + 'T00:00:00Z') : NaN;
-    // Gợi ý: commit sau ngày của mục mới nhất (bỏ merge), để chủ tự viết ghi chú cho bản web không đánh số phiên bản.
+    const latestRel = entries.sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+    const addedVers = new Set(added.map(a => a.version.toLowerCase()));
+    const highlights = rawRels.filter(r => addedVers.has(normVersion(r?.tag_name).toLowerCase()))
+      .flatMap(r => releaseHighlights(r)).slice(0, 3);
+    const downloadLag = downloadVersionLag(d.content.downloads, latestRel?.version || '');
+    const latest = changelog.map(c => c.date).filter(dt => /^\d{4}-\d{2}-\d{2}$/.test(dt || '')).sort().at(-1) || '';
+    const latestMs = latest ? Date.parse(latest + 'T00:00:00+07:00') : NaN;
+    // Gợi ý: commit sau ngày của mục mới nhất theo giờ VN (bỏ merge), để chủ tự viết ghi chú cho bản web không đánh số phiên bản.
     const since = Number.isFinite(latestMs) ? new Date(latestMs + 86400000).toISOString() : '';
     const commits = (await gh.commits(repo, since))
-      .map(c => ({ date: String(c.commit?.author?.date || '').slice(0, 10), msg: plainText(String(c.commit?.message || '').split('\n')[0], 120) }))
+      .map(c => ({ date: vnIsoDate(c.commit?.author?.date || ''), msg: plainText(String(c.commit?.message || '').split('\n')[0], 120) }))
       .filter(c => c.msg && !/^merge\b/i.test(c.msg));
-    plan.push({ id: d.id, slug: d.slug, repo, added, changelog, suggestions: commits.slice(0, 10) });
+    plan.push({ id: d.id, slug: d.slug, repo, added, changelog, latestRelease: latestRel, downloadLag, highlights, suggestions: commits.slice(0, 10) });
   }
   return plan;
 }
@@ -122,7 +155,11 @@ export async function syncChangelog({ dbFile, gh, apply = false, skip = [] }) {
     return {
       applied: apply,
       note: apply ? 'Đã ghi vào bản nháp. Trang công khai chỉ đổi sau khi chủ duyệt lại sản phẩm.' : 'Chạy thử: chưa ghi gì. Thêm --apply để ghi vào bản nháp.',
-      products: plan.map(p => ({ slug: p.slug, repo: p.repo, newReleases: p.added, commitSuggestions: p.suggestions }))
+      products: plan.map(p => ({
+        slug: p.slug, repo: p.repo, newReleases: p.added, commitSuggestions: p.suggestions,
+        ...(p.highlights?.length ? { newsfeedHighlights: p.highlights } : {}),
+        ...(p.downloadLag ? { downloadLag: p.downloadLag } : {})
+      }))
     };
   } finally { db.close(); }
 }

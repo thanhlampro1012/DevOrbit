@@ -955,4 +955,54 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
     assert.match(homeVi, /<p class="card-tags"><button type="button" class="quick-open"/);
     assert.match(homeVi, /<div class="catalog-status">[\s\S]*?<div class="catalog-links" hidden><\/div><\/div>/);
   });
+
+  test('Pha 2.3 + 3.1 + 3.3: Labs Phóng hành tinh, Devlog 2 Flagship, nút GitHub Issues an toàn và chuẩn OG Cards', async () => {
+    const { renderDetail, renderDiscovery, renderCatalog, renderChangelog } = await import('../apps/api/public-site.js');
+    const { normalize } = await import('../packages/domain/rules.js');
+    const base = 'https://me.github.io/DevOrbit/';
+    const items = projectPublic([
+      { slug: 'celestia-lab', name: 'Celestia Lab', category: 'Web', summary: 'Nhà chiếu hình', body: 'B',
+        platform: 'web', state: 'published', approved: true, sample: false,
+        cover: 'https://me.github.io/DevOrbit/assets/covers/celestia-lab.jpg',
+        source: 'https://github.com/me/Celestia_Lab' },
+      { slug: 'eclipse-ascension', name: 'ECLIPSE: Ascension', category: 'Game', summary: 'Boss fight', body: 'B',
+        platform: 'game', state: 'published', approved: true, sample: false,
+        source: 'https://github.com/me/EclipseAscension' },
+      { slug: 'our-little-universe', name: 'our little universe', category: 'Web', summary: 'Riêng tư', body: 'B',
+        platform: 'web', state: 'published', approved: true, sample: false }
+    ], ['me.github.io', 'github.com']);
+
+    // Pha 2.3: Labs có #orbit-lab khi có celestia-lab; Devlog có 2 bài mới + mốc 25/12/2026
+    const labsVi = renderDiscovery({ page: 'labs', items, author: 'Lâm', base, lang: 'vi' });
+    const labsNoCel = renderDiscovery({ page: 'labs', items: items.slice(2), author: 'Lâm', base, lang: 'vi' });
+    assert.match(labsVi, /id="orbit-lab"[\s\S]*id="orbit-launch"[\s\S]*id="orbit-reverse"/);
+    assert.doesNotMatch(labsNoCel, /id="orbit-lab"/);
+    const devlogVi = renderDiscovery({ page: 'devlog', items, author: 'Lâm', base, lang: 'vi' });
+    assert.match(devlogVi, /datetime="2026-12-25"/);
+    assert.match(devlogVi, /id="celestia-lab"[\s\S]*id="case-celestia-lab"/);
+    assert.match(devlogVi, /id="eclipse-ascension"[\s\S]*id="case-eclipse-ascension"/);
+
+    // Pha 3.1: nút GitHub Issues chỉ hiện trên repo GitHub công khai, ẩn ở bản riêng tư và preview
+    const detPubVi = renderDetail({ pub: items[0], base, lang: 'vi' });
+    const detPubEn = renderDetail({ pub: items[0], base, lang: 'en' });
+    const detPriv = renderDetail({ pub: items[2], base, lang: 'vi' });
+    const detPrev = renderDetail({ pub: items[0], base, lang: 'vi', preview: true });
+    assert.match(detPubVi, /class="issue-link" href="https:\/\/github\.com\/me\/Celestia_Lab\/issues\/new\?title=%5Bcelestia-lab%5D%20"/);
+    assert.match(detPubVi, /Hậu trường thiết kế Celestia Lab/);
+    assert.match(detPubEn, /Report an issue \(GitHub\)/);
+    assert.doesNotMatch(detPriv, /class="issue-link"/);
+    assert.doesNotMatch(detPrev, /class="issue-link"/);
+
+    // Pha 3.3: chuẩn hóa OG site_name, locale:alternate, image width/height và fallback share image
+    const homeVi = renderCatalog({ items, base, normalize, lang: 'vi' });
+    const clEn = renderChangelog({ items, author: 'Lam', base, lang: 'en' });
+    assert.match(homeVi, /property="og:site_name" content="DevOrbit"/);
+    assert.match(homeVi, /property="og:locale:alternate" content="en_US"/);
+    assert.match(homeVi, /property="og:image:width" content="1200"><meta property="og:image:height" content="630"/);
+    assert.match(clEn, /property="og:locale:alternate" content="vi_VN"/);
+    assert.match(clEn, /property="og:image:width" content="1200"><meta property="og:image:height" content="630"/);
+    assert.match(detPubVi, /property="og:image:width" content="1600"><meta property="og:image:height" content="900"/);
+    assert.match(detPriv, /property="og:image" content="https:\/\/me\.github\.io\/DevOrbit\/assets\/share\/home\.jpg"/);
+    assert.match(detPriv, /property="og:image:width" content="1200"><meta property="og:image:height" content="630"/);
+  });
 });

@@ -280,7 +280,15 @@ def revisit(p):
     p.goto(BASE + 'labs/')
     p.wait_for_selector('#daily-choices button')
     assert p.inner_text('#daily-word') == 'luggage'
-    assert p.get_attribute('#mission-link','href') == '#signal'
+    assert p.get_attribute('#mission-link','href') == '#happy-meal'
+    # Kiểm mini-demo Phóng hành tinh (Celestia · Velocity Verlet) và đảo chiều thời gian.
+    assert p.is_visible('#orbit-lab #orbit-launch')
+    p.click('#orbit-launch')
+    assert p.wait_for_function("() => document.querySelector('#orbit-trail')?.getAttribute('d')?.length > 20")
+    p.click('#orbit-reverse')
+    assert p.get_attribute('#orbit-reverse', 'aria-pressed') == 'true'
+    p.click('#orbit-reset')
+    assert p.get_attribute('#orbit-reverse', 'aria-pressed') == 'false'
     p.locator('#daily-choices button').filter(has_text='trọng lực').click()
     p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     assert 'Chưa đúng' in p.inner_text('#daily-result')
@@ -303,9 +311,11 @@ def revisit(p):
     p.goto(BASE + 'labs/')
     assert p.inner_text('#daily-word') == 'platform'
     assert p.locator('#daily-choices [disabled]').count() == 0
-    assert p.get_attribute('#mission-link','href') == '#piewheel'
+    assert p.get_attribute('#mission-link','href') == '#studyos'
     p.click('#mission-link')
-    p.locator('.pie-pad [data-command]').first.click()
+    for _ in range(5):
+        p.click('#flashcard')
+        p.click('[data-rate="1"]')
     assert p.inner_text('#mission-status')
     p.reload()
     assert p.inner_text('#mission-status')
@@ -419,12 +429,28 @@ def profile(p):
         assert p.is_visible('#uses-bio') and p.is_visible('.about .facts')
         assert p.is_visible('a[href="#proof"]')
         p.goto(BASE + prefix + 'devlog/#case-studyos')
-        assert p.locator('details.case-study').count() == 3
+        assert p.locator('details.case-study').count() == 5
         assert p.is_visible('#case-studyos code')
-        assert p.locator('#build-notes time').count() >= 2
+        assert p.locator('#case-celestia-lab code').count() == 1
+        assert p.locator('#case-eclipse-ascension code').count() == 1
+        assert p.locator('#build-notes time').count() >= 3
         p.click('.stories .video-poster')
         p.wait_for_selector('.stories video')
-    print('Đạt ẩn CV ở cả hai ngôn ngữ, giữ thông tin cá nhân, ví dụ code và video Hậu trường.')
+        # Pha 3.1 + 3.3: nút GitHub Issues chỉ hiện trên repo công khai + chuẩn OG Cards.
+        p.goto(BASE + prefix + 'p/celestia-lab/')
+        assert p.locator('.product-tools a.issue-link').count() == 1
+        assert 'issues/new' in (p.get_attribute('.product-tools a.issue-link', 'href') or '')
+        assert p.get_attribute('meta[property="og:site_name"]', 'content') == 'DevOrbit'
+        assert p.get_attribute('meta[property="og:image:width"]', 'content') == '1600'
+        assert p.get_attribute('meta[property="og:image:height"]', 'content') == '900'
+        p.goto(BASE + prefix + 'p/our-little-universe/')
+        assert p.locator('.product-tools a.issue-link').count() == 0
+        p.goto(BASE + prefix + 'p/desktop-pet/')
+        assert p.locator('.product-tools a.issue-link').count() == 0
+        p.goto(BASE + prefix + 'changelog/')
+        assert p.get_attribute('meta[property="og:image:width"]', 'content') == '1200'
+        assert p.get_attribute('meta[property="og:image:height"]', 'content') == '630'
+    print('Đạt ẩn CV ở cả hai ngôn ngữ, giữ thông tin cá nhân, ví dụ code, video Hậu trường, GitHub Issues và OG Cards.')
 
 
 def privacy(p):

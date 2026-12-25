@@ -59,6 +59,17 @@
   box-shadow:0 5px #bea8ee,0 10px #9478c6; margin:4px 0 14px; }
 .lab-stage #flashcard.flipped { background:#e3d5ff; }
 #restart-deck { border-color:transparent; background:none; }
+#orbit-lab { --lab-ink:125,211,252; }
+#orbit-lab .lab-stage { gap:12px; padding:16px 12px; border:1px solid var(--line); border-radius:18px;
+  background:radial-gradient(circle at 50% 42%,rgba(var(--lab-ink),.14),transparent 62%),var(--bg-deep); }
+.orbit-sim { width:min(100%,300px); height:auto; display:block; }
+.orbit-sim .orbit-ring { stroke:rgba(var(--lab-ink),.35); stroke-width:1.4; stroke-dasharray:4 5; }
+.orbit-sim .orbit-trail { stroke:rgb(var(--lab-ink)); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; opacity:.88; }
+.orbit-sim .orbit-star { fill:#ffd166; stroke:rgba(255,209,102,.38); stroke-width:6; }
+.orbit-sim .orbit-body { fill:rgb(var(--lab-ink)); stroke:var(--bg); stroke-width:2; }
+.orbit-ctrl { width:min(100%,300px); font-variant-numeric:tabular-nums; }
+.orbit-ctrl input[type="range"] { flex:1 1 120px; accent-color:rgb(var(--lab-ink)); min-height:44px; }
+#orbit-speed-val { min-width:44px; text-align:right; font:650 .92rem ui-monospace,monospace; color:var(--fg-strong); }
 #signal { --lab-ink:102,229,196; }
 #signal .lab-stage { min-height:310px; padding-top:20px; background:radial-gradient(ellipse at center,rgba(var(--lab-ink),.16),transparent 60%); }
 .lab-stage #signal-start { width:min(82%,max(158px,8em)); aspect-ratio:1; font-size:1.16rem; border:2px solid rgb(var(--lab-ink)); border-radius:50%;
@@ -68,6 +79,8 @@
 .lab-stage #signal-start.waiting { border-color:var(--warn); }
 .lab-stage #signal-start.lit { background:#6ceac4; color:#092f29; box-shadow:0 0 44px #3ee6b972; }
 [data-theme="light"] #signal { --lab-ink:4,98,85; }
+[data-theme="light"] #orbit-lab { --lab-ink:12,84,132; }
+[data-theme="light"] #orbit-lab .orbit-star { fill:#b86b00; stroke:rgba(184,107,0,.28); }
 [data-theme="light"] #piewheel { --lab-ink:32,74,150; }
 [data-theme="light"] #studyos { --lab-ink:99,55,140; }
 [data-theme="light"] #happy-meal { --lab-ink:144,61,12; }
@@ -88,10 +101,10 @@
 @keyframes signal-pulse { 50% { opacity:.4; scale:1.1; } }
 @keyframes turn-card { from { transform:perspective(500px) rotateX(72deg); } }
 @media(min-width:800px) {
-  .lab-grid :is(#piewheel,#signal) { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); grid-template-rows:1fr auto 1fr; gap:0 28px; }
-  .lab-grid :is(#piewheel,#signal) header { grid-row:2; }
-  .lab-grid :is(#piewheel,#signal) .lab-stage { grid-column:2; grid-row:1 / 4; }
-  .lab-grid :is(#piewheel,#signal) > a { grid-row:3; margin-top:8px; }
+  .lab-grid :is(#piewheel,#orbit-lab,#signal) { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); grid-template-rows:1fr auto 1fr; gap:0 28px; }
+  .lab-grid :is(#piewheel,#orbit-lab,#signal) header { grid-row:2; }
+  .lab-grid :is(#piewheel,#orbit-lab,#signal) .lab-stage { grid-column:2; grid-row:1 / 4; }
+  .lab-grid :is(#piewheel,#orbit-lab,#signal) > a { grid-row:3; margin-top:8px; }
   .lab-panel h2 { font-size:2rem; }
 }
 @media (forced-colors:active) {

@@ -29,6 +29,7 @@
     'piewheel':w('Dùng menu vòng để đổi chữ trong một cử chỉ.', 'Change text with one radial menu gesture.'),
     'happy-meal':w('Chọn một món vừa túi tiền bằng vòng quay.', 'Spin for a meal within budget.'),
     'studyos':w('Nhớ đủ năm từ trong một bộ thẻ.', 'Master five words in a deck.'),
+    'orbit-lab':w('Phóng hành tinh hoàn thành một vòng quỹ đạo ổn định.', 'Launch a planet to complete one stable orbit.'),
     'signal':w('Hoàn thành năm lượt phản xạ để xem trung vị.', 'Finish five reaction rounds to see your median.')
   };
   let updateDaily;
@@ -277,6 +278,109 @@
       if (el.dataset.rate === '0') { missed.add(card); queue.push(card); }
       flipped = false; render(); save(); (queue.length ? flash : restart).focus();
     }; });
+  }
+  const orbitBtn = one('#orbit-launch');
+  if (orbitBtn) {
+    const speed = one('#orbit-speed'), speedVal = one('#orbit-speed-val');
+    const revBtn = one('#orbit-reverse'), resetBtn = one('#orbit-reset');
+    const body = one('#orbit-body'), trail = one('#orbit-trail'), out = one('#orbit-out');
+    const cx = 130, cy = 90, r0 = 58, v0 = 1.65, mu = r0 * v0 * v0;
+    let raf = 0, running = false, reversed = false;
+    let x = 0, y = -r0, vx = v0, vy = 0, swept = 0, orbits = 0, lastAngle = -Math.PI / 2, pts = [];
+    const accel = (px, py) => {
+      const r2 = px * px + py * py, r = Math.sqrt(r2) || 1;
+      const f = -mu / (r2 * r);
+      return [f * px, f * py, r];
+    };
+    const draw = () => {
+      body.setAttribute('cx', (cx + x).toFixed(1));
+      body.setAttribute('cy', (cy + y).toFixed(1));
+      trail.setAttribute('d', pts.length > 1 ? 'M' + pts.map(([px, py]) => px.toFixed(1) + ' ' + py.toFixed(1)).join('L') : '');
+    };
+    const stopOrbit = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } running = false; };
+    const resetOrbit = (msg) => {
+      stopOrbit();
+      reversed = false;
+      revBtn.setAttribute('aria-pressed', 'false');
+      x = 0; y = -r0; vx = v0 * (Number(speed.value) / 100); vy = 0;
+      swept = 0; orbits = 0; lastAngle = Math.atan2(y, x);
+      pts = [[cx + x, cy + y]];
+      draw();
+      out.value = msg ?? w('100% tạo quỹ đạo tròn · 75% rơi vào sao · 145% bay thoát.', '100% for a circular orbit · 75% falls inward · 145% escapes.');
+    };
+    const stepVerlet = () => {
+      const dt = 0.65;
+      const [ax1, ay1] = accel(x, y);
+      vx += ax1 * dt * 0.5; vy += ay1 * dt * 0.5;
+      x += vx * dt; y += vy * dt;
+      const [ax2, ay2, r] = accel(x, y);
+      vx += ax2 * dt * 0.5; vy += ay2 * dt * 0.5;
+      const ang = Math.atan2(y, x);
+      let da = ang - lastAngle;
+      if (da > Math.PI) da -= 2 * Math.PI;
+      if (da < -Math.PI) da += 2 * Math.PI;
+      swept += da; lastAngle = ang;
+      pts.push([cx + x, cy + y]);
+      if (pts.length > 260) pts.shift();
+      if (r < 17) return 'crash';
+      if (r > 132) return 'escape';
+      const done = Math.floor(Math.abs(swept) / (2 * Math.PI));
+      if (done > orbits) {
+        orbits = done;
+        complete('orbit-lab');
+        out.value = w(`Hoàn thành ${orbits} vòng quỹ đạo ổn định!`, `Completed ${orbits} stable orbit${orbits > 1 ? 's' : ''}!`);
+        if (orbits >= 3) return 'done';
+      }
+      return '';
+    };
+    const tick = () => {
+      if (!running || document.hidden) { raf = 0; return; }
+      for (let i = 0; i < 2; i++) {
+        const res = stepVerlet();
+        if (res === 'crash') { draw(); stopOrbit(); out.value = w('Hành tinh rơi vào sao trung tâm! Thử vận tốc gần 100%.', 'Planet fell into the star! Try a speed near 100%.'); return; }
+        if (res === 'escape') { draw(); stopOrbit(); out.value = w('Vượt vận tốc thoát — hành tinh bay khỏi hệ sao! Thử gần 100%.', 'Escape velocity reached — planet left the system! Try near 100%.'); return; }
+        if (res === 'done') { draw(); stopOrbit(); return; }
+      }
+      draw();
+      raf = requestAnimationFrame(tick);
+    };
+    speed.oninput = () => {
+      speedVal.textContent = speed.value + '%';
+      if (!running) resetOrbit();
+    };
+    orbitBtn.onclick = () => {
+      resetOrbit(w('Đang bay theo lực hấp dẫn…', 'Orbiting under live gravity…'));
+      start('orbit-lab');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let res = '';
+        for (let i = 0; i < 360 && !res; i++) res = stepVerlet();
+        draw();
+        if (res === 'crash') out.value = w('Hành tinh rơi vào sao trung tâm! Thử vận tốc gần 100%.', 'Planet fell into the star! Try a speed near 100%.');
+        else if (res === 'escape') out.value = w('Vượt vận tốc thoát — hành tinh bay khỏi hệ sao! Thử gần 100%.', 'Escape velocity reached — planet left the system! Try near 100%.');
+        else if (!orbits) out.value = w('Quỹ đạo elip lớn — bấm Đảo chiều để tua ngược.', 'Wide elliptical orbit — press Reverse to trace backwards.');
+        return;
+      }
+      running = true;
+      raf = requestAnimationFrame(tick);
+    };
+    revBtn.onclick = () => {
+      if (!pts.length || pts.length < 2) { orbitBtn.click(); return; }
+      reversed = !reversed;
+      revBtn.setAttribute('aria-pressed', String(reversed));
+      vx = -vx; vy = -vy;
+      out.value = reversed ? w('Đang tua ngược quỹ đạo (Velocity Verlet).', 'Reversing orbit (Velocity Verlet).') : w('Đang chạy xuôi thời gian.', 'Running forward in time.');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        for (let i = 0; i < 45; i++) { if (stepVerlet()) break; }
+        draw();
+      } else if (!running) { running = true; raf = requestAnimationFrame(tick); }
+    };
+    resetBtn.onclick = () => resetOrbit();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0; }
+      else if (!document.hidden && running && !raf) raf = requestAnimationFrame(tick);
+    });
+    document.addEventListener('devorbit-clear', () => resetOrbit());
+    resetOrbit();
   }
   const signal = one('#signal-start'), score = one('#signal-out');
   const rounds = one('#rounds'), remember = one('#remember-score'), best = one('#best-score');

@@ -1,0 +1,36 @@
+# DevOrbit · Pha 1.2 · tự động quét GitHub Releases mới ở các repo sản phẩm công khai
+# và đối chiếu với bản đang sống trên GitHub Pages để tạo báo cáo sẵn đưa lên Newsfeed.
+# Chỉ đọc: không dùng secrets ngoài GITHUB_TOKEN mặc định, không sửa repo, không tự deploy.
+name: release-watch
+on:
+  schedule:
+    - cron: '17 3 * * 1' # 03:17 UTC thứ Hai hằng tuần (sau link-check 1 giờ)
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'URL trang công khai (để trống = GitHub Pages của repo này)'
+        required: false
+permissions:
+  contents: read
+jobs:
+  release-watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 26 }
+      - name: Quét Release mới đa repo
+        shell: bash
+        env:
+          INPUT_BASE: ${{ inputs.base }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          BASE="${INPUT_BASE:-https://${OWNER,,}.github.io/${REPO}/}"
+          node scripts/release-watch.mjs --base "$BASE" --out dist/release-watch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: release-watch-report, path: dist/release-watch/, retention-days: 30 }

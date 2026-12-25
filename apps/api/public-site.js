@@ -11,6 +11,17 @@ import { qrSvg } from '../../packages/domain/qr.js';
 export const SHOW_CV = false;
 export const sharePages = ['home', 'uses', 'changelog', 'labs', 'devlog'];
 const shareImage = (base, page) => abs(base, '/assets/share/' + page + '.jpg');
+const githubIssueUrl = (source, slug) => {
+  const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/.exec(String(source || ''));
+  return m ? `https://github.com/${m[1]}/${m[2]}/issues/new?title=${encodeURIComponent(`[${slug}] `)}` : '';
+};
+const inferOgSize = (image, explicit) => {
+  if (Array.isArray(explicit) && explicit[0] > 0 && explicit[1] > 0) return explicit;
+  if (!image) return null;
+  if (/\/assets\/share\/[^/?#]+\.jpg(?:[?#]|$)/i.test(image)) return [1200, 630];
+  if (/\/covers\/[^/?#]+\.(?:jpg|jpeg|webp)(?:[?#]|$)/i.test(image)) return [1600, 900];
+  return null;
+};
 
 export const PLATFORM_LABEL = { web: 'Web', windows: 'Windows', game: 'Game', other: 'Khác' };
 export const STATUS_LABEL = { released: 'Đã phát hành', beta: 'Thử nghiệm', 'in-development': 'Đang phát triển' };
@@ -66,7 +77,7 @@ const T = {
     catDesc: (n, label, a) => `${n} sản phẩm ${label} của ${a || 'tác giả'} — ảnh thật, thông số kỹ thuật và link dùng thử/tải về.`,
     universeLegend: 'Chú giải màu nền tảng', relReasonSame: 'Cùng mục đích & nền tảng', relReasonNeed: 'Cùng mục đích sử dụng', relReasonPf: 'Cùng nền tảng',
     demoLive: 'Dùng thử trực tiếp', signedNote: 'Chưa ký số EV (kiểm SHA-256 trước khi chạy)',
-    changelogTitle: 'Nhật ký phát triển', changelogDesc: 'Toàn bộ lịch sử cập nhật và phát hành của các sản phẩm đã công bố.',
+    changelogTitle: 'Nhật ký phát triển', changelogDesc: 'Điểm tin sản phẩm mới cập nhật hôm nay và tuần này cùng toàn bộ lịch sử phát hành.',
     changelogAll: 'Xem toàn bộ nhật ký →', changelogFilter: 'Lọc theo sản phẩm', changelogAllProd: 'Tất cả sản phẩm',
     changelogCount: n => `${n} bản cập nhật`, rssSub: 'Theo dõi RSS',
     newsKickerToday: 'Hôm nay', newsKickerWeek: 'Tuần này', newsKickerRecent: 'Mới cập nhật',
@@ -123,7 +134,7 @@ const T = {
     catDesc: (n, label, a) => `${n} ${label} products by ${a || 'the author'} — real screenshots, specs, and verified demo/download links.`,
     universeLegend: 'Platform color legend', relReasonSame: 'Same goal & platform', relReasonNeed: 'Same use case', relReasonPf: 'Same platform',
     demoLive: 'Try live demo', signedNote: 'Unsigned indie build (verify SHA-256 before running)',
-    changelogTitle: 'Changelog', changelogDesc: 'Full release and update timeline across all published products.',
+    changelogTitle: 'Changelog', changelogDesc: 'What’s new today and this week across recently updated products, plus the full release timeline.',
     changelogAll: 'View full changelog →', changelogFilter: 'Filter by product', changelogAllProd: 'All products',
     changelogCount: n => `${n} update${n === 1 ? '' : 's'}`, rssSub: 'Subscribe RSS',
     newsKickerToday: 'Today', newsKickerWeek: 'This week', newsKickerRecent: 'Recently updated',
@@ -279,8 +290,9 @@ function searchEmbed(items, base, lang, path) {
   }));
   return `<script type="application/json" id="pub-search">${JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')}</script>`;
 }
-function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'index,follow', preview = false, analytics = null, tone = '', author = '', lang = 'vi', alt = true, canon = true, profile = null, showCredits = true, searchItems = null, sampleSlug = '' }) {
+function shell({ title, desc, path = '/', base, image, imageSize = null, jsonLd, body, robots = 'index,follow', preview = false, analytics = null, tone = '', author = '', lang = 'vi', alt = true, canon = true, profile = null, showCredits = true, searchItems = null, sampleSlug = '' }) {
   const gh = ghProfile(base), t = T[L(lang)], canonical = link(base, lang, path);
+  const ogSize = inferOgSize(image, imageSize);
   const activeNav = p => path === p || (p === '/' && path.startsWith('/c/'));
   const sectionCss = activeNav('/devlog/') ? 'stories.css' : path.startsWith('/p/') ? 'product.css' : activeNav('/uses/') ? 'profile.css' :
     activeNav('/changelog/') ? 'updates.css' : activeNav('/') && canon ? 'catalog.css' : '';
@@ -301,9 +313,10 @@ function shell({ title, desc, path = '/', base, image, jsonLd, body, robots = 'i
     alt && !preview ? LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${h(link(base, l, path))}">`).join('') + `<link rel="alternate" hreflang="x-default" href="${h(link(base, 'vi', path))}">` : '',
     !preview ? `<link rel="alternate" type="application/rss+xml" title="${h(t.rssTitle)}" href="${h(link(base, lang, path.startsWith('/p/') ? path + 'feed.xml' : '/feed.xml'))}">` : '',
     `<meta name="robots" content="${preview ? 'noindex,nofollow' : robots}">`,
-    `<meta property="og:type" content="website"><meta property="og:locale" content="${L(lang) === 'en' ? 'en_US' : 'vi_VN'}"><meta property="og:title" content="${h(title)}">`,
+    `<meta property="og:type" content="website"><meta property="og:site_name" content="DevOrbit"><meta property="og:locale" content="${L(lang) === 'en' ? 'en_US' : 'vi_VN'}">${alt && !preview ? `<meta property="og:locale:alternate" content="${L(lang) === 'en' ? 'vi_VN' : 'en_US'}">` : ''}<meta property="og:title" content="${h(title)}">`,
     `<meta property="og:description" content="${h(desc)}">${canon ? `<meta property="og:url" content="${h(canonical)}">` : ''}`,
     image ? `<meta property="og:image" content="${h(image)}">` : '',
+    image && ogSize ? `<meta property="og:image:width" content="${ogSize[0]}"><meta property="og:image:height" content="${ogSize[1]}">` : '',
     image ? `<meta property="og:image:alt" content="${h(title)}">` : '',
     `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`,
     `<meta name="twitter:title" content="${h(title)}"><meta name="twitter:description" content="${h(desc)}">`,
@@ -668,7 +681,7 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
     : (items.length ? t.desc(items.length, author) + (wheel ? (en ? '. Explore study apps, desktop tools and games. Try PieWheel in your browser.' : '. Khám phá app học tập, tiện ích máy tính và game. Thử PieWheel ngay trên trình duyệt.') : '') : t.none);
   const title = (author || 'DevOrbit') + ' · ' + (cat ? t.catTitle(platformLabel(cat, lang)) : t.products);
   // Giữ ảnh sản phẩm cho từng danh mục, nhận diện riêng cho trang chủ.
-  const ogImage = cat ? inCat.find(p => p.cover)?.cover || '' : shareImage(base, 'home');
+  const ogImage = cat ? (inCat.find(p => p.cover)?.cover || shareImage(base, 'home')) : shareImage(base, 'home');
   const itemListLd = inCat.length ? {
     '@context': 'https://schema.org', '@type': 'ItemList',
     name: cat ? t.catTitle(platformLabel(cat, lang)) : t.catalog,
@@ -841,7 +854,8 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   const crumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
   const steps = pub.gettingStarted;
-  const story = !preview && [...demos, 'draw-weld-cart-survival'].includes(pub.slug);
+  const story = !preview && [...demos, 'draw-weld-cart-survival', 'celestia-lab', 'eclipse-ascension'].includes(pub.slug);
+  const issueUrl = !preview ? githubIssueUrl(pub.source, pub.slug) : '';
   const intro = pub.body.split(/\n\s*\n/).map(s => s.trim()).filter(s => s && s !== pub.summary && !pub.features.includes(s));
   // Mục lục dính: chỉ các mục thật sự có trên trang; ít hơn 3 mục thì không cần.
   const tocItems = [
@@ -879,7 +893,7 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   ${specsBlock(pub, lang)}
   ${pub.faq.length ? `<section aria-labelledby="faq"><h2 id="faq">${t.faq}</h2>${pub.faq.map(f => `<details><summary>${h(f.q)}</summary><p>${h(f.a)}</p></details>`).join('')}</section>` : ''}
   ${pub.changelog.length ? folded('thay-doi', t.changelog, `<ul>${releases(pub).map((c, i) => `<li id="release-${i}">${c.version ? `<strong>${h(c.version)}</strong>` : ''}${c.version && c.date ? ' · ' : ''}${c.date ? `<time datetime="${h(c.date)}">${h(fmtDate(c.date, lang))}</time>` : ''} — ${h(c.notes)}</li>`).join('')}</ul>`) : ''}
-  ${!preview ? `<div class="product-tools"><a href="${h(url)}feed.xml">${L(lang) === 'en' ? 'Follow via RSS' : 'Theo dõi qua RSS'}</a><a href="${h(link(base, lang, '/changelog/'))}#vote">${L(lang) === 'en' ? 'Feedback' : 'Góp ý'}</a></div>` : ''}
+  ${!preview ? `<div class="product-tools"><a href="${h(url)}feed.xml">${L(lang) === 'en' ? 'Follow via RSS' : 'Theo dõi qua RSS'}</a><a href="${h(link(base, lang, '/changelog/'))}#vote">${L(lang) === 'en' ? 'Feedback' : 'Góp ý'}</a>${issueUrl ? `<a class="issue-link" href="${h(issueUrl)}" rel="noopener noreferrer">${L(lang) === 'en' ? 'Report an issue (GitHub)' : 'Báo lỗi / Góp ý (GitHub)'}</a>` : ''}</div>` : ''}
   <section aria-labelledby="chia-se"><h2 id="chia-se">${t.share}</h2>
     <div class="share-row"><label for="share-url">${t.link}</label><input id="share-url" class="share-url" readonly value="${h(url)}"><button type="button" class="share-btn" data-ev="share" data-url="${h(url)}" data-title="${h(pub.name)}" data-done="${t.copied}" data-sel="${t.selected}" aria-live="polite" hidden>${t.shareBtn}</button></div>
     ${!preview ? qrFold(url, pub.name, t) : ''}</section>
@@ -888,7 +902,7 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   </article>
   ${next ? `<nav class="pn" aria-label="${t.pnNav}">${prev && prev.slug !== next.slug ? pnLink(prev, base, 'prev', lang) : ''}${pnLink(next, base, 'next', lang)}</nav>` : ''}
   ${moreRelated.length ? `<section aria-labelledby="lien-quan"><h2 id="lien-quan">${t.related}</h2><ul class="grid${moreRelated.length === 1 ? ' one' : moreRelated.length === 2 ? ' c2' : ''}">${moreRelated.map(p => card(p, base, '', '', '', lang, relatedReason(pub, p, lang))).join('')}</ul></section>${quickDialog(t)}` : ''}`;
-  return shell({ title: `${pub.name} · ${L(lang) === 'en' ? 'Overview' : 'Giới thiệu'} · ${author || 'DevOrbit'}`, desc: pub.summary, path: pPath(pub.slug), base, image: pub.cover || '', jsonLd: [jsonLd, crumbLd], body, preview,
+  return shell({ title: `${pub.name} · ${L(lang) === 'en' ? 'Overview' : 'Giới thiệu'} · ${author || 'DevOrbit'}`, desc: pub.summary, path: pPath(pub.slug), base, image: pub.cover || (!preview ? shareImage(base, 'home') : ''), jsonLd: [jsonLd, crumbLd], body, preview,
     analytics: analyticsEndpoint ? { endpoint: analyticsEndpoint, slug: pub.slug } : null, tone: pub.tone || 'blue', author, lang, profile, searchItems: allItems, sampleSlug: example ? pub.slug : '' });
 }
 

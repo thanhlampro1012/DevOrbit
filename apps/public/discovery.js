@@ -73,7 +73,7 @@
     }
     return { saved: valid(data.saved), recent, positions, history,
       daily: history && Number.isInteger(data.daily) ? data.daily : undefined,
-      challenge: history && typeof data.challenge === 'string' && /^-?\d+\/(piewheel|studyos|happy-meal|signal)$/.test(data.challenge) ? data.challenge : undefined,
+      challenge: history && typeof data.challenge === 'string' && /^-?\d+\/(piewheel|studyos|happy-meal|orbit-lab|signal)$/.test(data.challenge) ? data.challenge : undefined,
       nominee: ids.has(data.nominee) ? data.nominee : '',
       deck: recent.includes('studyos') ? validDeck(data.deck) : undefined,
       read: keys.filter(k => read.has(k)), vote: typeof data.vote === 'string' ? data.vote : '',

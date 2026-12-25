@@ -1,5 +1,13 @@
 # DevOrbit · HANDOFF (cập nhật 25/12/2026)
 
+## Luồng A đột phá: Release Watch, Labs Phóng hành tinh, Devlog Flagship, GitHub Issues & OG Cards ngày 25/12/2026 (đã đăng)
+
+- **Đã đăng** [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/): `site-2026-12-25T06-22-08-220Z-25a03b` (`758` tệp, duyệt dưới tên `Phạm Thành Lâm` theo yêu cầu chủ dự án), nhánh `gh-pages` `a763da4`, giữ nguyên `.local/devorbit.db` và `SHOW_CV = false` (bản sao lưu `devorbit-2026-12-25T06-22-07-268Z-699965.db`).
+- **Pha 1.2 + 1.3 (Tự động hóa Hub):** thêm `scripts/release-watch.mjs` + `.github/workflows/release-watch.yml` (chỉ đọc, quét hằng tuần 24 repo public và xuất báo cáo `release-watch-report` + `$GITHUB_STEP_SUMMARY`); nâng cấp `apps/ops/changelog.js` chuẩn hóa ngày giờ Việt Nam UTC+7 (`vnIsoDate`), trích `newsfeedHighlights` và cảnh báo lệch bản tải (`downloadLag`).
+- **Pha 2.3 (Labs & Devlog):** thêm mini-demo tương tác **Phóng hành tinh (Celestia)** dùng Velocity Verlet (`#orbit-lab`, hỗ trợ đảo chiều thời gian, `reduced-motion`, tự dừng khi ẩn tab) vào `/labs/`; cập nhật `build-notes` mốc `25/12/2026` và thêm 2 bài hậu trường kỹ thuật kèm `Behind the Code` cho `celestia-lab` & `eclipse-ascension` trên `/devlog/`.
+- **Pha 3.1 + 3.3 (Phản hồi & OG Cards):** thêm nút *Báo lỗi / Góp ý (GitHub)* 1 chạm (`.issue-link`, chỉ hiện cho 24 repo GitHub công khai, ẩn tuyệt đối ở 3 dự án riêng tư và bản preview); chuẩn hóa thẻ OG/Twitter Cards (`og:site_name`, `og:locale:alternate`, `og:image:width`/`height` theo đúng kích thước thật `1200×630` / `1600×900`, fallback ảnh chia sẻ).
+- **Kiểm thử:** `npm.cmd run ci` đạt (`93` tệp lint, quét bí mật sạch, `variants OK`, `401/401` unit test, `1.060/1.060` Playwright), `smoke --check-external` đạt `1.536/1.536` (`0` link hỏng), `portfolio_check.py` trên gói Pages đạt toàn bộ và kiểm `#orbit-lab` Dark/Light × `320px`/`1280px` không tràn khung (`minH >= 44px`).
+
 ## Newsfeed Nhật ký, rà soát sâu toàn dự án, tinh chỉnh UI & đủ 27/27 bản thử ngày 25/12/2026 (đã đăng)
 
 - **Đã đăng** [GitHub Pages](https://thanhlampro1012.github.io/DevOrbit/): `site-2026-12-25T05-47-06-745Z-1f4166` (`758` tệp, duyệt dưới tên `Phạm Thành Lâm` theo yêu cầu chủ dự án), nhánh `gh-pages` `f8bcce5`, giữ nguyên `.local/devorbit.db` (không sửa 9 sản phẩm đã trả về bản cũ; bản sao lưu `devorbit-2026-12-25T05-47-02-238Z-e1f437.db`).

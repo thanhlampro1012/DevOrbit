@@ -80,6 +80,22 @@ export function study(id, lang) {
       w('Giá của bản thử được tính theo nghìn đồng. Khi có nhiều món, lượt kế tiếp tránh món vừa chọn. Khi chỉ có một món, ứng dụng vẫn cho chọn món đó.', 'Demo prices use thousands of VND. When possible the next spin avoids the previous dish. A single eligible choice remains selectable.'),
       'menu = food.filter(f => f[1] <= Number(budget.value) && (!vegetarian.checked || f[2]));',
       w('Đặt 35.000 đồng, bật món chay và quay. Kiểm tra tổng giá món và tiền còn lại bằng số tiền ban đầu.', 'Set 35,000 VND, select vegetarian and spin. Check that the price and remaining balance add up to the original budget.')
+    ],
+    'celestia-lab': [
+      w('Tua ngược quỹ đạo bằng lực hấp dẫn thật', 'Reversing gravity-driven orbits'),
+      w('Nếu dùng phép cộng vận tốc Euler đơn giản, năng lượng quỹ đạo bị trôi dần khiến hành tinh rơi vào sao hoặc văng khỏi hệ khi kéo bánh xe thời gian.', 'A naive forward-Euler step drifts in orbital energy, making planets spiral inward or fly away when scrubbing the time wheel.'),
+      w('Bộ mô phỏng dùng tích phân đối xứng thời gian (Velocity Verlet): cập nhật nửa bước vận tốc, dịch vị trí, tính lại gia tốc hấp dẫn rồi hoàn tất nửa bước vận tốc còn lại. Khi đảo dấu dt, hành tinh bay lùi đúng quỹ đạo cũ.', 'The simulation uses time-symmetric Velocity Verlet integration: half-step velocity, update position, recompute gravitational acceleration, then finish the velocity step. Negating dt retraces the orbit cleanly.'),
+      w('Bước thời gian càng nhỏ thì quỹ đạo càng ổn định nhưng tốn nhiều vòng lặp hơn khi thả nhiều thiên thể. Giới hạn số bước phụ mỗi khung hình giữ mượt trên máy yếu.', 'Smaller time steps improve stability at higher CPU cost when many bodies interact. Capping sub-steps per frame keeps weaker devices smooth.'),
+      'vx += ax * dt * 0.5;\nx += vx * dt;\nconst [nx, ny] = gravity(x, y);\nvx += nx * dt * 0.5;',
+      w('Thử mục Phóng hành tinh trong Labs ở tốc độ 100%, chờ khép vòng rồi bấm Đảo chiều để xem hành tinh đi ngược đúng đường cũ.', 'Try Planet Slingshot in Labs at 100% speed, wait for an orbit, then press Reverse to watch it retrace the path.')
+    ],
+    'eclipse-ascension': [
+      w('Khung chặn đòn rõ ràng thay vì đoán mò', 'Readable parry windows instead of guesswork'),
+      w('Trong game đánh boss, nếu cửa sổ chặn đòn quá hẹp hoặc thiếu tín hiệu trực quan, người chơi không biết mình bấm sớm hay muộn.', 'In boss combat, a hidden or overly narrow parry window leaves players guessing whether they pressed too early or too late.'),
+      w('Vòng tín hiệu thu hẹp đồng bộ theo thời gian tới lúc va chạm. Nhấn F đúng cửa sổ chuyển đòn đánh sang trạng thái giữ năng lượng để ném trả bằng E.', 'A shrinking telegraph ring stays locked to impact timing. Pressing F inside the window captures the strike so you can throw it back with E.'),
+      w('Tách logic quyết định thành hàm thuần độc lập với khung hình hiển thị đòi hỏi viết thêm lớp đồng bộ, nhưng giúp bộ 846 bài kiểm thử chạy ổn định tuyệt đối.', 'Decoupling timing judgement from render frames adds a small sync layer, yet keeps the 846 automated tests deterministic.'),
+      "const hit = Math.abs(ringRadius - targetRadius) <= parryWindow;\nif (hit) state = 'holding_counter';",
+      w('Mở trang ECLIPSE: Ascension và thử bài kiểm tra canh vòng chặn đòn ở mục #sample hoặc xem video trận Kỵ Sĩ.', 'Open ECLIPSE: Ascension to test the parry timing prompt in #sample or watch the Knight boss video.')
     ]
   };
   if (!Object.hasOwn(stories, id)) return '';
