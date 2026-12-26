@@ -176,9 +176,14 @@ describe('Q17 artifact → duyệt → deploy staging → smoke → rollback', (
     assert.doesNotMatch(all, /chua-duyet|se-go/);
     assert.doesNotMatch(readFileSync(join(a1.dir, 'site', 'index.html'), 'utf8'), /BÍ MẬT CHƯA DUYỆT|PREVIEW/);
   });
-  test('quét chặn bí mật, source map', () => {
-    const p = scanArtifactFiles(new Map([['a.js', 'x ghp_' + 'A'.repeat(36)], ['b.js.map', '{}'], ['c.js', '//# sourceMappingURL=c.js.map']]));
-    assert.ok(p.some(x => /^a\.js/.test(x)) && p.some(x => /b\.js\.map: source map/.test(x)) && p.some(x => /c\.js: chứa/.test(x)), p.join(' | '));
+  test('quét chặn bí mật, source map và banner PREVIEW (cả dấu chấm lẫn em-dash)', () => {
+    const p = scanArtifactFiles(new Map([
+      ['a.js', 'x ghp_' + 'A'.repeat(36)],
+      ['b.js.map', '{}'],
+      ['c.js', '//# sourceMappingURL=c.js.map'],
+      ['d.html', '<p>[PREVIEW — chưa công bố]</p>']
+    ]));
+    assert.ok(p.some(x => /^a\.js/.test(x)) && p.some(x => /b\.js\.map: source map/.test(x)) && p.some(x => /c\.js: chứa/.test(x)) && p.some(x => /^d\.html: chứa/.test(x)), p.join(' | '));
   });
   test('deploy từ chối artifact chưa duyệt / bị sửa sau duyệt', () => {
     assert.throws(() => deployArtifact({ dir: a1.dir, target: target(), dbFile }), /chưa được chủ dự án phê duyệt/);

@@ -34,7 +34,8 @@
     ['bat-dau', w('Bắt đầu', 'Get started')], ['tai', w('Bản tải', 'Downloads')], ['labs', 'Labs']
   ]);
   const labs = one('.site-nav a[href$="/labs/"]')?.href;
-  const isDemo = id => ['piewheel', 'studyos', 'happy-meal'].includes(id);
+  const isDemo = id => ['piewheel', 'studyos', 'happy-meal', 'celestia-lab'].includes(id);
+  const labAnchor = id => id === 'celestia-lab' ? 'orbit-lab' : id;
   // ID của chủ đề và thẻ là vị trí trong bộ v1. Tăng v nếu đổi thứ tự.
   const topics = [w('Phỏng vấn','Interviews'), w('Du lịch','Travel'), w('Học tập','Studying'), w('Vũ trụ','Space'),
     w('Nấu ăn','Cooking'), w('Âm nhạc','Music'), w('Thành phố','City life'), w('Thiên nhiên','Nature')];
@@ -121,15 +122,16 @@
   }
   function continuation(p) {
     const section = p.id === 'studyos' && state.deck ? 'labs' : state.positions[p.id];
-    if (section === 'labs') return labs ? labs + '#' + p.id : p.u;
+    if (section === 'labs') return labs ? labs + '#' + labAnchor(p.id) : p.u;
     return p.u + (section ? '#' + section : '');
   }
   function rememberSection() {
     const section = location.hash.slice(1);
+    const labSlug = section === 'orbit-lab' ? 'celestia-lab' : section;
     if (current) {
       if (/^(anh|thumb)-\d+$/.test(section)) remember(current.id, 'gallery');
       else remember(current.id, section !== 'labs' && sections.has(section) && document.getElementById(section) ? section : undefined);
-    } else if (isDemo(section) && one('.lab-panel#' + section)) remember(section, 'labs');
+    } else if (isDemo(labSlug) && one('.lab-panel#' + section)) remember(labSlug, 'labs');
   }
   function pageMetrics() {
     rememberSection();
@@ -184,20 +186,21 @@
     const events = new Set();
     grid.addEventListener('click', () => metric('playground'), { once: true });
     document.addEventListener('devorbit-lab', e => {
-      const match = /^(piewheel|happy-meal|studyos|signal|daily)-(start|complete)$/.exec(e.detail);
+      const match = /^(piewheel|happy-meal|studyos|orbit-lab|signal|daily)-(start|complete)$/.exec(e.detail);
       if (!match) return;
       if (match[1] === 'daily') {
         if (match[2] === 'start') metric('daily-start');
         return;
       }
-      const p = ids.get(match[1]);
+      const slug = match[1] === 'orbit-lab' ? 'celestia-lab' : match[1];
+      const p = ids.get(slug);
       if (p && isDemo(p.id)) remember(p.id, 'labs');
       // Ghi nhớ lần thử gần nhất, nhưng chỉ đếm một lần cho mỗi hoạt động.
       if (events.has(e.detail)) return;
       events.add(e.detail);
       metric('lab-' + e.detail);
       if (!p || !isDemo(p.id) || match[2] !== 'complete' || !lib?.showModal) return;
-      const stage = one('#' + p.id + ' .lab-stage');
+      const stage = one('#' + match[1] + ' .lab-stage');
       if (!stage) return;
       const follow = make('div', 'lab-save', w('Xem lại bài thử này', 'Revisit this demo'));
       stage.append(follow);

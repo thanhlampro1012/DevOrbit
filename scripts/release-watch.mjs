@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { extractLocs } from './link-check.mjs';
-import { repoOf, normVersion, releaseEntry, releaseHighlights, downloadVersionLag } from '../apps/ops/changelog.js';
+import { repoOf, normVersion, releaseEntry, releaseTimestamp, releaseHighlights, downloadVersionLag } from '../apps/ops/changelog.js';
 
 const decode = s => String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
@@ -142,8 +142,8 @@ async function fetchRepoReleases(repo, { token = '', fetchFn = globalThis.fetch,
 
 // So sánh từng sản phẩm với release mới nhất từ GitHub.
 export function compareProductRelease(prod, rawReleases = []) {
-  const entries = rawReleases.map(r => ({ raw: r, entry: releaseEntry(r) })).filter(x => x.entry)
-    .sort((a, b) => b.entry.date.localeCompare(a.entry.date));
+  const entries = rawReleases.map(r => ({ raw: r, entry: releaseEntry(r), ts: releaseTimestamp(r) })).filter(x => x.entry)
+    .sort((a, b) => b.entry.date.localeCompare(a.entry.date) || b.ts - a.ts);
   const latest = entries[0] || null;
   if (!latest) return { slug: prod.slug, name: prod.name, repo: prod.repo, status: 'no-release', liveVersion: prod.liveVersions[0] || null, liveDate: prod.latestDate || null, latestRelease: null, downloadLag: null, highlights: [] };
   const have = new Set(prod.liveVersions.map(v => v.toLowerCase()));

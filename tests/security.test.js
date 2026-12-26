@@ -259,6 +259,20 @@ describe('Pha 1 · biên APP_MODE=prod', () => {
       assert.match(r.headers.get('set-cookie'), /HttpOnly; SameSite=Lax; Max-Age=0; Secure$/);
     } finally { await s.close(); }
   });
+  test('cookie phiên cross-origin dùng SameSite=None; Secure', async () => {
+    const dbFile = join(dir, 'prod3.db');
+    const s = await start({ env: { ...PROD, GITHUB_DISABLED: 'true', API_BASE_URL: 'https://api.example.org' }, dbFile });
+    try {
+      const base = 'http://127.0.0.1:' + s.server.address().port;
+      const token = 'prod-xorigin-token-' + 'z'.repeat(28);
+      const db = new DatabaseSync(dbFile);
+      db.prepare('INSERT INTO session(owner_id,id,token_hash,uid,name,created_at,expires_at) VALUES (?,?,?,?,?,?,?)')
+        .run('g-sub-1', 'ses-x', hashToken(token), 'g-sub-1', 'Chủ', new Date().toISOString(), new Date(Date.now() + 36e5).toISOString());
+      db.close();
+      const r = await fetch(base + '/api/admin/auth/logout', { method: 'POST', headers: { authorization: 'Bearer ' + token } });
+      assert.match(r.headers.get('set-cookie'), /HttpOnly; SameSite=None; Max-Age=0; Secure$/);
+    } finally { await s.close(); }
+  });
 });
 
 describe('Pha 1 · Google ID token: xác minh chữ ký JWKS (không gửi token qua URL)', () => {

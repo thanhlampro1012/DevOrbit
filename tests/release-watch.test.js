@@ -45,8 +45,17 @@ describe('release-watch: phân tích HTML, so sánh release và báo cáo', () =
     assert.equal(rOk.status, 'up-to-date');
     assert.equal(rOk.downloadLag, null);
 
-    const rDraftOnly = compareProductRelease(prod, [{ tag_name: 'v2.0.0', draft: true, published_at: '2026-12-24T01:00:00Z' }]);
+    const rDraftOnly = compareProductRelease(prod, [
+      { tag_name: 'v2.0.0', draft: true, published_at: '2026-12-24T01:00:00Z' },
+      { tag_name: 'v2.0.0-rc.1', prerelease: true, published_at: '2026-12-24T02:00:00Z' }
+    ]);
     assert.equal(rDraftOnly.status, 'no-release');
+
+    const rSameDay = compareProductRelease(prod, [
+      { tag_name: 'v1.1.0', published_at: '2026-12-20T01:00:00Z' },
+      { tag_name: 'v1.1.1', published_at: '2026-12-20T05:00:00Z' }
+    ]);
+    assert.equal(rSameDay.latestRelease.version, '1.1.1');
   });
 
   test('releaseWatch quét từ trang live, bỏ qua /en/, xử lý 404/403 và xuất Markdown', async () => {

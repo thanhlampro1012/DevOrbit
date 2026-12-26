@@ -322,14 +322,23 @@
       swept += da; lastAngle = ang;
       pts.push([cx + x, cy + y]);
       if (pts.length > 260) pts.shift();
-      if (r < 17) return 'crash';
-      if (r > 132) return 'escape';
-      const done = Math.floor(Math.abs(swept) / (2 * Math.PI));
-      if (done > orbits) {
-        orbits = done;
-        complete('orbit-lab');
-        out.value = w(`Hoàn thành ${orbits} vòng quỹ đạo ổn định!`, `Completed ${orbits} stable orbit${orbits > 1 ? 's' : ''}!`);
-        if (orbits >= 3) return 'done';
+      const radial = x * vx + y * vy;
+      if (r < 8 || (r < 17 && radial <= 0)) return 'crash';
+      if (r > 220 || (r > 132 && radial >= 0)) return 'escape';
+      if (!reversed) {
+        const done = Math.floor(swept / (2 * Math.PI));
+        if (done > orbits && orbits < 3) {
+          orbits = done;
+          complete('orbit-lab');
+          out.value = w(`Hoàn thành ${orbits} vòng quỹ đạo ổn định!`, `Completed ${orbits} stable orbit${orbits > 1 ? 's' : ''}!`);
+          if (orbits >= 3) return 'done';
+        }
+      } else if (swept <= 0) {
+        swept = 0;
+        if (orbits > 0) {
+          orbits = 0;
+          out.value = w('Đã tua ngược về điểm phóng ban đầu.', 'Rewound back to the launch point.');
+        }
       }
       return '';
     };

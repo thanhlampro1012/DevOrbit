@@ -371,8 +371,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   }
   // Admin ở origin khác API (API_BASE_URL đặt và khác ADMIN_ORIGIN): CORS chỉ cho đúng ADMIN_ORIGIN, kèm credentials. Không bao giờ "*".
   const crossOriginAdmin = !!config.apiBaseUrl && new URL(config.apiBaseUrl).origin !== config.adminOrigin;
-  const sessionCookie = (token, maxAgeSec) => `${SESSION_COOKIE}=${token}; Path=/api/admin; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}`
-    + (config.mode === 'prod' ? '; Secure' : '');
+  const sessionCookie = (token, maxAgeSec) => `${SESSION_COOKIE}=${token}; Path=/api/admin; HttpOnly; SameSite=${crossOriginAdmin ? 'None' : 'Lax'}; Max-Age=${maxAgeSec}`
+    + (config.mode === 'prod' || crossOriginAdmin ? '; Secure' : '');
 
   // ---------- router ----------
   const routes = [];
@@ -1471,21 +1471,26 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     if ((from && !day.test(from)) || (to && !day.test(to))) throw new HttpError(422, 'from/to phải dạng YYYY-MM-DD');
     const limit = Math.min(200, Math.max(1, Number(q.get('limit')) || 50));
     const offset = Math.max(0, Number(q.get('offset')) || 0);
-    const all = db.prepare('SELECT id, actor, action, subject, at, detail FROM audit_event WHERE owner_id = ? ORDER BY at DESC, rowid DESC LIMIT 2000').all(o);
-    const actions = [...new Set(all.map(e => e.action))].sort();
-    const actors = [...new Set(all.map(e => e.actor))].sort();
-    const filtered = all.filter(e => {
-      if (action) {
-        if (action.endsWith('.')) { if (!e.action.startsWith(action)) return false; }
-        else if (e.action !== action) return false;
+    const actions = db.prepare('SELECT DISTINCT action FROM audit_event WHERE owner_id = ? ORDER BY action').all(o).map(e => e.action);
+    const actors = db.prepare('SELECT DISTINCT actor FROM audit_event WHERE owner_id = ? ORDER BY actor').all(o).map(e => e.actor);
+    const where = ['owner_id = ?'];
+    const params = [o];
+    if (action) {
+      if (action.endsWith('.')) {
+        where.push("action LIKE ? ESCAPE '\\'");
+        params.push(action.replace(/[\\%_]/g, '\\$&') + '%');
+      } else {
+        where.push('action = ?');
+        params.push(action);
       }
-      if (actor && e.actor !== actor) return false;
-      const d = String(e.at || '').slice(0, 10);
-      if (from && d < from) return false;
-      if (to && d > to) return false;
-      if (text && !normalize(`${e.action} ${e.actor} ${e.subject || ''} ${e.detail || ''}`).includes(text)) return false;
-      return true;
-    });
+    }
+    if (actor) { where.push('actor = ?'); params.push(actor); }
+    if (from) { where.push('substr(at, 1, 10) >= ?'); params.push(from); }
+    if (to) { where.push('substr(at, 1, 10) <= ?'); params.push(to); }
+    const rows = db.prepare(`SELECT id, actor, action, subject, at, detail FROM audit_event WHERE ${where.join(' AND ')} ORDER BY at DESC, rowid DESC LIMIT 2000`).all(...params);
+    const filtered = text
+      ? rows.filter(e => normalize(`${e.action} ${e.actor} ${e.subject || ''} ${e.detail || ''}`).includes(text))
+      : rows;
     json(res, 200, { items: filtered.slice(offset, offset + limit), total: filtered.length, limit, offset, actions, actors });
   });
 
@@ -1564,12 +1569,16 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       ...(config.mediaDir ? { MEDIA_DIR: config.mediaDir, MEDIA_VARIANTS: join(config.mediaDir, 'variants.json') } : {})
     };
     try {
-      const built = ops.buildArtifact({ dbFile: DB_PATH, env: buildEnv, outDir: artifactsDir });
-      // Khôi phục trạng thái render cấp module cho server đang sống sau khi buildArtifact chạy in-process.
-      setMediaVariants(config.mediaVariants);
-      setSiteCounter(config.siteProfile.goatcounter);
-      setAssetVersions(assetVersions());
-      if (config.mode !== 'test' || process.env.LOG_JSON === '1') setLogSilent(false);
+      let built;
+      try {
+        built = ops.buildArtifact({ dbFile: DB_PATH, env: buildEnv, outDir: artifactsDir });
+      } finally {
+        // Luôn khôi phục trạng thái render cấp module cho server đang sống kể cả khi buildArtifact ném lỗi.
+        setMediaVariants(config.mediaVariants);
+        setSiteCounter(config.siteProfile.goatcounter);
+        setAssetVersions(assetVersions());
+        if (config.mode !== 'test' || process.env.LOG_JSON === '1') setLogSilent(false);
+      }
       const approval = ops.approveArtifact(built.dir, approver);
       const deployed = ops.deployArtifact({ dir: built.dir, target, dbFile: DB_PATH });
       const sm = await ops.smoke({ target, dbFile: DB_PATH });

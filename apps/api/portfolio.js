@@ -100,9 +100,12 @@ export function study(id, lang) {
   };
   if (!Object.hasOwn(stories, id)) return '';
   const [title, problem, design, tradeoff, code, test] = stories[id];
+  const howTitle = id === 'eclipse-ascension'
+    ? w('Cách cơ chế hoạt động', 'How the mechanic works')
+    : w('Cách bản thử trong Labs hoạt động', 'How the Labs demo works');
   return `<details class="case-study" id="case-${id}"><summary>Case study · ${title}</summary>
     <h4>${w('Bài toán', 'Problem')}</h4><p>${problem}</p>
-    <h4>${w('Cách bản thử trong Labs hoạt động', 'How the Labs demo works')}</h4><p>${design}</p>
+    <h4>${howTitle}</h4><p>${design}</p>
     <h4>${w('Đánh đổi', 'Trade-off')}</h4><p>${tradeoff}</p>
     <h4 lang="en">Behind the Code</h4><pre><code>${h(code)}</code></pre>
     <h4>${w('Thử kiểm chứng', 'Check the result')}</h4><p>${test}</p>

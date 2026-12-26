@@ -44,7 +44,7 @@ export function plainText(s, max = 400) {
 
 // Tách tối đa 3 gạch đầu dòng thuần văn bản để chủ đưa nhanh lên Newsfeed.
 export function releaseHighlights(rel, max = 3) {
-  if (!rel || rel.draft) return [];
+  if (!rel || rel.draft || rel.prerelease) return [];
   const lines = String(rel.body || '').split(/\r?\n/).filter(l => !AUTO_LINE.test(l));
   return lines.filter(l => /^\s*[-*+]\s+\S/.test(l)).slice(0, max).map(l => plainText(l, 160)).filter(Boolean);
 }
@@ -60,8 +60,13 @@ export function downloadVersionLag(downloads = [], latestVersion = '') {
 }
 
 // Một release GitHub => mục changelog. Ghi chú: các gạch đầu dòng đầu tiên của nội dung, hoặc tên release nếu khác số phiên bản.
+export function releaseTimestamp(rel) {
+  const ms = Date.parse(String(rel?.published_at || rel?.created_at || ''));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 export function releaseEntry(rel) {
-  if (!rel || rel.draft) return null;
+  if (!rel || rel.draft || rel.prerelease) return null;
   const version = normVersion(rel.tag_name);
   const date = vnIsoDate(rel.published_at || rel.created_at || '');
   if (!/^[0-9A-Za-z][0-9A-Za-z.+-]{0,29}$/.test(version) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
@@ -111,9 +116,12 @@ export async function planChangelog({ drafts, gh }) {
     const repo = repoOf(d.content.source);
     if (!repo) continue;
     const rawRels = await gh.releases(repo);
-    const entries = rawRels.map(releaseEntry).filter(Boolean);
+    const paired = rawRels.map(raw => ({ raw, entry: releaseEntry(raw), ts: releaseTimestamp(raw) }))
+      .filter(x => x.entry)
+      .sort((a, b) => b.entry.date.localeCompare(a.entry.date) || b.ts - a.ts);
+    const entries = paired.map(x => x.entry);
     const { changelog, added } = mergeChangelog(d.content.changelog || [], entries);
-    const latestRel = entries.sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+    const latestRel = entries[0] || null;
     const addedVers = new Set(added.map(a => a.version.toLowerCase()));
     const highlights = rawRels.filter(r => addedVers.has(normVersion(r?.tag_name).toLowerCase()))
       .flatMap(r => releaseHighlights(r)).slice(0, 3);

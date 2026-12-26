@@ -255,7 +255,7 @@ export async function migrateDb({ dbFile, to = migrations.length, backupDir }) {
 }
 
 // ---------- artifact ----------
-const FORBIDDEN = [/sourceMappingURL/, /data-preview|PREVIEW · chưa công bố/i, /\/api\/admin/];
+const FORBIDDEN = [/sourceMappingURL/, /data-preview|PREVIEW\s*[·—-]\s*chưa công bố/i, /\/api\/admin/];
 // Pha 3: ảnh đóng gói (assets/) là nhị phân: không quét chuỗi bí mật mà kiểm byte đầu đúng định dạng theo đuôi
 // (HTML/script đổi đuôi thành .jpg bị chặn). Tệp văn bản quét như cũ.
 const TEXT_FILE = /\.(html|css|js|json|xml|txt)$/i;

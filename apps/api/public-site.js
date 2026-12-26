@@ -821,7 +821,9 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   });
   const studio = accessLabel(pub, lang) === 'Roblox Studio';
   const gallery = pub.slug === 'our-little-universe' && pub.media.length;
-  const demoLab = !preview && demos.includes(pub.slug) ? link(base, lang, '/labs/') + '#' + pub.slug : '';
+  const demoLab = !preview && (demos.includes(pub.slug) || pub.slug === 'celestia-lab')
+    ? link(base, lang, '/labs/') + '#' + (pub.slug === 'celestia-lab' ? 'orbit-lab' : pub.slug)
+    : '';
   const cta = primaryCta(pub, downloads) || (gallery
     ? { kind: 'sample', href: '#gallery', label: en ? 'Preview ' + gallery + ' screenshots' : 'Xem ' + gallery + ' ảnh mẫu' }
     : studio ? { kind: 'studio', href: '#bat-dau', label: en ? 'Open in Roblox Studio' : 'Cách mở bằng Roblox Studio' } : null);
@@ -860,7 +862,9 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   // Mục lục dính: chỉ các mục thật sự có trên trang; ít hơn 3 mục thì không cần.
   const tocItems = [
     example && ['sample', en ? 'Try it' : 'Thử ngay'], pub.video && ['video', 'Video'], pub.media.length && ['gallery', t.tocImages], pub.gettingStarted.length && ['bat-dau', t.start], downloads.length && ['tai', t.downloads],
-    pub.features.length && ['loi-ich', t.highlights], ['gioi-thieu', en ? 'Details' : 'Chi tiết'], pub.faq.length && ['faq', t.faqShort]
+    pub.features.length && ['loi-ich', t.highlights], ['gioi-thieu', en ? 'Details' : 'Chi tiết'],
+    pub.caseStudy && (pub.caseStudy.problem || pub.caseStudy.solution || pub.caseStudy.result) && ['bai-toan', en ? 'Case study' : 'Bài toán'],
+    pub.faq.length && ['faq', t.faqShort]
   ].filter(Boolean);
   const toc = tocItems.length >= 3 ? `<nav class="toc" aria-label="${t.onPage}"><div class="toc-frame"><ul>${tocItems.map(([id, label]) => `<li><a href="#${id}">${label}</a></li>`).join('')}</ul></div></nav>` : '';
   // Nút chính dính đáy màn hình trên điện thoại (cùng link, cùng sự kiện đo với nút ở hero).
@@ -920,13 +924,15 @@ export function render404(base, lang = 'vi') {
 // Trang /uses/ (và /en/uses/): tổng hợp công nghệ thật từ sản phẩm đã duyệt + nhật ký gần đây + mục `uses` tùy chọn trong site-profile.
 function proofLinks(items, base, lang) {
   const en = L(lang) === 'en';
-  const links = [...demos, 'draw-weld-cart-survival'].filter(id => items.some(p => p.slug === id)).map(id => {
+  const links = [...demos, 'draw-weld-cart-survival', 'celestia-lab', 'eclipse-ascension'].filter(id => items.some(p => p.slug === id)).map(id => {
     const name = items.find(p => p.slug === id).name;
     const topic = {
       piewheel: en ? 'Gesture or keyboard?' : 'Cử chỉ hay bàn phím?',
       studyos: en ? 'Reviewing offline' : 'Ôn bài khi mất mạng',
       'happy-meal': en ? 'A meal within budget' : 'Chọn món theo túi tiền',
-      'draw-weld-cart-survival': en ? 'From a 2D sketch to a 3D cart' : 'Từ bản vẽ 2D đến xe 3D'
+      'draw-weld-cart-survival': en ? 'From a 2D sketch to a 3D cart' : 'Từ bản vẽ 2D đến xe 3D',
+      'celestia-lab': en ? 'Reversing gravity-driven orbits' : 'Tua ngược quỹ đạo bằng lực hấp dẫn thật',
+      'eclipse-ascension': en ? 'Readable parry windows' : 'Khung chặn đòn rõ ràng thay vì đoán mò'
     };
     return `<li><a href="${h(link(base, lang, '/devlog/'))}#${id}"><strong>${h(name)}</strong> · ${topic[id]} →</a></li>`;
   });

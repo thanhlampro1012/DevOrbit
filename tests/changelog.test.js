@@ -28,6 +28,8 @@ describe('changelog: chuyển release thành mục changelog', () => {
     assert.equal(releaseEntry({ tag_name: 'v2.7.0', published_at: '2026-12-11T00:00:00Z', name: 'v2.7.0', body: '**Full Changelog**: https://github.com/o/r/compare/v2.6.0...v2.7.0' }).notes, 'Phát hành 2.7.0.');
     assert.equal(releaseEntry({ tag_name: 'v3', published_at: '2026-12-11T00:00:00Z', body: "## What's Changed\n* Fix by @a in https://github.com/o/r/pull/1\n- Thêm chế độ tối https://x.org" }).notes, 'Thêm chế độ tối');
     assert.equal(releaseEntry({ tag_name: 'v1', published_at: '2026-01-01', draft: true }), null);
+    assert.equal(releaseEntry({ tag_name: 'v1-rc.1', published_at: '2026-01-01', prerelease: true }), null);
+    assert.deepEqual(releaseHighlights({ tag_name: 'v1-rc.1', prerelease: true, body: '- Beta' }), []);
     assert.equal(releaseEntry({ tag_name: '"><img>', published_at: '2026-01-01' }), null);
   });
   test('mergeChangelog giữ mục cũ (kể cả ghi chú chủ đã viết), thêm bản mới, mới nhất trước, tối đa 10', () => {
