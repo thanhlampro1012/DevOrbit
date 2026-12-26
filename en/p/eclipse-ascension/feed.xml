@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Eclipse Ascension · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Eclipse Ascension v0.3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-23/0.3.0/0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — A hall with an arc of fifteen hours, catch-and-return parries, three-person swaps, a tower, per-attack practice and a rewritten fight screen. In the source code, not yet in the 0.2.0-preview download.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.2.0-preview</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-20/0.2.0-preview/0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — Eight fighters, fifteen opponents in seven arenas, recorded sound effects, attack areas that fill on the floor and in-fight volume controls.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-17//0</guid>
+    <category>Game</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — Added the Twin Blades weapon and 12 skills across the three boss fights.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.1.1-preview</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-17/0.1.1-preview/0</guid>
+    <category>Game</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — First Windows test build: unzip and play, no Godot install needed.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-16//0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — Upgraded the Sunless Altar arena, the Knight&#39;s model and combat effects.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-14/0.1.0/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — First prototype: a round third-person 3D arena, a two-phase Fallen Knight, sword, dodge, counter, Afterimage, practice and assist modes, Vietnamese HUD.</description>
+  </item>
+</channel>
+</rss>

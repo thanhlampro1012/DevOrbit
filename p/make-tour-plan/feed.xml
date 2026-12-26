@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Make Tour Plan · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/make-tour-plan/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/make-tour-plan/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Make Tour Plan</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/make-tour-plan/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/make-tour-plan/2026-11-29//0</guid>
+    <category>Web</category>
+    <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Lên lịch trình chuyến đi theo từng ngày, từng giờ: gợi ý địa điểm, ngân sách nhóm, checklist, Google Maps. — Đăng nhập Google, tự lưu lịch trình theo từng tài khoản.</description>
+  </item>
+  <item>
+    <title>Make Tour Plan</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/make-tour-plan/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/make-tour-plan/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Lên lịch trình chuyến đi theo từng ngày, từng giờ: gợi ý địa điểm, ngân sách nhóm, checklist, Google Maps. — Cài lên màn hình chính như ứng dụng (PWA), mở được khi offline; thêm chính sách bảo mật nội dung (CSP) cho bản GitHub Pages.</description>
+  </item>
+</channel>
+</rss>

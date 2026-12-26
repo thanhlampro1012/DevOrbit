@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Happy Meal · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/happy-meal/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/happy-meal/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Happy Meal</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/happy-meal/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/happy-meal/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>What to eat in Saigon today? 184 places, filters by dish and student budget, a food wheel and date plans. — Sync through a Google account with offline changes kept; add place photos stored on the device; compare up to 3 places and plan straight from the comparison table.</description>
+  </item>
+</channel>
+</rss>

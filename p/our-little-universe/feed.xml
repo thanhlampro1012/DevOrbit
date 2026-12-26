@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>our little universe · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/our-little-universe/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/our-little-universe/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>our little universe v3.2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/our-little-universe/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/our-little-universe/2026-12-12/3.2.0/0</guid>
+    <category>Web</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Cuốn hồi ký riêng cho hai người trên web: chương truyện, album, thư hẹn ngày mở, nhật ký và kỷ vật, đồng bộ qua Firebase. — Đánh dấu trang đang đọc, hiệu ứng lật trang, kỷ vật giấy tương tác; chỉnh âm thanh nhật ký và trải nghiệm đọc trên điện thoại.</description>
+  </item>
+</channel>
+</rss>

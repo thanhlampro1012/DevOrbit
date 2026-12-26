@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Airport Customs Chaos · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/airport-customs-chaos/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/airport-customs-chaos/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Airport Customs Chaos</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/airport-customs-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/airport-customs-chaos/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game PvP lừa nhau ở cửa hải quan sân bay trên Roblox (1–12 người + bot): soi X-Ray bắt hàng lậu, hoặc làm kẻ buôn lậu giấu đồ bằng giấy bạc chì. — Chuẩn bị playtest trong Studio và phát hành riêng tư: báo cáo playtest, script PowerShell, checklist GO_LIVE và cổng --release.</description>
+  </item>
+  <item>
+    <title>Airport Customs Chaos</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/airport-customs-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/airport-customs-chaos/2026-12-21//0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game PvP lừa nhau ở cửa hải quan sân bay trên Roblox (1–12 người + bot): soi X-Ray bắt hàng lậu, hoặc làm kẻ buôn lậu giấu đồ bằng giấy bạc chì. — Bản đầu tiên: soi X-Ray, buôn lậu, giấy bạc chì và AI hành khách.</description>
+  </item>
+</channel>
+</rss>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>HORIZON: Somewhere Away · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/horizon-somewhere-away/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/horizon-somewhere-away/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>HORIZON: Somewhere Away v0.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/horizon-somewhere-away/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/horizon-somewhere-away/2026-12-16/0.1.0/0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Chuyến tàu 3D ven biển miền Trung với bàn học cạnh cửa sổ: ngắm mưa, ngắm biển và tập trung làm việc. — Bản thử kỹ thuật đầu tiên: tuyến Vịnh Mây có ga và tín hiệu, trợ lái, ba góc camera, mưa, âm thanh tổng hợp, lịch học, danh sách việc, ghi chú, hai ngôn ngữ.</description>
+  </item>
+</channel>
+</rss>

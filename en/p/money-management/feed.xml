@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Money Management · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Money Management v1.7.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/money-management/2026-11-29/1.7.1/0</guid>
+    <category>Web</category>
+    <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+    <description>A personal income and expense book in Vietnamese: multiple wallets, budgets, recurring items, savings goals and Excel export. — Save and restore your book per Google account automatically; book screens reopen offline.</description>
+  </item>
+  <item>
+    <title>Money Management v1.3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/money-management/2026-11-27/1.3.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>A personal income and expense book in Vietnamese: multiple wallets, budgets, recurring items, savings goals and Excel export. — Phone app icon, offline use, automatic backups.</description>
+  </item>
+  <item>
+    <title>Money Management v1.4.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/money-management/2026-11-27/1.4.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>A personal income and expense book in Vietnamese: multiple wallets, budgets, recurring items, savings goals and Excel export. — Optional encrypted local storage and backup to GitHub Gist.</description>
+  </item>
+  <item>
+    <title>Money Management v1.5.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/money-management/2026-11-27/1.5.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>A personal income and expense book in Vietnamese: multiple wallets, budgets, recurring items, savings goals and Excel export. — Optional Firebase sign-in and encrypted book sync across devices.</description>
+  </item>
+</channel>
+</rss>

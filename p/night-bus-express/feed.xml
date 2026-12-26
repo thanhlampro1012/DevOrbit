@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Night Bus Express · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/night-bus-express/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/night-bus-express/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Night Bus Express v1.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/night-bus-express/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/night-bus-express/2026-12-19/1.2/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game sinh tồn co-op 1–4 người trên Roblox (v1.2): lái xe buýt vượt 80 KM quốc lộ sương mù nửa đêm, đối đầu 5 loài quái, Đèo Bão Tuyết và chế độ Vô Tận/Ác Mộng. — Phát hành v1.2 Full Edition: hành trình 80 KM + Endless &amp; Ác Mộng, 5 loài quái &amp; Boss 2 giai đoạn, Đèo Bão Tuyết/Hầm Tối/Cầu Sét, 4 Class, Garage 3D, 3 mức đồ họa, ảnh bìa Roblox và hướng dẫn Publish.</description>
+  </item>
+</channel>
+</rss>

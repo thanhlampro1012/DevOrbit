@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Sneaky Classroom Chaos · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/sneaky-classroom-chaos/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/sneaky-classroom-chaos/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Sneaky Classroom Chaos v2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/sneaky-classroom-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/sneaky-classroom-chaos/2026-12-19/2.0/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A chaotic 8–16 player Roblox party game (solo with bots): goof off behind the Hall Monitor, pass hot evidence to the next desk and ragdoll into the hallway to throw chalk. — v2.0 Production-Hardened: completed 12 Master Prompts (Phases 0–5), 0.60 s warning, hallway ragdoll, rotating Hall Monitor, sliding-window rate limits and DataStore UpdateAsync.</description>
+  </item>
+</channel>
+</rss>

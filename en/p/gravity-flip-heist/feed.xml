@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Gravity Flip Heist · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/gravity-flip-heist/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/gravity-flip-heist/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Gravity Flip Heist</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/gravity-flip-heist/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/gravity-flip-heist/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A 1v4 Roblox heist game: flip gravity 180° to run on the ceiling, hack stations past patrol robots, then haul the Golden Statue to the helicopter. — Product-review fixes for round flow, controls, save safety and analytics; polished museum lighting and UI.</description>
+  </item>
+  <item>
+    <title>Gravity Flip Heist</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/gravity-flip-heist/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/gravity-flip-heist/2026-12-21//0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A 1v4 Roblox heist game: flip gravity 180° to run on the ceiling, hack stations past patrol robots, then haul the Golden Statue to the helicopter. — Initial build: gravity flip, station hacking and Golden Statue haul.</description>
+  </item>
+</channel>
+</rss>

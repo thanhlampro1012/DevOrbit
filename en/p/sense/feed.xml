@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>SENSE · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/sense/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/sense/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>SENSE v5.0.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/sense/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/sense/2026-12-21/5.0.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Hands-free control for Windows: turn your head to move the pointer, dwell or blink to click, and speak Vietnamese to type. — Pointer snapping, system tray, a 4-step wizard and a Simple mode.</description>
+  </item>
+  <item>
+    <title>SENSE v5.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/sense/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/sense/2026-12-21/5.1.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Hands-free control for Windows: turn your head to move the pointer, dwell or blink to click, and speak Vietnamese to type. — Working microphone selection, an app icon, offline AI model downloads and smoother pointer snapping.</description>
+  </item>
+</channel>
+</rss>

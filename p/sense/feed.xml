@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>SENSE · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/sense/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/sense/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>SENSE v5.0.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/sense/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/sense/2026-12-21/5.0.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Điều khiển Windows không cần chạm tay: quay đầu để rê chuột, dừng hoặc nháy mắt để bấm, đọc tiếng Việt để gõ chữ. — Hút con trỏ về nút, chạy ở khay hệ thống, trình hướng dẫn 4 bước và chế độ Đơn giản.</description>
+  </item>
+  <item>
+    <title>SENSE v5.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/sense/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/sense/2026-12-21/5.1.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Điều khiển Windows không cần chạm tay: quay đầu để rê chuột, dừng hoặc nháy mắt để bấm, đọc tiếng Việt để gõ chữ. — Chọn đúng micro trên giao diện, biểu tượng riêng, tải model AI offline và hút con trỏ mượt hơn.</description>
+  </item>
+</channel>
+</rss>

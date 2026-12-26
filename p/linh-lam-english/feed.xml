@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Linh &amp; Lâm · Từ vựng · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/linh-lam-english/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/linh-lam-english/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Linh &amp; Lâm · Từ vựng</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/linh-lam-english/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/linh-lam-english/2026-11-28//0</guid>
+    <category>Web</category>
+    <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ từ vựng IELTS theo buổi: 1.950 từ A1 → C2, ôn tập theo lịch, luyện Reading kiểu IELTS. — Thêm Buổi hôm nay: 8 từ mỗi buổi, ôn theo mốc 1-3-7-14 ngày, Chủ nhật ôn cả tuần; sửa phiên âm UK/US trong kho từ; icon app cho điện thoại.</description>
+  </item>
+  <item>
+    <title>Linh &amp; Lâm · Từ vựng</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/linh-lam-english/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/linh-lam-english/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ từ vựng IELTS theo buổi: 1.950 từ A1 → C2, ôn tập theo lịch, luyện Reading kiểu IELTS. — Thiết kế lại giao diện theo kiểu sổ tay học từ; màu thanh trình duyệt theo chế độ sáng/tối.</description>
+  </item>
+</channel>
+</rss>

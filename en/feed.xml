@@ -1,0 +1,546 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Celestia Lab v6.0.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/celestia-lab/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/celestia-lab/2026-12-23/6.0.0/0</guid>
+    <category>Web</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A planetarium in your browser. Nine scenes run on real gravity calculations, and you can drag time forwards or backwards. — Now a planetarium: full-screen scenes, a time wheel, a narrator and an orbit-counting launch game. The gas disc around black holes finally renders.</description>
+  </item>
+  <item>
+    <title>Desktop Pet v1.1.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/desktop-pet/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/desktop-pet/2026-12-23/1.1.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A small pixel animal that lives on your Windows desktop. It stands on the taskbar, wanders, dozes off and has its own room. — A room of its own, standing on the taskbar, three games, coins for furniture and a daily diary. Not released yet, the download is still 1.0.0-rc.1.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-23/0.3.0/0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — A hall with an arc of fifteen hours, catch-and-return parries, three-person swaps, a tower, per-attack practice and a rewritten fight screen. In the source code, not yet in the 0.2.0-preview download.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.2.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/motion-control-studio/2026-12-23/1.2.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Wave at your webcam to flip slides, skip songs, scroll pages and move the pointer. Windows 11, no internet needed. — Hand shadows on the wall, practice with the mouse, a firefly game and a per-app switch. In the source code, not yet in the 1.1.0-rc.1 download.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/remote-intern-finder/2026-12-23//0</guid>
+    <category>Web</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Classifieds for remote jobs and IT internships, refreshed every morning. Each listing says whether you can do it from Vietnam. — Newspaper classifieds look, one-sentence filter, sections by whether a job works from Vietnam, and a scrapbook in place of the old tracking board.</description>
+  </item>
+  <item>
+    <title>Tiệm Ăn Đêm Hẻm Nhỏ</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/tiem-an-dem-hem-nho/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/tiem-an-dem-hem-nho/2026-12-23//0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>You run a late-night eatery in an alley. Regulars drop by, you cook noodles, grill skewers, pour drinks, then pull up a chair and listen. — The shop now has a roller shutter, a sign and patterned tiles. Eight regulars whose stories remember your answers, a nightly diary, four stations and an easygoing mode.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.10.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/voice-studio/2026-12-23/0.10.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Change your voice while you talk, sing karaoke, or turn a recording into another voice. Windows 11, free, no internet needed. — Nine faces with moving mouths, whole-file conversion, number-key sounds and singing with a note trail. In the source code, not yet in the 0.9.8-rc.3 download.</description>
+  </item>
+  <item>
+    <title>Airport Customs Chaos</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/airport-customs-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/airport-customs-chaos/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>An airport-customs bluffing PvP Roblox game (1–12 players + bots): read the X-Ray to catch smugglers, or smuggle goods hidden under lead foil. — Prepared for Studio playtests and a private launch: playtest report, PowerShell script, GO_LIVE checklist and a --release gate.</description>
+  </item>
+  <item>
+    <title>Celestia Lab</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/celestia-lab/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/celestia-lab/2026-12-22//0</guid>
+    <category>Web</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A planetarium in your browser. Nine scenes run on real gravity calculations, and you can drag time forwards or backwards. — Fixed the top bar overlapping text and pushing buttons off-screen on tablets.</description>
+  </item>
+  <item>
+    <title>Gravity Flip Heist</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/gravity-flip-heist/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/gravity-flip-heist/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A 1v4 Roblox heist game: flip gravity 180° to run on the ceiling, hack stations past patrol robots, then haul the Golden Statue to the helicopter. — Product-review fixes for round flow, controls, save safety and analytics; polished museum lighting and UI.</description>
+  </item>
+  <item>
+    <title>Haunted Auction House</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/haunted-auction-house/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/haunted-auction-house/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A haunted storage-auction Roblox game (1–8 players, 3 bots): peek with a UV lantern and bid by day, seal cursed relics by night to triple their income. — Phases A–C complete: 24 relics, mutations, 8 galleries, 3D models and bots, persistence, TradeJournal and release tooling.</description>
+  </item>
+  <item>
+    <title>InkAlive v2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/inkalive/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/inkalive/2026-12-22/2.0/0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Draw a dinosaur, then climb on its back and run. Pen strokes on paper or on screen come alive as a playable level. — Drawings come alive on the page itself: the character, cars and seesaws are cut from your own strokes. Adds 12 sample pages, a grade book, video capture and short links.</description>
+  </item>
+  <item>
+    <title>Micro-World: Toy Room</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/micro-world-toy-room/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/micro-world-toy-room/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A tiny co-op survival Roblox game (1–4 players): shrunk to 2 cm, grapple paperclips, bounce on keyboards, lure the Cat Boss and rebuild the Enlarger. — Completed 12 Master Prompts (Phases 0–5) and 5 test loops: single-source map, noise-based Cat AI, phone HUD, DataStore safety and Robux receipts.</description>
+  </item>
+  <item>
+    <title>Tiny Planet Terraformer</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/tiny-planet-terraformer/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/tiny-planet-terraformer/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A cozy Roblox sandbox (1–4 players): walk all the way around your own tiny planet, mine ore, build 12 3D structures and terraform it to 100%. — Completed 12 Master Prompts (Phases 0–5) and 5 test loops: walk-around planets, 12 3D structures, aurora, meteor showers, a 3D leaderboard and pacing balance.</description>
+  </item>
+  <item>
+    <title>Airport Customs Chaos</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/airport-customs-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/airport-customs-chaos/2026-12-21//0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>An airport-customs bluffing PvP Roblox game (1–12 players + bots): read the X-Ray to catch smugglers, or smuggle goods hidden under lead foil. — Initial release: X-Ray inspection, smuggling, lead foil and AI passengers.</description>
+  </item>
+  <item>
+    <title>Celestia Lab v5.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/celestia-lab/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/celestia-lab/2026-12-21/5.1/0</guid>
+    <category>Web</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A planetarium in your browser. Nine scenes run on real gravity calculations, and you can drag time forwards or backwards. — Modular codebase, Explorer / Pro Lab modes and a 3-step tour.</description>
+  </item>
+  <item>
+    <title>Celestia Lab v5.1.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/celestia-lab/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/celestia-lab/2026-12-21/5.1.1/0</guid>
+    <category>Web</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A planetarium in your browser. Nine scenes run on real gravity calculations, and you can drag time forwards or backwards. — Complete Vietnamese / English translation, tour and shortcut fixes, published on GitHub Pages.</description>
+  </item>
+  <item>
+    <title>Gravity Flip Heist</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/gravity-flip-heist/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/gravity-flip-heist/2026-12-21//0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A 1v4 Roblox heist game: flip gravity 180° to run on the ceiling, hack stations past patrol robots, then haul the Golden Statue to the helicopter. — Initial build: gravity flip, station hacking and Golden Statue haul.</description>
+  </item>
+  <item>
+    <title>Haunted Auction House</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/haunted-auction-house/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/haunted-auction-house/2026-12-21//0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A haunted storage-auction Roblox game (1–8 players, 3 bots): peek with a UV lantern and bid by day, seal cursed relics by night to triple their income. — Initial release: UV peek, auction and haunted night loop.</description>
+  </item>
+  <item>
+    <title>InkAlive v6</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/inkalive/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/inkalive/2026-12-21/6/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Draw a dinosaur, then climb on its back and run. Pen strokes on paper or on screen come alive as a playable level. — Nine ink colours, with portals, revolving doors and 12 levels.</description>
+  </item>
+  <item>
+    <title>InkAlive v6.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/inkalive/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/inkalive/2026-12-21/6.1/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Draw a dinosaur, then climb on its back and run. Pen strokes on paper or on screen come alive as a playable level. — Play offline and race a friend’s ghost from a link.</description>
+  </item>
+  <item>
+    <title>SENSE v5.0.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/sense/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/sense/2026-12-21/5.0.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Hands-free control for Windows: turn your head to move the pointer, dwell or blink to click, and speak Vietnamese to type. — Pointer snapping, system tray, a 4-step wizard and a Simple mode.</description>
+  </item>
+  <item>
+    <title>SENSE v5.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/sense/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/sense/2026-12-21/5.1.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Hands-free control for Windows: turn your head to move the pointer, dwell or blink to click, and speak Vietnamese to type. — Working microphone selection, an app icon, offline AI model downloads and smoother pointer snapping.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.2.0-preview</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-20/0.2.0-preview/0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — Eight fighters, fifteen opponents in seven arenas, recorded sound effects, attack areas that fill on the floor and in-fight volume controls.</description>
+  </item>
+  <item>
+    <title>Tiệm Ăn Đêm Hẻm Nhỏ</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/tiem-an-dem-hem-nho/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/tiem-an-dem-hem-nho/2026-12-20//0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>You run a late-night eatery in an alley. Regulars drop by, you cook noodles, grill skewers, pour drinks, then pull up a chair and listen. — Gameplay upgrades, better 3D materials, visible hands in first person and tuning for more devices.</description>
+  </item>
+  <item>
+    <title>Tiệm Ăn Đêm Hẻm Nhỏ v1.4</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/tiem-an-dem-hem-nho/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/tiem-an-dem-hem-nho/2026-12-20/1.4/0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>You run a late-night eatery in an alley. Regulars drop by, you cook noodles, grill skewers, pour drinks, then pull up a chair and listen. — Adds English, night events and an endless mode.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v2.7</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/draw-weld-cart-survival/2026-12-19/2.7/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>2D-to-3D physics cart builder &amp; 1,000M survival track on Roblox (Update 3.1 Global EN/VI): 9 building brushes, 5 biomes, Speedrun Ghost, Air Combo and Overdrive mode. — Update 2.7: completed 2D→3D builder, 6-stage build pipeline, Speedrun Ghost, global leaderboards and hero cover art.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/draw-weld-cart-survival/2026-12-19/3.0/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>2D-to-3D physics cart builder &amp; 1,000M survival track on Roblox (Update 3.1 Global EN/VI): 9 building brushes, 5 biomes, Speedrun Ghost, Air Combo and Overdrive mode. — Update 3.0 Front-Page Edition: 5-biome 3D scenery, DSP engine audio/BGM, 3D cart details, Overdrive x1.6, Air Combo, SpringBlock, Room Sprint, Champion Vote, Garage Slot 4 &amp; 1:1 Game Icon.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v3.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/draw-weld-cart-survival/2026-12-19/3.1/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>2D-to-3D physics cart builder &amp; 1,000M survival track on Roblox (Update 3.1 Global EN/VI): 9 building brushes, 5 biomes, Speedrun Ghost, Air Combo and Overdrive mode. — Update 3.1 Global Edition: automatic EN/VI language detection, live VI ↔ EN toggle, bilingual 3D signage and mobile touch optimization.</description>
+  </item>
+  <item>
+    <title>Night Bus Express v1.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/night-bus-express/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/night-bus-express/2026-12-19/1.2/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>1–4 player co-op midnight highway survival on Roblox (v1.2): drive a bus across 80 KM of fog, counter 5 fog monsters, brave the Snow Pass, Endless &amp; Nightmare modes. — v1.2 Full Edition: 80 KM + Endless &amp; Nightmare modes, 5 fog monsters &amp; 2-phase Boss, Snow Pass/Tunnels/Lightning Bridges, 4 classes, 3D Garage, 3 graphics tiers and Roblox artwork.</description>
+  </item>
+  <item>
+    <title>Night Shift Anomaly v2.3</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/night-shift-anomaly/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/night-shift-anomaly/2026-12-19/2.3/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>1–5 player co-op observation micro-horror game on Roblox (Update 2.3): hunt 40 3D anomalies in a night-shift mart, monitor 5 CCTV feeds and survive blackouts. — Update 2.3 Cinematic Gold: upgraded 3D mart visuals &amp; Stalker, layered 3D audio, 3-act 12:00–06:00 AM pacing, 40 anomalies, 5-angle CCTV, VI/EN UI, Roblox artwork and 13-layer CI.</description>
+  </item>
+  <item>
+    <title>Ragdoll Delivery Chaos v1.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/ragdoll-delivery-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/ragdoll-delivery-chaos/2026-12-19/1.2/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Chaotic co-op physics delivery game on Roblox (Update 1.3, EN/VI): tether spring ropes across 500M of mountain hazards, 5 weather modifiers, rescue ropes and 3-tier graphics. — Update 1.2: smart lateral Jetpack Recovery [Q], Glass Bridge &amp; Ragdoll hardening, safe UpdateAsync, 3D mountain scenery, Mobile HUD and GitHub Actions CI.</description>
+  </item>
+  <item>
+    <title>Ragdoll Delivery Chaos v1.3</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/ragdoll-delivery-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/ragdoll-delivery-chaos/2026-12-19/1.3/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Chaotic co-op physics delivery game on Roblox (Update 1.3, EN/VI): tether spring ropes across 500M of mountain hazards, 5 weather modifiers, rescue ropes and 3-tier graphics. — Update 1.3: 3-tier graphics (Low/Medium/High Cinematic), 5 Run Modifiers (Meteor Shower, Moon Gravity, Frost), 6 3D Trails, +15% Lucky Charm, 3-mode BGM and LIVE checklist.</description>
+  </item>
+  <item>
+    <title>Ragdoll Delivery Chaos v1.3 Global</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/ragdoll-delivery-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/ragdoll-delivery-chaos/2026-12-19/1.3%20Global/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Chaotic co-op physics delivery game on Roblox (Update 1.3, EN/VI): tether spring ropes across 500M of mountain hazards, 5 weather modifiers, rescue ropes and 3-tier graphics. — Global release: English by default, automatic Vietnamese (vi-vn) detection, live EN / VI toggle for HUD and server messages, bilingual 3D signs and leaderboards.</description>
+  </item>
+  <item>
+    <title>Sneaky Classroom Chaos v2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/sneaky-classroom-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/sneaky-classroom-chaos/2026-12-19/2.0/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A chaotic 8–16 player Roblox party game (solo with bots): goof off behind the Hall Monitor, pass hot evidence to the next desk and ragdoll into the hallway to throw chalk. — v2.0 Production-Hardened: completed 12 Master Prompts (Phases 0–5), 0.60 s warning, hallway ragdoll, rotating Hall Monitor, sliding-window rate limits and DataStore UpdateAsync.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.0.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/motion-control-studio/2026-12-18/1.0.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Wave at your webcam to flip slides, skip songs, scroll pages and move the pointer. Windows 11, no internet needed. — First test build: Ctrl + Alt + M to turn it on or off, eight presets, a practice area and a browser add-on.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.0.0-rc.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/motion-control-studio/2026-12-18/1.0.0-rc.2/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Wave at your webcam to flip slides, skip songs, scroll pages and move the pointer. Windows 11, no internet needed. — Gestures pause when you use the real keyboard or mouse. Adds sliders for sensitivity.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.1.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/motion-control-studio/2026-12-18/1.1.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Wave at your webcam to flip slides, skip songs, scroll pages and move the pointer. Windows 11, no internet needed. — Hand tracking rewritten in C++ with no Python needed and a 53.7 MB installer. Runs lighter when a laptop is on battery.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder v1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/remote-intern-finder/2026-12-18/1.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Classifieds for remote jobs and IT internships, refreshed every morning. Each listing says whether you can do it from Vietnam. — Adds optional sign-in to sync between devices, an email digest and home-screen install.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder v1.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/remote-intern-finder/2026-12-18/1.1/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Classifieds for remote jobs and IT internships, refreshed every morning. Each listing says whether you can do it from Vietnam. — Adds internships in Vietnam, hints for suspicious posts and saved filters.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.9.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/voice-studio/2026-12-18/0.9.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Change your voice while you talk, sing karaoke, or turn a recording into another voice. Windows 11, free, no internet needed. — First build with live voice changing, karaoke with LRC lyrics and pitch correction. A 60-minute run had no dropouts.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.9.5-rc.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/voice-studio/2026-12-18/0.9.5-rc.2/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Change your voice while you talk, sing karaoke, or turn a recording into another voice. Windows 11, free, no internet needed. — Less hiss, no clipping on loud speech, switch output devices without restarting, in Vietnamese and English.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.9.8-rc.3</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/voice-studio/2026-12-18/0.9.8-rc.3/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Change your voice while you talk, sing karaoke, or turn a recording into another voice. Windows 11, free, no internet needed. — Voices sound more natural when pitch changes, the try-out line replays when you switch voices, with a practice tune with lyrics and a tray icon.</description>
+  </item>
+  <item>
+    <title>Desktop Pet v1.0.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/desktop-pet/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/desktop-pet/2026-12-17/1.0.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A small pixel animal that lives on your Windows desktop. It stands on the taskbar, wanders, dozes off and has its own room. — First test build: eight animals, care, a seasonal wardrobe, a focus timer and a seven-day log.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-17//0</guid>
+    <category>Game</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — Added the Twin Blades weapon and 12 skills across the three boss fights.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.1.1-preview</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-17/0.1.1-preview/0</guid>
+    <category>Game</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — First Windows test build: unzip and play, no Godot install needed.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/remote-intern-finder/2026-12-17//0</guid>
+    <category>Web</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Classifieds for remote jobs and IT internships, refreshed every morning. Each listing says whether you can do it from Vietnam. — First release: job list, a board to track applications and file backup. Listings refresh every day.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-16//0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — Upgraded the Sunless Altar arena, the Knight&#39;s model and combat effects.</description>
+  </item>
+  <item>
+    <title>HORIZON: Somewhere Away v0.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/horizon-somewhere-away/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/horizon-somewhere-away/2026-12-16/0.1.0/0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A 3D train ride along Central Vietnam&#39;s coast with a study desk by the window: watch the rain and the sea, and get work done. — First technical test: the Cloud Bay line with stations and signals, driver assist, three camera views, rain, synthesized audio, study schedule, to-do list, notes and two languages.</description>
+  </item>
+  <item>
+    <title>StudyOS</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/studyos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/studyos/2026-12-16//0</guid>
+    <category>Web</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A personal study operating system for students: courses, flashcards, mock exams and stats, even when you are offline. — Focus corner syncs across tabs, Pomodoro sessions are split by workspace, Codeforces data is kept offline.</description>
+  </item>
+  <item>
+    <title>StudyOS</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/studyos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/studyos/2026-12-15//0</guid>
+    <category>Web</category>
+    <pubDate>Tue, 15 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A personal study operating system for students: courses, flashcards, mock exams and stats, even when you are offline. — Review mistakes by course, a tidier phone layout; exam history, mistakes and reports checked offline.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/eclipse-ascension/2026-12-14/0.1.0/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate>
+    <description>The sun has stood still for a long time. Beat the fifteen who hold the fifteen hours of a day, until night can fall again. — First prototype: a round third-person 3D arena, a two-phase Fallen Knight, sword, dodge, counter, Afterimage, practice and assist modes, Vietnamese HUD.</description>
+  </item>
+  <item>
+    <title>PieWheel</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/piewheel/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/piewheel/2026-12-14//0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A radial menu for Windows and macOS: hold CapsLock, flick the mouse toward a slice, let go and it&#39;s done. — Improved Windows Studio visual layout, wheel navigation, layout persistence and config validation; upgraded CI to Node 24. In the source code only, not yet in the 2.9.2 download.</description>
+  </item>
+  <item>
+    <title>PieWheel v2.9.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/piewheel/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/piewheel/2026-12-13/2.9.2/0</guid>
+    <category>Windows</category>
+    <pubDate>Sun, 13 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A radial menu for Windows and macOS: hold CapsLock, flick the mouse toward a slice, let go and it&#39;s done. — Updates are only accepted from the repo&#39;s GitHub releases page; Studio fits high-DPI screens; the config file is left untouched when it fails to load; respects reduced-motion settings.</description>
+  </item>
+  <item>
+    <title>our little universe v3.2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/our-little-universe/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/our-little-universe/2026-12-12/3.2.0/0</guid>
+    <category>Web</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A private memoir for two on the web: story chapters, albums, letters that open on a set date, journals and keepsakes, synced through Firebase. — Bookmark the page you are reading, page-turn effects, interactive paper keepsakes; tuned journal audio and the reading experience on phones.</description>
+  </item>
+  <item>
+    <title>PieWheel v2.9.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/piewheel/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/piewheel/2026-12-12/2.9.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A radial menu for Windows and macOS: hold CapsLock, flick the mouse toward a slice, let go and it&#39;s done. — Open the ring and pick the Island slice at 6 o&#39;clock to search documents, from selected text or from a SnapLens OCR result. Rearrange the eight slices in Studio → Layout. While the ring is open, keys 1–8 select a slice. On macOS, download the PieWheel-macOS package. Document search through Dynamic Island is Windows-only.</description>
+  </item>
+  <item>
+    <title>PieWheel v2.9.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/piewheel/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/piewheel/2026-12-12/2.9.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A radial menu for Windows and macOS: hold CapsLock, flick the mouse toward a slice, let go and it&#39;s done. — Better Dynamic Island detection on Windows; Island is told when the selected text or OCR result is too long.</description>
+  </item>
+  <item>
+    <title>StudyOS</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/studyos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/studyos/2026-12-08//0</guid>
+    <category>Web</category>
+    <pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A personal study operating system for students: courses, flashcards, mock exams and stats, even when you are offline. — Generate mock exams from the format and materials you upload.</description>
+  </item>
+  <item>
+    <title>Make Tour Plan</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/make-tour-plan/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/make-tour-plan/2026-11-29//0</guid>
+    <category>Web</category>
+    <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Plan a trip day by day, hour by hour: place suggestions, group budget, checklists and Google Maps. — Google sign-in, itineraries saved automatically per account.</description>
+  </item>
+  <item>
+    <title>Money Management v1.7.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/money-management/2026-11-29/1.7.1/0</guid>
+    <category>Web</category>
+    <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+    <description>A personal income and expense book in Vietnamese: multiple wallets, budgets, recurring items, savings goals and Excel export. — Save and restore your book per Google account automatically; book screens reopen offline.</description>
+  </item>
+  <item>
+    <title>Linh &amp; Lâm · Vocabulary</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/linh-lam-english/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/linh-lam-english/2026-11-28//0</guid>
+    <category>Web</category>
+    <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
+    <description>An IELTS vocabulary notebook organized into sessions: 1,950 words from A1 to C2, scheduled reviews and IELTS-style Reading practice. — Added Today&#39;s session: 8 words per session, reviews at 1-3-7-14 days, a full-week review on Sundays; fixed UK/US phonetics in the word bank; app icon for phones.</description>
+  </item>
+  <item>
+    <title>Happy Meal</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/happy-meal/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/happy-meal/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>What to eat in Saigon today? 184 places, filters by dish and student budget, a food wheel and date plans. — Sync through a Google account with offline changes kept; add place photos stored on the device; compare up to 3 places and plan straight from the comparison table.</description>
+  </item>
+  <item>
+    <title>Linh &amp; Lâm · Vocabulary</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/linh-lam-english/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/linh-lam-english/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>An IELTS vocabulary notebook organized into sessions: 1,950 words from A1 to C2, scheduled reviews and IELTS-style Reading practice. — Redesigned the interface as a vocabulary notebook; the browser bar color follows light/dark mode.</description>
+  </item>
+  <item>
+    <title>Make Tour Plan</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/make-tour-plan/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/make-tour-plan/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Plan a trip day by day, hour by hour: place suggestions, group budget, checklists and Google Maps. — Install to the home screen as an app (PWA) that opens offline; added a Content Security Policy (CSP) for the GitHub Pages build.</description>
+  </item>
+  <item>
+    <title>Money Management v1.3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/money-management/2026-11-27/1.3.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>A personal income and expense book in Vietnamese: multiple wallets, budgets, recurring items, savings goals and Excel export. — Phone app icon, offline use, automatic backups.</description>
+  </item>
+  <item>
+    <title>Money Management v1.4.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/money-management/2026-11-27/1.4.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>A personal income and expense book in Vietnamese: multiple wallets, budgets, recurring items, savings goals and Excel export. — Optional encrypted local storage and backup to GitHub Gist.</description>
+  </item>
+  <item>
+    <title>Money Management v1.5.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/money-management/2026-11-27/1.5.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>A personal income and expense book in Vietnamese: multiple wallets, budgets, recurring items, savings goals and Excel export. — Optional Firebase sign-in and encrypted book sync across devices.</description>
+  </item>
+</channel>
+</rss>

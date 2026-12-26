@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>StudyOS · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/studyos/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/studyos/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>StudyOS</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/studyos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/studyos/2026-12-16//0</guid>
+    <category>Web</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A personal study operating system for students: courses, flashcards, mock exams and stats, even when you are offline. — Focus corner syncs across tabs, Pomodoro sessions are split by workspace, Codeforces data is kept offline.</description>
+  </item>
+  <item>
+    <title>StudyOS</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/studyos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/studyos/2026-12-15//0</guid>
+    <category>Web</category>
+    <pubDate>Tue, 15 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A personal study operating system for students: courses, flashcards, mock exams and stats, even when you are offline. — Review mistakes by course, a tidier phone layout; exam history, mistakes and reports checked offline.</description>
+  </item>
+  <item>
+    <title>StudyOS</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/studyos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/studyos/2026-12-08//0</guid>
+    <category>Web</category>
+    <pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A personal study operating system for students: courses, flashcards, mock exams and stats, even when you are offline. — Generate mock exams from the format and materials you upload.</description>
+  </item>
+</channel>
+</rss>

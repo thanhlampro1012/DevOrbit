@@ -1,0 +1,546 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Celestia Lab v6.0.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/celestia-lab/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/celestia-lab/2026-12-23/6.0.0/0</guid>
+    <category>Web</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Nhà chiếu hình vũ trụ trong trình duyệt. Chín cảnh chạy bằng lực hấp dẫn tính thật, kéo thời gian đi tới hoặc quay ngược. — Đổi thành nhà chiếu hình: cảnh tràn màn hình, bánh xe thời gian, người kể chuyện và trò thả hành tinh đếm vòng. Đĩa khí quanh hố đen giờ hiện đúng.</description>
+  </item>
+  <item>
+    <title>Desktop Pet v1.1.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/desktop-pet/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/desktop-pet/2026-12-23/1.1.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Một bạn thú nhỏ sống trên màn hình Windows. Bé đứng trên taskbar, đi dạo, ngủ gật và có phòng riêng. — Bé có phòng riêng, đứng được trên taskbar, thêm ba trò chơi, xu để sắm đồ và nhật ký mỗi ngày. Bản này chưa phát hành, bản tải vẫn là 1.0.0-rc.1.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-23/0.3.0/0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Sảnh có cung mười lăm giờ, chặn đòn rồi ném trả, ba người đổi giữa trận, leo tháp, phòng tập từng đòn và giao diện trận đấu viết lại. Có trong mã nguồn, chưa có trong bản tải 0.2.0-preview.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.2.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/motion-control-studio/2026-12-23/1.2.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẫy tay trước webcam để lật slide, tua nhạc, cuộn trang, di chuột. Chạy trên Windows 11, không cần mạng. — Bàn tay thành bóng trên tường, trang tập bằng chuột, trò bắt đom đóm và chọn từng ứng dụng được phép dùng tay. Có trong mã nguồn, chưa có trong bản tải 1.1.0-rc.1.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/remote-intern-finder/2026-12-23//0</guid>
+    <category>Web</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Trang rao vặt việc từ xa và thực tập IT, tin mới mỗi sáng. Tin nào cũng nói rõ: ở Việt Nam có làm được không. — Đổi sang giao diện báo rao vặt, lọc bằng một câu, chia mục theo việc làm được từ Việt Nam và Sổ dán thay cho bảng theo dõi cũ.</description>
+  </item>
+  <item>
+    <title>Tiệm Ăn Đêm Hẻm Nhỏ</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/tiem-an-dem-hem-nho/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/tiem-an-dem-hem-nho/2026-12-23//0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Bạn mở một quán ăn đêm trong hẻm. Khách quen lần lượt ghé, bạn nấu mì, nướng xiên, rót nước, rồi kéo ghế nghe họ kể chuyện. — Quán có cửa cuốn, biển hiệu và gạch bông. Tám khách có câu chuyện nhớ lời bạn nói, nhật ký từng đêm, bốn bếp mở dần và chế độ Thong thả.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.10.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/voice-studio/2026-12-23/0.10.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Đổi giọng nói ngay lúc bạn đang nói, hát karaoke, biến một đoạn ghi âm thành giọng khác. Chạy trên Windows 11, miễn phí, không cần mạng. — Chín gương mặt có miệng cử động, đổi giọng cả tệp, tiếng động bấm phím số và phần hát có vệt nốt. Có trong mã nguồn, chưa có trong bản tải 0.9.8-rc.3.</description>
+  </item>
+  <item>
+    <title>Airport Customs Chaos</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/airport-customs-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/airport-customs-chaos/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game PvP lừa nhau ở cửa hải quan sân bay trên Roblox (1–12 người + bot): soi X-Ray bắt hàng lậu, hoặc làm kẻ buôn lậu giấu đồ bằng giấy bạc chì. — Chuẩn bị playtest trong Studio và phát hành riêng tư: báo cáo playtest, script PowerShell, checklist GO_LIVE và cổng --release.</description>
+  </item>
+  <item>
+    <title>Celestia Lab</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/celestia-lab/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/celestia-lab/2026-12-22//0</guid>
+    <category>Web</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Nhà chiếu hình vũ trụ trong trình duyệt. Chín cảnh chạy bằng lực hấp dẫn tính thật, kéo thời gian đi tới hoặc quay ngược. — Sửa thanh trên cùng đè chữ và đẩy nút ra ngoài màn hình trên máy tính bảng.</description>
+  </item>
+  <item>
+    <title>Gravity Flip Heist</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/gravity-flip-heist/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/gravity-flip-heist/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game trộm 1v4 trên Roblox: đảo trọng lực 180° để chạy trên trần, hack trạm tránh robot tuần tra rồi kéo Tượng Vàng ra trực thăng. — Sửa theo đánh giá sản phẩm: luồng ván, điều khiển, an toàn lưu dữ liệu và analytics; trau chuốt ánh sáng bảo tàng và giao diện.</description>
+  </item>
+  <item>
+    <title>Haunted Auction House</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/haunted-auction-house/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/haunted-auction-house/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game đấu giá kho hàng ma ám trên Roblox (1–8 người, 3 bot): ban ngày soi đèn UV và trả giá, ban đêm phong ấn cổ vật bị nguyền để nhân ba thu nhập. — Hoàn tất giai đoạn A–C: 24 cổ vật, Mutation, 8 phòng trưng bày, mô hình 3D và bot, lưu hồ sơ, TradeJournal và công cụ phát hành.</description>
+  </item>
+  <item>
+    <title>InkAlive v2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/inkalive/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/inkalive/2026-12-22/2.0/0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẽ một con khủng long rồi trèo lên lưng nó mà chạy. Nét bút trên giấy hay trên màn hình đều sống dậy thành màn chơi. — Bản vẽ sống dậy ngay trên tờ giấy: nhân vật, xe và bập bênh được cắt ra từ chính nét vẽ. Thêm 12 trang mẫu, sổ điểm, quay phim và gửi bản vẽ bằng link ngắn.</description>
+  </item>
+  <item>
+    <title>Micro-World: Toy Room</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/micro-world-toy-room/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/micro-world-toy-room/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game co-op sinh tồn tí hon trên Roblox (1–4 người): bị thu nhỏ còn 2cm, đu kẹp giấy, nhảy bàn phím, dụ Mèo Boss và gom linh kiện bật Máy Phóng To. — Hoàn thiện 12 Master Prompt (Pha 0–5) và 5 vòng kiểm thử: map 1 nguồn, AI Mèo nghe tiếng ồn, HUD điện thoại, an toàn DataStore và biên nhận Robux.</description>
+  </item>
+  <item>
+    <title>Tiny Planet Terraformer</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/tiny-planet-terraformer/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/tiny-planet-terraformer/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game sandbox cozy trên Roblox (1–4 người): đi bộ vòng quanh tiểu hành tinh của riêng bạn, đào quặng, xây 12 công trình 3D và địa hoá nó lên 100%. — Hoàn thiện 12 Master Prompt (Pha 0–5) và 5 vòng kiểm thử: đi bộ vòng quanh hành tinh, 12 công trình 3D, cực quang, mưa sao băng, Bảng Xếp Hạng 3D và cân bằng nhịp chơi.</description>
+  </item>
+  <item>
+    <title>Airport Customs Chaos</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/airport-customs-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/airport-customs-chaos/2026-12-21//0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game PvP lừa nhau ở cửa hải quan sân bay trên Roblox (1–12 người + bot): soi X-Ray bắt hàng lậu, hoặc làm kẻ buôn lậu giấu đồ bằng giấy bạc chì. — Bản đầu tiên: soi X-Ray, buôn lậu, giấy bạc chì và AI hành khách.</description>
+  </item>
+  <item>
+    <title>Celestia Lab v5.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/celestia-lab/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/celestia-lab/2026-12-21/5.1/0</guid>
+    <category>Web</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Nhà chiếu hình vũ trụ trong trình duyệt. Chín cảnh chạy bằng lực hấp dẫn tính thật, kéo thời gian đi tới hoặc quay ngược. — Tách mã nguồn thành module, thêm chế độ Khám phá / Pro Lab và tour 3 bước.</description>
+  </item>
+  <item>
+    <title>Celestia Lab v5.1.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/celestia-lab/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/celestia-lab/2026-12-21/5.1.1/0</guid>
+    <category>Web</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Nhà chiếu hình vũ trụ trong trình duyệt. Chín cảnh chạy bằng lực hấp dẫn tính thật, kéo thời gian đi tới hoặc quay ngược. — Dịch đủ Việt / Anh, sửa lỗi tour và phím tắt, đưa lên GitHub Pages.</description>
+  </item>
+  <item>
+    <title>Gravity Flip Heist</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/gravity-flip-heist/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/gravity-flip-heist/2026-12-21//0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game trộm 1v4 trên Roblox: đảo trọng lực 180° để chạy trên trần, hack trạm tránh robot tuần tra rồi kéo Tượng Vàng ra trực thăng. — Bản đầu tiên: đảo trọng lực, hack trạm và kéo Tượng Vàng.</description>
+  </item>
+  <item>
+    <title>Haunted Auction House</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/haunted-auction-house/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/haunted-auction-house/2026-12-21//0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game đấu giá kho hàng ma ám trên Roblox (1–8 người, 3 bot): ban ngày soi đèn UV và trả giá, ban đêm phong ấn cổ vật bị nguyền để nhân ba thu nhập. — Bản đầu tiên: vòng lặp soi UV, đấu giá và đêm ma ám.</description>
+  </item>
+  <item>
+    <title>InkAlive v6</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/inkalive/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/inkalive/2026-12-21/6/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẽ một con khủng long rồi trèo lên lưng nó mà chạy. Nét bút trên giấy hay trên màn hình đều sống dậy thành màn chơi. — Chín màu mực, có cổng dịch chuyển, cửa xoay và 12 màn chơi.</description>
+  </item>
+  <item>
+    <title>InkAlive v6.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/inkalive/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/inkalive/2026-12-21/6.1/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẽ một con khủng long rồi trèo lên lưng nó mà chạy. Nét bút trên giấy hay trên màn hình đều sống dậy thành màn chơi. — Chơi được khi không có mạng, đua với bóng của bạn bè qua link.</description>
+  </item>
+  <item>
+    <title>SENSE v5.0.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/sense/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/sense/2026-12-21/5.0.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Điều khiển Windows không cần chạm tay: quay đầu để rê chuột, dừng hoặc nháy mắt để bấm, đọc tiếng Việt để gõ chữ. — Hút con trỏ về nút, chạy ở khay hệ thống, trình hướng dẫn 4 bước và chế độ Đơn giản.</description>
+  </item>
+  <item>
+    <title>SENSE v5.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/sense/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/sense/2026-12-21/5.1.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Điều khiển Windows không cần chạm tay: quay đầu để rê chuột, dừng hoặc nháy mắt để bấm, đọc tiếng Việt để gõ chữ. — Chọn đúng micro trên giao diện, biểu tượng riêng, tải model AI offline và hút con trỏ mượt hơn.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.2.0-preview</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-20/0.2.0-preview/0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Tám nhân vật, mười lăm đối thủ ở bảy đấu trường, tiếng động thu thật, vùng đòn hiện dần trên sàn và chỉnh âm lượng ngay trong trận.</description>
+  </item>
+  <item>
+    <title>Tiệm Ăn Đêm Hẻm Nhỏ</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/tiem-an-dem-hem-nho/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/tiem-an-dem-hem-nho/2026-12-20//0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Bạn mở một quán ăn đêm trong hẻm. Khách quen lần lượt ghé, bạn nấu mì, nướng xiên, rót nước, rồi kéo ghế nghe họ kể chuyện. — Nâng cấp lối chơi, vật liệu 3D, tay cầm dụng cụ ở góc nhìn nhập vai và tối ưu cho nhiều loại máy.</description>
+  </item>
+  <item>
+    <title>Tiệm Ăn Đêm Hẻm Nhỏ v1.4</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/tiem-an-dem-hem-nho/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/tiem-an-dem-hem-nho/2026-12-20/1.4/0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Bạn mở một quán ăn đêm trong hẻm. Khách quen lần lượt ghé, bạn nấu mì, nướng xiên, rót nước, rồi kéo ghế nghe họ kể chuyện. — Thêm tiếng Anh, sự kiện trong đêm và chế độ nấu không nghỉ.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v2.7</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/draw-weld-cart-survival/2026-12-19/2.7/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game tự vẽ &amp; đóng xe vật lý 2D→3D trên Roblox (Update 3.1 Global EN/VI): 9 cọ chế tạo, vượt thung lũng 5 quần xã 1.000M, đua bóng ma Speedrun, Air Combo và chế độ Overdrive. — Hoàn thiện bảng vẽ 2D→3D, pipeline build 6 chặng, Xe Bóng Ma Speedrun, Bảng Vàng toàn cầu và ảnh bìa chính.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/draw-weld-cart-survival/2026-12-19/3.0/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game tự vẽ &amp; đóng xe vật lý 2D→3D trên Roblox (Update 3.1 Global EN/VI): 9 cọ chế tạo, vượt thung lũng 5 quần xã 1.000M, đua bóng ma Speedrun, Air Combo và chế độ Overdrive. — Update 3.0 Front-Page Edition: cảnh quan 3D 5 quần xã 1.000M, âm thanh động cơ DSP/BGM, chi tiết 3D khung/mâm bánh/lò xo, Overdrive x1.6, Air Combo, Room Sprint, bình chọn Top Xe, Gara 4 khe và Game Icon 1:1.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v3.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/draw-weld-cart-survival/2026-12-19/3.1/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game tự vẽ &amp; đóng xe vật lý 2D→3D trên Roblox (Update 3.1 Global EN/VI): 9 cọ chế tạo, vượt thung lũng 5 quần xã 1.000M, đua bóng ma Speedrun, Air Combo và chế độ Overdrive. — Update 3.1 Global Edition: tự nhận diện ngôn ngữ EN/VI, nút đổi VI ↔ EN tức thì, biển 3D song ngữ và tối ưu nút cảm ứng trên điện thoại.</description>
+  </item>
+  <item>
+    <title>Night Bus Express v1.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/night-bus-express/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/night-bus-express/2026-12-19/1.2/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game sinh tồn co-op 1–4 người trên Roblox (v1.2): lái xe buýt vượt 80 KM quốc lộ sương mù nửa đêm, đối đầu 5 loài quái, Đèo Bão Tuyết và chế độ Vô Tận/Ác Mộng. — Phát hành v1.2 Full Edition: hành trình 80 KM + Endless &amp; Ác Mộng, 5 loài quái &amp; Boss 2 giai đoạn, Đèo Bão Tuyết/Hầm Tối/Cầu Sét, 4 Class, Garage 3D, 3 mức đồ họa, ảnh bìa Roblox và hướng dẫn Publish.</description>
+  </item>
+  <item>
+    <title>Night Shift Anomaly v2.3</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/night-shift-anomaly/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/night-shift-anomaly/2026-12-19/2.3/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game kinh dị quan sát co-op 1–5 người trên Roblox (Update 2.3): săn 40 dị thường 3D trong siêu thị ca đêm, theo dõi CCTV 5 góc và sống sót khi sập cầu dao. — Update 2.3 Cinematic Gold: nâng cấp mỹ thuật siêu thị 3D &amp; Thực Thể mắt đỏ, âm thanh không gian đa lớp, nhịp 3 hồi 12:00–06:00 AM, 40 dị thường 3D, CCTV 5 góc, song ngữ VI/EN, ảnh bìa Roblox và CI 13 lớp.</description>
+  </item>
+  <item>
+    <title>Ragdoll Delivery Chaos v1.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/ragdoll-delivery-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/ragdoll-delivery-chaos/2026-12-19/1.2/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game khiêng hàng vật lý co-op hài hước trên Roblox (Update 1.3, song ngữ EN/VI): móc dây lò xo kéo 5 loại kiện hàng vượt đèo 500M, 5 biến thể thời tiết, quăng dây cứu bạn và đồ họa 3 cấp. — Nâng cấp Phản Lực Cứu [Q], bảo vệ Cầu Kính Vỡ/Ragdoll, UpdateAsync an toàn, cảnh quan núi 3D, Mobile HUD và GitHub Actions CI.</description>
+  </item>
+  <item>
+    <title>Ragdoll Delivery Chaos v1.3</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/ragdoll-delivery-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/ragdoll-delivery-chaos/2026-12-19/1.3/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game khiêng hàng vật lý co-op hài hước trên Roblox (Update 1.3, song ngữ EN/VI): móc dây lò xo kéo 5 loại kiện hàng vượt đèo 500M, 5 biến thể thời tiết, quăng dây cứu bạn và đồ họa 3 cấp. — Update 1.3: đồ họa 3 cấp bậc (Thấp/Vừa/Cao Cinematic), 5 Biến Thể Chuyến Hàng (Mưa Thiên Thạch, Trọng Lực Mặt Trăng...), 6 Vệt Chạy 3D, Bùa May Mắn +15%, nhạc nền BGM 3 chế độ và checklist phát hành LIVE.</description>
+  </item>
+  <item>
+    <title>Ragdoll Delivery Chaos v1.3 Global</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/ragdoll-delivery-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/ragdoll-delivery-chaos/2026-12-19/1.3%20Global/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game khiêng hàng vật lý co-op hài hước trên Roblox (Update 1.3, song ngữ EN/VI): móc dây lò xo kéo 5 loại kiện hàng vượt đèo 500M, 5 biến thể thời tiết, quăng dây cứu bạn và đồ họa 3 cấp. — Bản quốc tế: mặc định tiếng Anh, tự nhận diện tiếng Việt (vi-vn), nút EN / VI đổi nóng HUD và thông báo server, biển 3D và bảng xếp hạng song ngữ.</description>
+  </item>
+  <item>
+    <title>Sneaky Classroom Chaos v2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/sneaky-classroom-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/sneaky-classroom-chaos/2026-12-19/2.0/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game party Roblox hài hước 8–16 người (chơi 1 mình cùng bot): quậy phá sau lưng Giám Thị, hất tang vật sang bàn bên và bay Ragdoll ra hành lang ném phấn giải vây. — v2.0 Production-Hardened: hoàn tất 12 Master Prompt (Pha 0–5), cảnh báo 0,60s, Ragdoll ra hành lang, luân phiên Giám Thị, rate limit cửa sổ trượt và DataStore UpdateAsync.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.0.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/motion-control-studio/2026-12-18/1.0.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẫy tay trước webcam để lật slide, tua nhạc, cuộn trang, di chuột. Chạy trên Windows 11, không cần mạng. — Bản thử đầu tiên: bật tắt bằng Ctrl + Alt + M, tám bộ cài sẵn, chỗ tập động tác và tiện ích trình duyệt.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.0.0-rc.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/motion-control-studio/2026-12-18/1.0.0-rc.2/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẫy tay trước webcam để lật slide, tua nhạc, cuộn trang, di chuột. Chạy trên Windows 11, không cần mạng. — Tay tự nhường khi bạn gõ phím hoặc động chuột thật. Thêm thanh trượt để chỉnh độ nhạy.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.1.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/motion-control-studio/2026-12-18/1.1.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẫy tay trước webcam để lật slide, tua nhạc, cuộn trang, di chuột. Chạy trên Windows 11, không cần mạng. — Phần nhận diện tay viết lại bằng C++, không cần Python nữa, bộ cài còn 53,7 MB. Tự chạy nhẹ hơn khi laptop không cắm sạc.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder v1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/remote-intern-finder/2026-12-18/1.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Trang rao vặt việc từ xa và thực tập IT, tin mới mỗi sáng. Tin nào cũng nói rõ: ở Việt Nam có làm được không. — Thêm đăng nhập tuỳ chọn để đồng bộ giữa các máy, bản tin gửi qua email và cài lên màn hình chính.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder v1.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/remote-intern-finder/2026-12-18/1.1/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Trang rao vặt việc từ xa và thực tập IT, tin mới mỗi sáng. Tin nào cũng nói rõ: ở Việt Nam có làm được không. — Thêm nguồn tin thực tập ở Việt Nam, dấu nhận biết tin đáng ngờ và lưu bộ lọc hay dùng.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.9.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/voice-studio/2026-12-18/0.9.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Đổi giọng nói ngay lúc bạn đang nói, hát karaoke, biến một đoạn ghi âm thành giọng khác. Chạy trên Windows 11, miễn phí, không cần mạng. — Bản đầu có đổi giọng trực tiếp, karaoke theo lời LRC và chỉnh nốt. Chạy thử 60 phút không ngắt tiếng.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.9.5-rc.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/voice-studio/2026-12-18/0.9.5-rc.2/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Đổi giọng nói ngay lúc bạn đang nói, hát karaoke, biến một đoạn ghi âm thành giọng khác. Chạy trên Windows 11, miễn phí, không cần mạng. — Giảm tiếng xì, chặn tiếng bị vỡ khi nói to, đổi thiết bị nghe không cần tắt app, có tiếng Việt và tiếng Anh.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.9.8-rc.3</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/voice-studio/2026-12-18/0.9.8-rc.3/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Đổi giọng nói ngay lúc bạn đang nói, hát karaoke, biến một đoạn ghi âm thành giọng khác. Chạy trên Windows 11, miễn phí, không cần mạng. — Giọng tự nhiên hơn khi đổi cao thấp, nghe lại câu vừa thử ngay khi đổi giọng, có nhạc luyện thanh kèm lời và biểu tượng ở khay hệ thống.</description>
+  </item>
+  <item>
+    <title>Desktop Pet v1.0.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/desktop-pet/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/desktop-pet/2026-12-17/1.0.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Một bạn thú nhỏ sống trên màn hình Windows. Bé đứng trên taskbar, đi dạo, ngủ gật và có phòng riêng. — Bản thử đầu tiên: tám bạn thú, chăm sóc, tủ đồ theo mùa, đếm giờ tập trung và nhật ký bảy ngày.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-17//0</guid>
+    <category>Game</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Thêm vũ khí Song Nhận và 12 kỹ năng cho ba trận boss.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.1.1-preview</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-17/0.1.1-preview/0</guid>
+    <category>Game</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Bản thử đầu tiên cho Windows: giải nén là chơi, không cần cài Godot.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/remote-intern-finder/2026-12-17//0</guid>
+    <category>Web</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Trang rao vặt việc từ xa và thực tập IT, tin mới mỗi sáng. Tin nào cũng nói rõ: ở Việt Nam có làm được không. — Bản đầu: danh sách tin tuyển, bảng theo dõi đơn đã nộp và sao lưu ra tệp. Tin được cập nhật mỗi ngày.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-16//0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Nâng cấp đấu trường Đài Tàn Nhật, tạo hình Kỵ Sĩ và hiệu ứng giao chiến.</description>
+  </item>
+  <item>
+    <title>HORIZON: Somewhere Away v0.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/horizon-somewhere-away/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/horizon-somewhere-away/2026-12-16/0.1.0/0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Chuyến tàu 3D ven biển miền Trung với bàn học cạnh cửa sổ: ngắm mưa, ngắm biển và tập trung làm việc. — Bản thử kỹ thuật đầu tiên: tuyến Vịnh Mây có ga và tín hiệu, trợ lái, ba góc camera, mưa, âm thanh tổng hợp, lịch học, danh sách việc, ghi chú, hai ngôn ngữ.</description>
+  </item>
+  <item>
+    <title>StudyOS</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/studyos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/studyos/2026-12-16//0</guid>
+    <category>Web</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Hệ điều hành học tập cá nhân cho sinh viên: môn học, ôn thẻ, thi thử, thống kê, chạy cả khi mất mạng. — Đồng bộ góc tập trung giữa các tab, tách phiên Pomodoro theo không gian làm việc, giữ dữ liệu Codeforces khi mất mạng.</description>
+  </item>
+  <item>
+    <title>StudyOS</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/studyos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/studyos/2026-12-15//0</guid>
+    <category>Web</category>
+    <pubDate>Tue, 15 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Hệ điều hành học tập cá nhân cho sinh viên: môn học, ôn thẻ, thi thử, thống kê, chạy cả khi mất mạng. — Ôn lỗi sai theo từng môn, bố cục điện thoại gọn hơn; kiểm tra lịch sử thi, lỗi sai và báo cáo khi offline.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-14/0.1.0/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Prototype đầu: đấu trường tròn 3D góc nhìn thứ ba, Kỵ Sĩ Sa Ngã hai pha, kiếm, né, phản đòn, Dư Ảnh, chế độ tập luyện và trợ lực, HUD tiếng Việt.</description>
+  </item>
+  <item>
+    <title>PieWheel</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/piewheel/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/piewheel/2026-12-14//0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Menu vòng tròn cho Windows và macOS: giữ CapsLock, hất chuột về một cánh, thả tay là xong việc. — Cải thiện bố cục trực quan và điều hướng trên Windows Studio &amp; vòng PieWheel, tăng độ ổn định khi lưu bố cục và kiểm tra dữ liệu cấu hình; nâng CI lên Node 24. Có trong mã nguồn, chưa có trong bản tải 2.9.2.</description>
+  </item>
+  <item>
+    <title>PieWheel v2.9.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/piewheel/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/piewheel/2026-12-13/2.9.2/0</guid>
+    <category>Windows</category>
+    <pubDate>Sun, 13 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Menu vòng tròn cho Windows và macOS: giữ CapsLock, hất chuột về một cánh, thả tay là xong việc. — Chỉ nhận bản cập nhật từ trang phát hành GitHub của repo; Studio tự vừa màn hình DPI cao; giữ nguyên file cấu hình khi đọc lỗi; tôn trọng thiết lập giảm chuyển động.</description>
+  </item>
+  <item>
+    <title>our little universe v3.2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/our-little-universe/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/our-little-universe/2026-12-12/3.2.0/0</guid>
+    <category>Web</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Cuốn hồi ký riêng cho hai người trên web: chương truyện, album, thư hẹn ngày mở, nhật ký và kỷ vật, đồng bộ qua Firebase. — Đánh dấu trang đang đọc, hiệu ứng lật trang, kỷ vật giấy tương tác; chỉnh âm thanh nhật ký và trải nghiệm đọc trên điện thoại.</description>
+  </item>
+  <item>
+    <title>PieWheel v2.9.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/piewheel/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/piewheel/2026-12-12/2.9.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Menu vòng tròn cho Windows và macOS: giữ CapsLock, hất chuột về một cánh, thả tay là xong việc. — Mở vòng và chọn cánh Island ở vị trí 6 giờ để tìm tài liệu. Có thể tìm từ chữ đang chọn hoặc từ kết quả OCR của SnapLens. Đổi vị trí tám cánh trong Studio → Bố cục. Khi vòng đang mở, dùng phím 1–8 để chọn. Trên macOS, tải gói PieWheel-macOS. Luồng tìm tài liệu qua Dynamic Island dành cho Windows.</description>
+  </item>
+  <item>
+    <title>PieWheel v2.9.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/piewheel/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/piewheel/2026-12-12/2.9.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Menu vòng tròn cho Windows và macOS: giữ CapsLock, hất chuột về một cánh, thả tay là xong việc. — Nhận diện Dynamic Island tốt hơn trên Windows; báo cho Island khi chữ đã chọn hoặc kết quả OCR quá dài.</description>
+  </item>
+  <item>
+    <title>StudyOS</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/studyos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/studyos/2026-12-08//0</guid>
+    <category>Web</category>
+    <pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Hệ điều hành học tập cá nhân cho sinh viên: môn học, ôn thẻ, thi thử, thống kê, chạy cả khi mất mạng. — Tạo đề thi thử theo định dạng đề và tài liệu bạn tải lên.</description>
+  </item>
+  <item>
+    <title>Make Tour Plan</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/make-tour-plan/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/make-tour-plan/2026-11-29//0</guid>
+    <category>Web</category>
+    <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Lên lịch trình chuyến đi theo từng ngày, từng giờ: gợi ý địa điểm, ngân sách nhóm, checklist, Google Maps. — Đăng nhập Google, tự lưu lịch trình theo từng tài khoản.</description>
+  </item>
+  <item>
+    <title>Money Management v1.7.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/money-management/2026-11-29/1.7.1/0</guid>
+    <category>Web</category>
+    <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ thu chi cá nhân bằng tiếng Việt: nhiều ví, ngân sách, khoản định kỳ, mục tiêu tiết kiệm, xuất Excel. — Tự lưu và khôi phục sổ theo từng tài khoản Google; mở lại các màn hình sổ khi offline.</description>
+  </item>
+  <item>
+    <title>Linh &amp; Lâm · Từ vựng</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/linh-lam-english/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/linh-lam-english/2026-11-28//0</guid>
+    <category>Web</category>
+    <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ từ vựng IELTS theo buổi: 1.950 từ A1 → C2, ôn tập theo lịch, luyện Reading kiểu IELTS. — Thêm Buổi hôm nay: 8 từ mỗi buổi, ôn theo mốc 1-3-7-14 ngày, Chủ nhật ôn cả tuần; sửa phiên âm UK/US trong kho từ; icon app cho điện thoại.</description>
+  </item>
+  <item>
+    <title>Happy Meal</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/happy-meal/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/happy-meal/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Hôm nay ăn gì ở Sài Gòn? 184 địa điểm, lọc theo món và ngân sách sinh viên, vòng quay chọn món, lịch hẹn. — Đồng bộ qua tài khoản Google, giữ thay đổi khi offline; thêm ảnh quán lưu trên máy; so sánh tối đa 3 quán và lên lịch từ bảng so sánh.</description>
+  </item>
+  <item>
+    <title>Linh &amp; Lâm · Từ vựng</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/linh-lam-english/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/linh-lam-english/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ từ vựng IELTS theo buổi: 1.950 từ A1 → C2, ôn tập theo lịch, luyện Reading kiểu IELTS. — Thiết kế lại giao diện theo kiểu sổ tay học từ; màu thanh trình duyệt theo chế độ sáng/tối.</description>
+  </item>
+  <item>
+    <title>Make Tour Plan</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/make-tour-plan/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/make-tour-plan/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Lên lịch trình chuyến đi theo từng ngày, từng giờ: gợi ý địa điểm, ngân sách nhóm, checklist, Google Maps. — Cài lên màn hình chính như ứng dụng (PWA), mở được khi offline; thêm chính sách bảo mật nội dung (CSP) cho bản GitHub Pages.</description>
+  </item>
+  <item>
+    <title>Money Management v1.3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/money-management/2026-11-27/1.3.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ thu chi cá nhân bằng tiếng Việt: nhiều ví, ngân sách, khoản định kỳ, mục tiêu tiết kiệm, xuất Excel. — Biểu tượng app cho điện thoại, dùng offline, sao lưu tự động.</description>
+  </item>
+  <item>
+    <title>Money Management v1.4.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/money-management/2026-11-27/1.4.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ thu chi cá nhân bằng tiếng Việt: nhiều ví, ngân sách, khoản định kỳ, mục tiêu tiết kiệm, xuất Excel. — Kho dữ liệu mã hóa trên máy (tùy chọn) và sao lưu lên GitHub Gist.</description>
+  </item>
+  <item>
+    <title>Money Management v1.5.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/money-management/2026-11-27/1.5.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ thu chi cá nhân bằng tiếng Việt: nhiều ví, ngân sách, khoản định kỳ, mục tiêu tiết kiệm, xuất Excel. — Tùy chọn đăng nhập Firebase và đồng bộ sổ đã mã hóa giữa các thiết bị.</description>
+  </item>
+</channel>
+</rss>
