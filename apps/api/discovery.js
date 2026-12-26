@@ -157,6 +157,14 @@ export function playground(items, url, lang) {
   ];
   const available = panels.filter(([id]) => id === 'signal' || (id === 'orbit-lab' ? items.some(p => p.slug === 'celestia-lab') : items.some(p => p.slug === id)));
   return `<nav class="lab-buttons" aria-label="Labs">${available.map(([id, name])=>`<a href="#${id}">${name}</a>`).join('')}</nav>
+    <section class="tryme-banner" aria-labelledby="tryme-banner-title">
+      <div>
+        <p class="eyebrow">TRYME · ${w('Phòng thử Windows giả lập', 'Virtual Windows Sandbox')}</p>
+        <h2 id="tryme-banner-title">${w('Thử trực tiếp PieWheel, Dynamic Island và Desktop Pet cùng lúc', 'Try PieWheel, Dynamic Island & Desktop Pet together live')}</h2>
+        <p>${w('Chia cửa sổ, tắt Mic 1 chạm, xem trước Clipboard và tập trung cùng bạn nhỏ pixel ngay trên trình duyệt — không cần tải hay cài đặt.', 'Snap windows, 1-tap Mic Mute, Clipboard Mini Preview, and focus with a taskbar pixel buddy right in your browser — zero install.')}</p>
+      </div>
+      <a class="btn primary" href="${h(url('try/'))}">${w('Mở TRYME ngay', 'Launch TRYME')} →</a>
+    </section>
     <noscript>${w('Bật JavaScript để trải nghiệm các bản mô phỏng.', 'Enable JavaScript to use the simulations.')}</noscript>
     <section id="today" class="lab-calendar" aria-busy="true" aria-label="${w('Hôm nay trong Labs','Today in Labs')}">
       <div class="week-task">

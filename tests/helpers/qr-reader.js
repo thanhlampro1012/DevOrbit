@@ -83,11 +83,14 @@ export function finderOk(M, r0, c0) {
   }
   return true;
 }
-// Dựng lại ma trận từ SVG do qrSvg tạo (path "M x y h1v1h-1z", vùng yên tĩnh 4 module).
+// Dựng lại ma trận từ SVG do qrSvg tạo (path "M x y h<w>v1h-<w>z", vùng yên tĩnh 4 module).
 export function matrixFromSvg(svg) {
   const dim = Number(svg.match(/viewBox="0 0 (\d+) \d+"/)[1]);
   const n = dim - 8;
   const M = Array.from({ length: n }, () => Array(n).fill(false));
-  for (const [, x, y] of svg.matchAll(/M(\d+) (\d+)h1v1h-1z/g)) M[Number(y) - 4][Number(x) - 4] = true;
+  for (const [, x, y, w] of svg.matchAll(/M(\d+) (\d+)h(\d+)v1h-\3z/g)) {
+    const r = Number(y) - 4, c0 = Number(x) - 4, len = Number(w);
+    for (let k = 0; k < len; k++) M[r][c0 + k] = true;
+  }
   return M;
 }

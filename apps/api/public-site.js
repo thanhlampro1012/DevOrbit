@@ -275,9 +275,10 @@ const SEARCH_BTN = (t) => `<button class="site-search-btn" type="button" hidden 
 function searchKey(p, normalize) {
   const game = p.platform === 'game' && /roblox/i.test([p.category, p.summary, ...(p.stack || [])].join(' '));
   // Cho phép ghép từ trong tên, từ khóa và công nghệ. Phần mô tả sau dấu phân cách chỉ khớp theo cụm.
-  const terms = [p.name, guide(p.slug).aliases, game && 'tro choi roblox game roblox',
-    platformLabel(p.platform, 'vi'), p.category, ...(p.stack || []), ...techNames(p)];
-  return normalize(terms.filter(Boolean).join(' ') + ' ; ' + (p.summary || '')).replace(/\s+/g, ' ').trim();
+  // Chỉ khử trùng nguyên cụm trong danh sách terms để không cắt đứt cụm nhiều từ như "du lich".
+  const terms = [...new Set([p.name, guide(p.slug).aliases, game && 'tro choi roblox game roblox',
+    platformLabel(p.platform, 'vi'), p.category, ...(p.stack || []), ...techNames(p)].filter(Boolean).map(x => normalize(x).trim()).filter(Boolean))];
+  return normalize(terms.join(' ') + ' ; ' + (p.summary || '')).replace(/\s+/g, ' ').trim();
 }
 
 function searchEmbed(items, base, lang, path) {
@@ -304,8 +305,10 @@ function shell({ title, desc, path = '/', base, image, imageSize = null, jsonLd,
     : '';
   const pageAssets = activeNav('/labs/')
     ? `<link rel="stylesheet" href="${h(assetUrl(base, 'labs.css'))}"><script defer src="${h(assetUrl(base, 'labs.js'))}"></script>`
-    : activeNav('/changelog/') ? `<link id="updates-module" rel="modulepreload" href="${h(assetUrl(base, 'updates.js'))}">`
-    : activeNav('/') && canon ? `<link id="catalog-module" rel="modulepreload" href="${h(assetUrl(base, 'catalog.js'))}">` : '';
+    : activeNav('/try/')
+      ? `<link rel="stylesheet" href="${h(assetUrl(base, 'tryme.css'))}"><script defer src="${h(assetUrl(base, 'tryme.js'))}"></script>`
+      : activeNav('/changelog/') ? `<link id="updates-module" rel="modulepreload" href="${h(assetUrl(base, 'updates.js'))}">`
+      : activeNav('/') && canon ? `<link id="catalog-module" rel="modulepreload" href="${h(assetUrl(base, 'catalog.js'))}">` : '';
   const meta = [
     `<title>${h(title)}</title>`,
     `<meta name="description" content="${h(desc)}">`,
@@ -336,7 +339,7 @@ ${preview ? '<p class="preview-banner" role="status">[PREVIEW — chưa công b�
 <header class="site"><div class="bar"><a class="brand" href="${h(link(base, lang, '/'))}">${LOGO}<span>DevOrbit</span><span class="brand-sub">${t.brandSub}</span></a>
 <button class="nav-expand" type="button" aria-expanded="false" aria-controls="main-nav nav-tools" hidden>${L(lang) === 'en' ? 'More' : 'Thêm'}</button><nav class="site-nav" id="main-nav" aria-label="${t.mainNav}"><a href="${h(link(base, lang, '/'))}#danh-muc"${activeNav('/') ? ' aria-current="page"' : ''}>${t.products}</a>${!preview ? `<a href="${h(link(base, lang, '/changelog/'))}"${activeNav('/changelog/') ? ' aria-current="page"' : ''}>${t.changelogNav}</a><a href="${h(link(base, lang, '/uses/'))}"${activeNav('/uses/') ? ' aria-current="page"' : ''}>${t.usesNav}</a>` : ''}<a href="${h(link(base, lang, '/labs/'))}"${activeNav('/labs/') ? ' aria-current="page"' : ''}>Labs</a><button type="button" class="lib-open" aria-haspopup="dialog" hidden><span aria-hidden="true">★</span><span>${L(lang) === 'en' ? 'Revisit' : 'Xem lại'}</span></button></nav><div class="nav-tools" id="nav-tools">${!preview && searchItems?.length ? SEARCH_BTN(t) : ''}${alt && !preview ? `<a class="lang" href="${h(other)}" hreflang="${t.switchTo}" lang="${t.switchTo}" aria-label="${t.switchLabel}"><span>${t.switchShort}</span></a>` : ''}${THEME_BTN(t)}</div></div></header>
 <main id="main" tabindex="-1">${body}${showCredits && !preview ? horizonCta(profile, gh, author, t) : ''}</main>
-<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${!preview ? ` · <a href="${h(link(base, lang, '/changelog/'))}">${t.changelogNav}</a> · <a href="${h(link(base, lang, '/uses/'))}">${t.usesNav}</a> · <a href="${h(link(base, lang, '/devlog/'))}">${L(lang) === 'en' ? 'Devlog' : 'Hậu trường'}</a> · <a href="${h(link(base, lang, '/feed.xml'))}">RSS</a>` : ''}</p></footer>`;
+<footer class="site"><p><span>© ${new Date().getFullYear()} ${h(author || 'DevOrbit')}</span>${gh ? ` · <a href="${h(gh)}" rel="noopener noreferrer me">GitHub</a>` : ''}${!preview ? ` · <a href="${h(link(base, lang, '/changelog/'))}">${t.changelogNav}</a> · <a href="${h(link(base, lang, '/uses/'))}">${t.usesNav}</a> · <a href="${h(link(base, lang, '/try/'))}">TRYME</a> · <a href="${h(link(base, lang, '/devlog/'))}">${L(lang) === 'en' ? 'Devlog' : 'Hậu trường'}</a> · <a href="${h(link(base, lang, '/feed.xml'))}">RSS</a>` : ''}</p></footer>`;
   }
   // Pha 4: public.js (defer) KHÔNG chặn vẽ nữa. Handler pagereveal/pageswap nằm trong theme.js — script chặn rất nhỏ trong <head>,
   // nên vẫn có mặt trước lần vẽ đầu (bắt reject của 3 promise chuyển cảnh => không lỗi console ViewTransition).
@@ -859,6 +862,9 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   const demoLab = !preview && (demos.includes(pub.slug) || pub.slug === 'celestia-lab')
     ? link(base, lang, '/labs/') + '#' + (pub.slug === 'celestia-lab' ? 'orbit-lab' : pub.slug)
     : '';
+  const trySandbox = !preview && ['piewheel', 'desktop-pet'].includes(pub.slug)
+    ? link(base, lang, '/try/') + '?app=' + pub.slug
+    : '';
   const cta = primaryCta(pub, downloads) || (gallery
     ? { kind: 'sample', href: '#gallery', label: en ? 'Preview ' + gallery + ' screenshots' : 'Xem ' + gallery + ' ảnh mẫu' }
     : studio ? { kind: 'studio', href: '#bat-dau', label: en ? 'Open in Roblox Studio' : 'Cách mở bằng Roblox Studio' } : null);
@@ -870,6 +876,7 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   // "Liên quan" không lặp lại sản phẩm đã có ở thẻ trước / tiếp theo ngay phía trên.
   const moreRelated = related.filter(p => p.slug !== next?.slug && p.slug !== prev?.slug);
   const secondary = [
+    trySandbox ? `<a class="btn ghost try-sandbox" href="${h(trySandbox)}">${en ? 'Try in Windows Sandbox' : 'Thử trên Windows giả lập'}</a>` : '',
     example ? `<a class="btn ghost" href="#sample">${h(sampleLabel(pub.slug, lang))}</a>` : '',
     studio && cta?.kind !== 'studio' ? `<a class="btn ghost" href="#bat-dau">${en ? 'Open in Roblox Studio' : 'Cách mở bằng Roblox Studio'}</a>` : '',
     demoLab ? `<a class="btn ghost lab-trial" href="${h(demoLab)}">${en ? 'Try in Labs' : 'Thử trong Labs'}</a>` : '',
@@ -1039,6 +1046,69 @@ export function renderDiscovery({ page, items: raw, author, base, profile, lang 
     jsonLd: { '@context': 'https://schema.org', '@type': labs ? 'CollectionPage' : 'Blog', name: title, url: link(base, lang, path) } });
 }
 
+export function renderTryMe({ items: raw = [], downloadsMap = {}, author, base, profile = null, lang = 'vi' }) {
+  const en = L(lang) === 'en', t = T[L(lang)];
+  const items = raw.map(p => localize(p, lang));
+  const bySlug = slug => items.find(p => p.slug === slug);
+  const pickDl = slug => {
+    const list = downloadsMap[slug] || [];
+    const win = list.find(d => d.os === 'windows') || list[0];
+    return win?.url || '';
+  };
+  const verOf = p => (p?.changelog || []).find(c => c.version)?.version || '';
+  const pw = bySlug('piewheel');
+  const dp = bySlug('desktop-pet');
+  const cfg = {
+    piewheel: {
+      name: pw?.name || 'PieWheel',
+      version: verOf(pw),
+      pageUrl: pw ? link(base, lang, pPath(pw.slug)) : 'https://github.com/thanhlampro1012/PieWheel-Windows',
+      downloadUrl: pickDl('piewheel') || (pw ? link(base, lang, pPath(pw.slug)) + '#tai' : ''),
+      repoUrl: pw?.source || 'https://github.com/thanhlampro1012/PieWheel-Windows',
+      note: en ? 'Native Rust radial menu for Windows 10/11 & macOS.' : 'Menu tròn Rust siêu nhẹ cho Windows 10/11 và macOS.'
+    },
+    'dynamic-island': {
+      name: 'Dynamic Island Windows',
+      version: '',
+      repoUrl: 'https://github.com/thanhlampro1012/Dynamic-Island-Windows',
+      note: en ? 'Pure-Rust Windows Dynamic Island synced with PieWheel.' : 'Dynamic Island Pure-Rust cho Windows 10/11, đồng bộ PieWheel.'
+    },
+    'desktop-pet': {
+      name: dp?.name || 'Desktop Pet',
+      version: verOf(dp),
+      pageUrl: dp ? link(base, lang, pPath(dp.slug)) : 'https://github.com/thanhlampro1012/Desktop-Pet',
+      downloadUrl: pickDl('desktop-pet') || (dp ? link(base, lang, pPath(dp.slug)) + '#tai' : ''),
+      repoUrl: dp?.source || 'https://github.com/thanhlampro1012/Desktop-Pet',
+      note: en ? 'Taskbar pixel companion, focus timer & mini room.' : 'Bạn nhỏ pixel trên taskbar, đồng hồ tập trung và phòng nhỏ.'
+    }
+  };
+  const title = en ? 'TRYME · Try Windows Apps Live in Browser' : 'TRYME · Trải nghiệm phần mềm Windows trước khi tải';
+  const desc = en
+    ? 'Test PieWheel, Dynamic Island, and Desktop Pet together on a simulated Windows 11 desktop — zero install, zero SmartScreen.'
+    : 'Thử trực tiếp PieWheel, Dynamic Island và Desktop Pet trên màn hình Windows 11 giả lập — không cần tải hay cài đặt.';
+  const path = '/try/';
+  const url = link(base, lang, path);
+  const crumbs = [[t.crumbHome, link(base, lang, '/')], ['Labs', link(base, lang, '/labs/')], ['TRYME', url]];
+  const crumbNav = `<nav class="crumb" aria-label="${t.crumb}"><ol>${crumbs.map(([n, u], i) => `<li>${i < 2 ? `<a href="${h(u)}">${h(n)}</a>` : `<span aria-current="page">${h(n)}</span>`}</li>`).join('')}</ol></nav>`;
+  const crumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
+  const atlasUrl = abs(base, '/assets/tryme/pet-atlas.png');
+  const body = `<article class="try-page">${crumbNav}
+    <header class="sky-head">${scene('orbit')}<p class="eyebrow">TRYME · ${en ? 'Interactive Desktop Sandbox' : 'Phòng thử Windows giả lập'}</p>
+      <h1 class="glow-title">${en ? 'Try Windows apps before downloading' : 'Trải nghiệm phần mềm trước khi tải về'}</h1>
+      <p class="lead">${desc}</p>
+      <div class="try-back">
+        <a class="btn ghost" href="${h(link(base, lang, '/labs/'))}">← ${en ? 'All DevOrbit Labs' : 'Xem thêm DevOrbit Labs'}</a>
+        ${items.some(p => p.platform === 'windows') ? `<a class="btn ghost" href="${h(link(base, lang, '/c/windows/'))}">${en ? 'All Windows apps' : 'Tất cả ứng dụng Windows'}</a>` : ''}
+      </div>
+    </header>
+    <script type="application/json" id="tryme-config">${JSON.stringify(cfg).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')}</script>
+    <tryme-stage preset="suite" lang="${L(lang)}" atlas-url="${h(atlasUrl)}" config-id="tryme-config" sync-url></tryme-stage>
+    <noscript><p class="try-noscript">${en ? 'Enable JavaScript to launch the interactive Windows desktop sandbox.' : 'Hãy bật JavaScript để mở phòng thử Windows giả lập TRYME.'}</p></noscript>
+  </article>`;
+  return shell({ title: `${title} · ${author || 'DevOrbit'}`, desc, path, body, base, lang, author, profile, searchItems: raw, image: shareImage(base, 'labs'), jsonLd: crumbLd });
+}
+
 function releaseAction(p, base, lang) {
   const en = L(lang) === 'en';
   if (demos.includes(p.slug)) {
@@ -1125,14 +1195,17 @@ export function renderChangelog({ items: raw, author, base, profile = null, lang
     if (!feedPool.some(e => e.p.slug === entry.p.slug)) feedPool.push(entry);
   }
   const feedPicks = pickNewsfeed(feedPool, 3);
-  const renderFeedCard = ({ p, c, i }) => {
+  const renderFeedCard = ({ p, c, i }, cardIdx) => {
     const prodHref = link(base, lang, pPath(p.slug));
     const releaseHref = prodHref + '#release-' + i;
     const action = releaseAction(p, base, lang);
     const ver = c.version ? 'v' + c.version.replace(/^v/i, '') : '';
     const feats = (p.features || []).slice(0, 3);
+    const imgAttrs = cardIdx === 0
+      ? ' alt="" loading="eager" fetchpriority="high" decoding="async" width="480" height="270"'
+      : ' alt="" loading="lazy" decoding="async" width="480" height="270"';
     const media = p.cover
-      ? pic(p.cover, ' alt="" loading="lazy" decoding="async" width="480" height="270"', '(min-width:900px) 340px, 92vw')
+      ? pic(p.cover, imgAttrs, '(min-width:900px) 340px, 92vw')
       : `<div class="cover-text" aria-hidden="true">${h(p.name.slice(0, 1))}</div>`;
     return `<article class="nf-card tone-${h(p.tone || 'blue')}" data-slug="${h(p.slug)}" data-date="${h(c.date || '')}">
       <div class="nf-media">${media}</div>

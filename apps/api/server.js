@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, rmSync,
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { openStore, HttpError, audit, nowIso, checkIfMatch, listItems } from './store.js';
 import { createAuthService, tokenFrom, SESSION_COOKIE } from './auth.js';
 import { createSyncEngine } from './sync.js';
@@ -17,10 +18,10 @@ import {
 } from '../../packages/domain/rules.js';
 import { packStaticMedia, gitMediaResolver } from '../../packages/domain/media-pack.js';
 import { hasClip } from './discovery.js';
-import { minifyAsset } from '../../packages/domain/minify.js';
+import { minifyAsset, minifyHtml } from '../../packages/domain/minify.js';
 import { createMockGitHubAdapter, createDisabledGitHubAdapter, createGitHubAdapter, createMockLinkChecker, createHttpLinkChecker, permissionLabel } from '../../packages/domain/adapters.js';
 import { readTemplate } from './template.js';
-import { renderCatalog, renderDiscovery, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, relatedProducts, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath, sharePages, SHOW_CV } from './public-site.js';
+import { renderCatalog, renderDiscovery, renderTryMe, renderDetail, render404, renderRedirect, renderUses, renderChangelog, renderSearchIndex, renderFeed, publicCsp, abs, catalogOrder, relatedProducts, usesPrefetch, setMediaVariants, setSiteCounter, setAssetVersions, LANGS, langPath, pPath, sharePages, SHOW_CV } from './public-site.js';
 import { PLATFORMS as PLATFORM_KEYS } from '../../packages/domain/rules.js';
 import { campaignUrl, campaignParams, captions, utmValue } from '../../packages/domain/promo.js';
 import { qrSvg } from '../../packages/domain/qr.js';
@@ -36,7 +37,7 @@ const ADMIN_DIR = fileURLToPath(new URL('../admin/', import.meta.url));
 // Module của Admin (apps/admin/js/*.js) phục vụ tại /admin-js/<tên>.js — danh sách cố định lúc khởi động, không nhận đường dẫn tùy ý.
 const ADMIN_MODULES = Object.fromEntries(readdirSync(join(ADMIN_DIR, 'js')).filter(f => /^[a-z-]+\.js$/.test(f)).map(f => ['/admin-js/' + f, [join(ADMIN_DIR, 'js'), f]]));
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
-const PUBLIC_ASSETS = ['sky.js', 'catalog.js', 'catalog.css', 'orbit.css', 'orbit.js', 'dialogs.css', 'map.js', 'command.js', 'updates.js', 'updates.css', 'profile.css', 'product.js', 'product.css', ...(SHOW_CV ? ['profile.js'] : []), 'stories.css', 'video.js', 'samples.css', 'samples.js', 'labs.css', 'labs.js', 'discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
+const PUBLIC_ASSETS = ['sky.js', 'catalog.js', 'catalog.css', 'orbit.css', 'orbit.js', 'dialogs.css', 'map.js', 'command.js', 'updates.js', 'updates.css', 'profile.css', 'product.js', 'product.css', ...(SHOW_CV ? ['profile.js'] : []), 'stories.css', 'video.js', 'samples.css', 'samples.js', 'labs.css', 'labs.js', 'tryme.css', 'tryme.js', 'discovery.css', 'discovery.js', 'public.css', 'public.js', 'theme.js'];
 const PUBLIC_ROUTES = Object.fromEntries(PUBLIC_ASSETS.map(file => ['/' + file, [PUBLIC_DIR, file]]));
 
 export function createApp(config, { dbFile, seed = true, adapter, linkChecker, mediaResolver, resumeSync = true } = {}) {
@@ -87,12 +88,23 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     res.end(JSON.stringify(obj, null, 1));
   }
   const connectOrigins = () => { const ep = analyticsEndpoint(false); return !ep ? [] : ep.startsWith('/') ? ["'self'"] : [new URL(ep).origin]; };
+  const acceptsGzip = req => /\bgzip\b/i.test(String(req?.headers?.['accept-encoding'] || ''));
+  function sendText(req, res, code, headers, body) {
+    const raw = Buffer.isBuffer(body) ? body : Buffer.from(String(body), 'utf8');
+    if (acceptsGzip(req) && raw.length >= 1024) {
+      const gz = gzipSync(raw, { level: 6 });
+      res.writeHead(code, { ...headers, 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding', 'Content-Length': gz.length });
+      res.end(gz);
+      return;
+    }
+    res.writeHead(code, { ...headers, 'Content-Length': raw.length });
+    res.end(raw);
+  }
   function publicHtml(res, code, body) {
-    res.writeHead(code, {
+    sendText(res._req, res, code, {
       'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': publicCsp(mediaHosts(), connectOrigins(), { speculation: usesPrefetch(config.publicBaseUrl) }),
       'Referrer-Policy': 'strict-origin-when-cross-origin', ...SEC
-    });
-    res.end(body);
+    }, body);
   }
 
   // ---------- nội dung công khai (M4) ----------
@@ -158,7 +170,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   const platformsWithItems = (pubs) => PLATFORM_KEYS.filter(k => pubs.some(p => p.platform === k));
   function sitemapXml(items) {
     const pubs = items.map(x => x.pub), base = config.publicBaseUrl;
-    const paths = ['/', '/changelog/', '/uses/', '/labs/', '/devlog/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => pPath(p.slug))];
+    const paths = ['/', '/changelog/', '/uses/', '/labs/', '/try/', '/devlog/', ...platformsWithItems(pubs).map(k => `/c/${k}/`), ...pubs.map(p => pPath(p.slug))];
     const urls = LANGS.flatMap(l => paths.map(x => abs(base, langPath(l, x))));
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
       + urls.map(u => `<url><loc>${h(u)}</loc></url>`).join('\n') + '\n</urlset>\n';
@@ -194,6 +206,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       files.set(dir + 'search-index.json', renderSearchIndex({ items: pubs, base, lang, normalize }));
       files.set(dir + 'feed.xml', renderFeed({ items: pubs, author: author(), base, lang }));
       for (const page of ['labs', 'devlog']) files.set(dir + page + '/index.html', renderDiscovery({ page, items: pubs, author: author(), base, profile: config.siteProfile, lang }));
+      const downloadsMap = Object.fromEntries(items.map(x => [x.pub.slug, x.downloads]));
+      files.set(dir + 'try/index.html', renderTryMe({ items: pubs, downloadsMap, author: author(), base, profile: config.siteProfile, lang }));
       for (const p of pubs) files.set(dir + 'p/' + p.slug + '/feed.xml', renderFeed({ product: p.slug, items: [p], author: author(), base, lang }));
       for (const k of platformsWithItems(pubs)) files.set(`${dir}c/${k}/index.html`, renderCatalog({ items: pubs, author: author(), base, cat: k, normalize, staticSite: true, profile: config.siteProfile, lang }));
       for (const x of items) files.set(`${dir}p/${x.pub.slug}/index.html`, detailPage(x, items, { staticSite: true, lang }));
@@ -218,6 +232,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       const name = page + '.jpg';
       files.set('assets/share/' + name, readFileSync(join(PUBLIC_DIR, 'share', name)));
     }
+    files.set('assets/tryme/pet-atlas.png', readFileSync(join(PUBLIC_DIR, 'tryme', 'pet-atlas.png')));
     const media = finishStatic(files);
     const manifest = {
       generatedAt: nowIso(), base, media,
@@ -248,11 +263,11 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     for (const [path, content] of files) {
       if (!path.endsWith('.html')) continue;
       let page = String(content).replace('<meta charset="utf-8">', '<meta charset="utf-8">' + meta);
-      if (page.includes('id="catalog-module"')) {
+      if (page.includes('id="catalog-module"') || page.includes('id="updates-module"')) {
         page = page.replace(/\b(?:srcset|data-cover|src)="[^"]*"/g, attr =>
           attr.replaceAll(origin + '/', '/'));
       }
-      files.set(path, page);
+      files.set(path, minifyHtml(page));
     }
     return media;
   }
@@ -329,9 +344,24 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const hit = staticCache.get(full);
     if (hit && hit.mtime === st.mtimeMs && hit.size === st.size) return hit;
     const body = readFileSync(full);
-    const f = { body, mtime: st.mtimeMs, size: st.size, etag: '"' + createHash('sha256').update(body).digest('base64url').slice(0, 22) + '"' };
+    const hex = createHash('sha256').update(body).digest('hex');
+    const etag = '"' + Buffer.from(hex, 'hex').toString('base64url').slice(0, 22) + '"';
+    const f = { body, mtime: st.mtimeMs, size: st.size, etag, hash8: hex.slice(0, 8), gz: null, etagGz: null };
     staticCache.set(full, f);
     return f;
+  }
+  function staticGzip(f) {
+    if (!f.gz) {
+      f.gz = gzipSync(f.body, { level: 6 });
+      f.etagGz = '"' + createHash('sha256').update(f.gz).digest('base64url').slice(0, 22) + '"';
+    }
+    return f;
+  }
+  function sendBinaryCached(req, res, f, ctype) {
+    const head = { 'Content-Type': ctype, 'Content-Length': f.body.length, 'Cache-Control': 'public, max-age=300', ETag: f.etag, 'X-Content-Type-Options': 'nosniff' };
+    if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, head); return res.end(); }
+    res.writeHead(200, head);
+    res.end(f.body);
   }
   const bodyLimit = path => path === '/api/public/events' ? 2048 : path === '/api/admin/auth/login' ? 16384 : 1e6;
   const allowLogin = createRateLimiter({ max: 20 });
@@ -1734,8 +1764,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     if (!sharePages.some(page => page + '.jpg' === name)) { res.writeHead(404); return res.end(); }
     const image = staticFile(join(PUBLIC_DIR, 'share', name));
     if (!image) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': image.body.length, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
-    res.end(image.body);
+    sendBinaryCached(req, res, image, 'image/jpeg');
+  });
+  route('GET', '/assets/tryme/pet-atlas.png', (req, res) => {
+    const img = staticFile(join(PUBLIC_DIR, 'tryme', 'pet-atlas.png'));
+    if (!img) { res.writeHead(404); return res.end(); }
+    sendBinaryCached(req, res, img, 'image/png');
   });
   route('GET', '/assets/clips/:file', (req, res, ctx) => {
     const file = ctx.params.file;
@@ -1744,8 +1778,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     if (!item) { res.writeHead(404); return res.end(); }
     const clip = staticFile(join(PUBLIC_DIR, 'clips', file));
     if (!clip) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'Content-Type': voice ? 'audio/wav' : 'video/webm', 'Content-Length': clip.body.length, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
-    res.end(clip.body);
+    sendBinaryCached(req, res, clip, voice ? 'audio/wav' : 'video/webm');
   });
   const usesPage = lang => (req, res) => {
     const items = publishedItems().map(x => x.pub);
@@ -1757,15 +1790,13 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   };
   const searchIndexPage = lang => (req, res) => {
     const items = publishedItems().map(x => x.pub);
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' });
-    res.end(renderSearchIndex({ items, base: config.publicBaseUrl, lang, normalize }));
+    sendText(req, res, 200, { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }, renderSearchIndex({ items, base: config.publicBaseUrl, lang, normalize }));
   };
   const feedPage = lang => (req, res, ctx) => {
     const product = ctx.params?.slug;
     const items = publishedItems().map(x => x.pub);
     if (product && !items.some(p => p.slug === product)) return publicHtml(res, 404, render404(config.publicBaseUrl, lang));
-    res.writeHead(200, { 'Content-Type': 'application/rss+xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' });
-    res.end(renderFeed({ product, items, author: author(), base: config.publicBaseUrl, lang }));
+    sendText(req, res, 200, { 'Content-Type': 'application/rss+xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }, renderFeed({ product, items, author: author(), base: config.publicBaseUrl, lang }));
   };
   for (const lang of LANGS) {
     const pre = langPath(lang, '');
@@ -1785,6 +1816,16 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       });
       route('GET', pre + '/' + page, (req, res) => { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/' + page + '/')), 'Cache-Control': 'public, max-age=300' }); res.end(); });
     }
+    route('GET', pre + '/try/', (req, res) => {
+      const all = publishedItems();
+      const downloadsMap = Object.fromEntries(all.map(x => [x.pub.slug, x.downloads]));
+      publicHtml(res, 200, renderTryMe({ items: all.map(x => x.pub), downloadsMap, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
+    });
+    route('GET', pre + '/try', (req, res, ctx) => {
+      const qs = ctx.query.toString();
+      res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/try/')) + (qs ? '?' + qs : ''), 'Cache-Control': 'public, max-age=300' });
+      res.end();
+    });
     route('GET', pre + '/c/:cat', categoryPage(lang));
     route('GET', pre + '/c/:cat/', categoryPage(lang));
     route('GET', pre + '/p/:slug/', productPage(lang));
@@ -1796,8 +1837,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     });
   }
   route('GET', '/sitemap.xml', (req, res) => {
-    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
-    res.end(sitemapXml(publishedItems()));
+    sendText(req, res, 200, { 'Content-Type': 'application/xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }, sitemapXml(publishedItems()));
   });
   route('GET', '/robots.txt', (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -1850,6 +1890,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   }
 
   const handle = function handle(req, res) {
+    res._req = req;
     let url;
     try { url = new URL(req.url, 'http://localhost'); }
     catch { return json(res, 400, { error: 'URL không hợp lệ' }); }
@@ -1927,13 +1968,18 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
               : "default-src 'none'";
             // Admin (kể cả module apps/admin/js): luôn hỏi lại (no-cache + ETag) để bản sửa có hiệu lực ngay; public: cache 5 phút.
             // ?v= khớp hash hiện tại => nội dung bất biến theo URL, cache dài; khác/không có => 5 phút như cũ.
-            const pinned = dir === PUBLIC_DIR && url.searchParams.get('v') === createHash('sha256').update(f.body).digest('hex').slice(0, 8);
-            const head = { 'Content-Type': ctype, 'Cache-Control': dir.startsWith(ADMIN_DIR) ? 'no-cache' : pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=300', ETag: f.etag,
+            const pinned = dir === PUBLIC_DIR && url.searchParams.get('v') === f.hash8;
+            const useGz = acceptsGzip(req) && f.body.length >= 512;
+            const payload = useGz ? staticGzip(f).gz : f.body;
+            const etag = useGz ? f.etagGz : f.etag;
+            const head = { 'Content-Type': ctype, 'Cache-Control': dir.startsWith(ADMIN_DIR) ? 'no-cache' : pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=300', ETag: etag,
               'Content-Security-Policy': csp, 'Referrer-Policy': dir.startsWith(ADMIN_DIR) && !gis ? 'no-referrer' : 'strict-origin-when-cross-origin', ...SEC,
+              ...(useGz ? { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' } : {}),
+              'Content-Length': payload.length,
               ...(gis ? { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' } : {}) };
-            if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, head); return res.end(); }
+            if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
             res.writeHead(200, head);
-            res.end(f.body);
+            res.end(payload);
             return;
           }
         }

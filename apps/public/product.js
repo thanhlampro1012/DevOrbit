@@ -127,17 +127,23 @@
   var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
 
   if (tocLinks.length) {
-    var tocUl = document.querySelector('.toc ul'), tocBusy = false;
+    var tocUl = document.querySelector('.toc ul'), tocBusy = false, fadeBusy = false;
     // Fade mép mục lục cuộn ngang: báo hiệu vẫn còn mục bên trái/phải thay vì cắt cụt chữ.
     var syncTocFade = function () {
+      fadeBusy = false;
       if (!tocUl) return;
       var max = tocUl.scrollWidth - tocUl.clientWidth;
       tocUl.classList.toggle('has-l', max > 4 && tocUl.scrollLeft > 4);
       tocUl.classList.toggle('has-r', max > 4 && tocUl.scrollLeft < max - 4);
     };
+    var scheduleTocFade = function () {
+      if (fadeBusy) return;
+      fadeBusy = true;
+      requestAnimationFrame(syncTocFade);
+    };
     if (tocUl) {
-      tocUl.addEventListener('scroll', syncTocFade, { passive: true });
-      window.addEventListener('resize', syncTocFade, { passive: true });
+      tocUl.addEventListener('scroll', scheduleTocFade, { passive: true });
+      window.addEventListener('resize', scheduleTocFade, { passive: true });
       syncTocFade();
     }
     var secs = tocLinks.map(function (a) { var t = document.getElementById(a.getAttribute('href').slice(1)); return t && (t.closest('section') || t); });
@@ -155,8 +161,9 @@
         if (tocUl && !tocUl.contains(document.activeElement) && tocUl.scrollWidth > tocUl.clientWidth) tocUl.scrollTo({ left: a.offsetLeft - (tocUl.clientWidth - a.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
       });
     };
-    window.addEventListener('scroll', function () { if (!tocBusy) { tocBusy = true; requestAnimationFrame(mark); } }, { passive: true });
-    window.addEventListener('resize', mark, { passive: true });
+    var scheduleMark = function () { if (!tocBusy) { tocBusy = true; requestAnimationFrame(mark); } };
+    window.addEventListener('scroll', scheduleMark, { passive: true });
+    window.addEventListener('resize', scheduleMark, { passive: true });
     mark();
   }
   // Đừng đưa khách dùng điện thoại tới một bộ cài dành cho máy tính.

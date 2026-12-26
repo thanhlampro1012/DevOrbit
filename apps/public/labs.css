@@ -132,3 +132,8 @@
   .lab-calendar:has(.daily-task) { grid-template-columns:1fr 1fr; gap:24px; }
   .daily-task { border-top:none; border-left:1px solid var(--line); padding:0 0 0 24px; }
 }
+.tryme-banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px; margin:20px 0 24px; padding:clamp(18px,3vw,26px); border-radius:22px; border:1px solid color-mix(in srgb,var(--link) 42%,var(--surface-edge)); background:linear-gradient(135deg,color-mix(in srgb,var(--link) 12%,var(--surface)),var(--surface)); }
+.tryme-banner > div { flex:1 1 320px; }
+.tryme-banner h2 { margin:6px 0 8px; font-size:1.2rem; color:var(--fg-strong); }
+.tryme-banner h2::after { display:none; }
+.tryme-banner p { margin:0; color:var(--fg); max-width:60ch; }

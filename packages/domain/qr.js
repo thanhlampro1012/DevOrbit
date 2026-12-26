@@ -211,7 +211,16 @@ export function qrSvg(text, { scale = 8, title = 'Mã QR' } = {}) {
   const { size, modules } = qrMatrix(text);
   const q = 4, dim = size + q * 2;
   let d = '';
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (modules[y][x]) d += `M${x + q} ${y + q}h1v1h-1z`;
+  for (let y = 0; y < size; y++) {
+    let x = 0;
+    while (x < size) {
+      if (!modules[y][x]) { x++; continue; }
+      const x0 = x;
+      while (x < size && modules[y][x]) x++;
+      const w = x - x0;
+      d += `M${x0 + q} ${y + q}h${w}v1h-${w}z`;
+    }
+  }
   const t = String(title).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${dim * scale}" height="${dim * scale}" role="img" aria-label="${t}" shape-rendering="crispEdges"><title>${t}</title><rect width="${dim}" height="${dim}" fill="#fff"/><path fill="#000" d="${d}"/></svg>`;
 }

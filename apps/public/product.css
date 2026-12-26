@@ -332,3 +332,6 @@ p.smartscreen small { display:block; font-size:.92rem; line-height:1.55; color:v
 .dl-ver-note strong { color:#ffd97d; font-weight:700; }
 [data-theme="light"] .dl-ver-note { background-color:rgba(246,238,214,.98); border-color:rgba(125,85,0,.35); border-left-color:var(--warn); }
 [data-theme="light"] .dl-ver-note strong { color:#6b4600; }
+@supports (content-visibility:auto) {
+  .related, .faq { content-visibility:auto; contain-intrinsic-size:auto 260px; overflow-clip-margin:24px; }
+}

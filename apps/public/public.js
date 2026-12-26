@@ -188,9 +188,13 @@
       }).observe(siteHead);
     }
   }
-  var ticking = false, maxScroll = 0, cachedScrollY = 0, isScrolling = false, scrollStopT = 0;
+  var ticking = false, resizeRaf = 0, maxScroll = 0, cachedScrollY = 0, isScrolling = false, scrollStopT = 0;
   var lastUserAct = Date.now(), IDLE_SLEEP_MS = 15000, idleT = 0;
   var syncMaxScroll = function () { maxScroll = Math.max(0, root.scrollHeight - root.clientHeight); };
+  var scheduleMaxScroll = function () {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(function () { resizeRaf = 0; syncMaxScroll(); });
+  };
   var armIdle = function () {
     if (still) return;
     clearTimeout(idleT);
@@ -234,7 +238,7 @@
       ticking = false;
     });
   }
-  window.addEventListener('resize', syncMaxScroll, { passive: true });
+  window.addEventListener('resize', scheduleMaxScroll, { passive: true });
   window.addEventListener('load', syncMaxScroll, { once: true });
   window.addEventListener('scroll', onScroll, { passive: true });
   // Đọc vị trí cuộn sau khung vẽ đầu. Đọc ngay khi script chạy ép trình duyệt layout cả trang sớm,
@@ -329,14 +333,18 @@
     }
     document.addEventListener('keydown', wakeActiveCanvas, { passive: true });
 
-    // Ánh nền ửng theo tông thẻ đang rê chuột / focus (đổi bằng opacity GPU, không repaint vị trí chuột)
+    // Ánh nền ửng theo tông thẻ đang rê chuột / focus (đổi bằng opacity GPU, cache --tone theo thẻ để tránh getComputedStyle lặp lại)
     var cardOf = function (e) { var c = e.target.closest && e.target.closest('.card'); return c && !c.hidden ? c : null; };
     if (cosmos) {
-      var lit = null;
+      var lit = null, toneCache = new WeakMap();
       var glow = function (c) {
         if (c === lit) return; lit = c;
         if (!c) { cosmos.classList.remove('amb-on'); return; }
-        var t = getComputedStyle(c).getPropertyValue('--tone').trim();
+        var t = toneCache.get(c);
+        if (t === undefined) {
+          t = getComputedStyle(c).getPropertyValue('--tone').trim();
+          toneCache.set(c, t);
+        }
         if (t) cosmos.style.setProperty('--amb-rgb', t);
         cosmos.classList.add('amb-on');
       };

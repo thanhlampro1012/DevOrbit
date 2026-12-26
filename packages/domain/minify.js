@@ -28,6 +28,25 @@ export function minifyCss(src) {
     .replace(/\s*([{};])\s*/g, '$1') // quanh { } ; không bao giờ cần khoảng trắng
     .replace(/;}/g, '}')).join('').trim();
 }
+// Tách HTML quanh các thẻ thô (script/style/pre/code/textarea) để không đụng khoảng trắng nội dung bên trong.
+const RAW_HTML_RE = /<(script|style|pre|code|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi;
+export function minifyHtml(src) {
+  const s = String(src);
+  const out = [];
+  let last = 0, m;
+  RAW_HTML_RE.lastIndex = 0;
+  const cleanChunk = chunk => chunk
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\r?\n[ \t]+/g, '\n')
+    .replace(/\n{2,}/g, '\n');
+  while ((m = RAW_HTML_RE.exec(s)) !== null) {
+    if (m.index > last) out.push(cleanChunk(s.slice(last, m.index)));
+    out.push(m[0]);
+    last = RAW_HTML_RE.lastIndex;
+  }
+  if (last < s.length) out.push(cleanChunk(s.slice(last)));
+  return out.join('').trim();
+}
 // Số dấu ` không bị escape trong dòng. Lẻ => dòng mở/đóng một template literal nhiều dòng.
 // Ước lượng thiên về an toàn: nếu đoán nhầm là "đang trong template" thì chỉ giữ nguyên thêm vài dòng, không làm hỏng mã.
 const backticks = l => (l.replace(/\\./g, '').match(/`/g) || []).length;
@@ -45,5 +64,5 @@ export function minifyJs(src) {
   return out.join('\n') + '\n';
 }
 export function minifyAsset(name, src) {
-  return name.endsWith('.css') ? minifyCss(src) : name.endsWith('.js') ? minifyJs(src) : String(src);
+  return name.endsWith('.css') ? minifyCss(src) : name.endsWith('.js') ? minifyJs(src) : name.endsWith('.html') ? minifyHtml(src) : String(src);
 }
