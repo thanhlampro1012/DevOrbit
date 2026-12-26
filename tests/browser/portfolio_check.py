@@ -32,6 +32,18 @@ CASES = {
 }
 
 
+def wait_until(p, expr, ms=5000):
+    """Chờ điều kiện bằng evaluate thay vì wait_for_function dạng chuỗi (bị CSP WebKit chặn)."""
+    for _ in range(max(1, ms // 50)):
+        try:
+            if p.evaluate(expr):
+                return True
+        except Exception:
+            pass
+        p.wait_for_timeout(50)
+    return False
+
+
 def serve(route):
     url = route.request.url
     if not url.startswith(BASE):
@@ -146,9 +158,9 @@ def gallery(p):
     p.goto(BASE + 'p/our-little-universe/#anh-2')
     zoom = p.locator('#anh-2 .lb-nav button')
     zoom.press('Enter')
-    p.wait_for_function("""() => {
+    assert wait_until(p, """() => {
       const img = document.querySelector('#anh-2 figure img');
-      return img.complete && img.clientWidth === Number(img.getAttribute('width'));
+      return !!(img && img.complete && img.clientWidth === Number(img.getAttribute('width')));
     }""")
     zoom.press('ArrowRight')
     assert p.locator('#anh-2 figure').evaluate('el => el.scrollLeft > 0')
@@ -281,14 +293,7 @@ def revisit(p):
     p.wait_for_selector('#daily-choices button')
     assert p.inner_text('#daily-word') == 'luggage'
     assert p.get_attribute('#mission-link','href') == '#happy-meal'
-    # Kiểm mini-demo Phóng hành tinh (Celestia · Velocity Verlet) và đảo chiều thời gian.
-    assert p.is_visible('#orbit-lab #orbit-launch')
-    p.click('#orbit-launch')
-    assert p.wait_for_function("() => document.querySelector('#orbit-trail')?.getAttribute('d')?.length > 20")
-    p.click('#orbit-reverse')
-    assert p.get_attribute('#orbit-reverse', 'aria-pressed') == 'true'
-    p.click('#orbit-reset')
-    assert p.get_attribute('#orbit-reverse', 'aria-pressed') == 'false'
+    # Bài 1: chỉ trả lời câu hỏi hằng ngày (chưa phóng hành tinh) => lịch sử dự án gần đây phải trống.
     p.locator('#daily-choices button').filter(has_text='trọng lực').click()
     p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     assert 'Chưa đúng' in p.inner_text('#daily-result')
@@ -303,6 +308,37 @@ def revisit(p):
     p.click('[data-clear-history]')
     p.click('[data-confirm-clear]')
     assert p.is_hidden('[data-clear-history]') and not p.inner_text('#daily-result')
+    p.keyboard.press('Escape')
+    # Bài 2: phóng hành tinh Celestia (#orbit-lab) + câu hỏi hằng ngày => ghi đúng một mục Celestia,
+    # mở lại đúng /labs/#orbit-lab (VI) và /en/labs/#orbit-lab (EN), giữ tiến độ và xóa sạch được.
+    p.goto(BASE + 'labs/')
+    p.wait_for_selector('#daily-choices button')
+    assert p.is_visible('#orbit-lab #orbit-launch')
+    p.click('#orbit-launch')
+    assert wait_until(p, "() => (document.querySelector('#orbit-trail')?.getAttribute('d') || '').length > 20")
+    p.click('#orbit-reverse')
+    assert p.get_attribute('#orbit-reverse', 'aria-pressed') == 'true'
+    p.click('#orbit-reset')
+    assert p.get_attribute('#orbit-reverse', 'aria-pressed') == 'false'
+    p.locator('#daily-choices button').filter(has_text='hành lý').click()
+    assert p.locator('#daily-choices .correct').count() == 1
+    assert p.evaluate('k => {const s = JSON.parse(localStorage[k]); return JSON.stringify(s.recent) === JSON.stringify(["celestia-lab"]) && s.positions["celestia-lab"] === "labs" && s.daily != null}', LIB)
+    p.click('.lib-open')
+    p.click('[data-list="recent"]')
+    assert p.get_attribute('.lib-results .lib-row a', 'href') == BASE + 'labs/#orbit-lab'
+    p.keyboard.press('Escape')
+    p.goto(BASE + 'en/labs/')
+    assert p.inner_text('#daily-word') == 'hành lý'
+    assert p.locator('#daily-choices [disabled]').count() == 3
+    assert p.evaluate('k => {const s = JSON.parse(localStorage[k]); return JSON.stringify(s.recent) === JSON.stringify(["celestia-lab"]) && s.positions["celestia-lab"] === "labs" && s.daily != null}', LIB)
+    p.click('.lib-open')
+    p.click('[data-list="recent"]')
+    assert p.get_attribute('.lib-results .lib-row a', 'href') == BASE + 'en/labs/#orbit-lab'
+    p.click('.library summary')
+    p.click('[data-clear-history]')
+    p.click('[data-confirm-clear]')
+    assert p.is_hidden('[data-clear-history]') and not p.inner_text('#daily-result')
+    assert p.evaluate('k => {const s = JSON.parse(localStorage[k]); return !s.recent.length && !Object.keys(s.positions || {}).length && s.daily == null}', LIB)
     p.keyboard.press('Escape')
     p.evaluate("sessionStorage.qaTime='2026-12-20T17:00:00Z'")
     p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")

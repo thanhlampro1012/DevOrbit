@@ -1,7 +1,7 @@
 // DevOrbit · apps/api · render trang công khai (M4.2, M5.1 một phần)
 // Đầu vào CHỈ là nội dung đã qua projectPublic (đã duyệt, đã lọc trường) + bản tải đã kiểm link.
 // HTML đọc được khi tắt JavaScript; /public.js chỉ tăng cường (video bấm mới tải, lightbox phím/vuốt).
-import { esc as h, primaryCta, normalize as defaultNormalize } from '../../packages/domain/rules.js';
+import { esc as h, primaryCta, compareVersion, normalize as defaultNormalize } from '../../packages/domain/rules.js';
 import { resume } from './portfolio.js';
 import { demos, withClip, releases, latestLink, library, scene, homeLinks, homeTrial, playground, journal, plans } from './discovery.js';
 import { guide, downloadLabel, displayCopy, sample, sampleLabel } from './project-guides.js';
@@ -172,10 +172,12 @@ function fmtDate(d, lang) {
 }
 // Chữ sản phẩm theo ngôn ngữ: chồng bản dịch (đã duyệt) lên bản gốc; ảnh/mục thay đổi khớp theo thứ tự.
 export function localize(p, lang) {
-  if (L(lang) !== 'en' || !p?.en) return displayCopy(p, lang);
-  const t = p.en;
+  if (L(lang) !== 'en') return displayCopy(p, lang);
+  const t = p?.en || {};
   const out = { ...p };
   for (const k of ['name', 'category', 'summary', 'body', 'videoCaption', 'features', 'gettingStarted', 'requirements', 'limits', 'faq', 'stack']) if (t[k] != null) out[k] = t[k];
+  // Tránh trộn ghi chú lệch phiên bản tiếng Việt vào đầu câu tiếng Anh khi thiếu en.previewNote.
+  out.previewNote = t.previewNote != null ? t.previewNote : '';
   if (t.caseStudy) out.caseStudy = { ...(p.caseStudy || {}), ...t.caseStudy };
   if (t.media) out.media = p.media.map((m, i) => ({ ...m, description: t.media[i] || m.description }));
   if (t.changelog) out.changelog = p.changelog.map((c, i) => ({ ...c, notes: t.changelog[i] || c.notes }));
@@ -748,9 +750,41 @@ function galleryBlock(p, t) {
   return `<section id="gallery" aria-labelledby="gallery-h"><h2 id="gallery-h">${t.gallery}</h2><ul class="thumbs c${Math.min(n - 1, 9)}">${thumbs}</ul>${boxes}</section>`;
 }
 
-function downloadsBlock(downloads, t) {
+const normVer = v => String(v || '').trim().replace(/^v(?=\d)/i, '');
+const verCaughtUp = (dlVer, pv) => {
+  const cmp = compareVersion(dlVer, pv);
+  return cmp !== null ? cmp >= 0 : normVer(dlVer).toLowerCase() === normVer(pv).toLowerCase();
+};
+// Sắp xếp nhất quán bản tải khuyến nghị (stable trước beta, cùng kênh ưu tiên Windows) dùng chung cho Hero và Launch Console.
+function sortDownloads(downloads = []) {
+  return [...downloads].sort((a, b) =>
+    ((a.channel === 'stable' ? 0 : 1) - (b.channel === 'stable' ? 0 : 1)) ||
+    ((a.os === 'windows' ? 0 : 1) - (b.os === 'windows' ? 0 : 1))
+  );
+}
+// Cảnh báo lệch giữa bản tải hiện có và phiên bản minh họa trong ảnh: tự ẩn khi mọi tệp tải đã đạt >= phiên bản minh họa.
+// Nếu bản khuyến nghị mặc định đã khớp nhưng còn OS khác cũ hơn, render ẩn sẵn (hidden) để product.js bật đúng trên OS đó.
+function downloadMismatchNotice(pub, downloads, lang) {
+  const pv = normVer(pub?.previewVersion);
+  if (!pv || !Array.isArray(downloads) || !downloads.length) return '';
+  if (downloads.every(d => verCaughtUp(d?.version, pv))) return '';
+  const sorted = sortDownloads(downloads);
+  const rec = sorted[0];
+  const dlVer = normVer(rec?.version);
+  if (!dlVer) return '';
+  const recCaughtUp = verCaughtUp(dlVer, pv);
+  const en = L(lang) === 'en';
+  const headTpl = en ? 'You will download v{v}.' : 'Bạn sẽ tải v{v}.';
+  const head = headTpl.replace('{v}', dlVer);
+  const tail = pub.previewNote || (en
+    ? `Screenshots on this page show v${pv}, which is not released as a download yet.`
+    : `Ảnh minh họa trên trang thuộc bản v${pv}, chưa phát hành thành bản tải.`);
+  return `<p class="dl-ver-note" role="note" data-dl-ver="${h(dlVer)}" data-shown-ver="${h(pv)}" data-head-tpl="${h(headTpl)}"${recCaughtUp ? ' hidden' : ''}><strong>${h(head)}</strong> ${h(tail)}</p>`;
+}
+
+function downloadsBlock(downloads, t, verNotice = '') {
   if (!downloads.length) return '';
-  const sorted = [...downloads].sort((a, b) => (a.channel === 'stable' ? 0 : 1) - (b.channel === 'stable' ? 0 : 1));
+  const sorted = sortDownloads(downloads);
   const rec = sorted[0];
   const meta = [fmtSize(rec.size), rec.date, rec.viaGithubReleases ? t.viaGh : ''].filter(Boolean).map(h).join(' · ');
   const consoleHtml = `<div class="launch-console" data-os-tpl="${h(t.osDetected('{os}'))}"><div class="lc-meta"><span class="lc-kicker">${t.launchLabel}</span><strong class="lc-title">${h(OS_LABEL[rec.os] || rec.os)} · ${h(rec.arch)} · v${h(rec.version.replace(/^v/i, ''))}${rec.channel === 'beta' ? ' ' + badge(t.beta, 'st-beta') : ''}</strong><span class="lc-label">${h(rec.label || '')}</span><span class="lc-sub"><span class="lc-details">${meta}</span>${downloads.some(d => d.sha256) ? `<span class="lc-sha-ok"${rec.sha256 ? '' : ' hidden'}>${ICON_SHIELD}${t.verifiedSha}</span>` : ''}${downloads.some(d => d.os === 'windows') ? `<span class="lc-sign-note"${rec.os === 'windows' ? '' : ' hidden'}>${h(t.signedNote)}</span>` : ''}</span></div><a class="btn dl-cta" data-ev="download_click" href="${h(rec.url)}" rel="noopener noreferrer">${ICON_DL}<span>${t.dl}</span></a></div>`;
@@ -763,6 +797,7 @@ function downloadsBlock(downloads, t) {
     <td data-label="SHA-256">${d.sha256 ? `<div class="sha-cell"><code class="sha">${h(d.sha256)}</code> <button type="button" class="copy-sha" data-sha="${h(d.sha256)}" data-done="${t.copiedSha}" data-sel="${t.selectedSha}" hidden>${ICON_COPY}<span aria-live="polite">${t.copySha}</span></button><br><small>${t.shaNote}</small></div>` : `<small>${t.notProvided}</small>`}</td></tr>`;
   }).join('');
   return `<section id="tai" aria-labelledby="tai-h"><h2 id="tai-h">${t.downloads}</h2>
+    ${verNotice}
     ${consoleHtml}
     <div class="table-wrap" data-options="${h(downloads.length > 1 ? t.otherDl : t.specs)}"><table><thead><tr><th scope="col">${t.platform}</th><th scope="col">${t.version}</th><th scope="col">${t.size}</th><th scope="col">${t.date}</th><th scope="col">${t.dl}</th><th scope="col">SHA-256</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
@@ -867,6 +902,7 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
     pub.faq.length && ['faq', t.faqShort]
   ].filter(Boolean);
   const toc = tocItems.length >= 3 ? `<nav class="toc" aria-label="${t.onPage}"><div class="toc-frame"><ul>${tocItems.map(([id, label]) => `<li><a href="#${id}">${label}</a></li>`).join('')}</ul></div></nav>` : '';
+  const verNotice = downloadMismatchNotice(pub, downloads, lang);
   // Nút chính dính đáy màn hình trên điện thoại (cùng link, cùng sự kiện đo với nút ở hero).
   const dock = cta ? `<div class="dock"><a class="btn primary"${CTA_EVENT[cta.kind] ? ` data-ev="${CTA_EVENT[cta.kind]}"` : ''} href="${h(cta.href)}"${cta.kind === 'video' ? '' : ' rel="noopener noreferrer"'}>${h(primaryLabel)}</a></div>` : '';
   const body = `<article class="product">
@@ -879,6 +915,7 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
     <p class="lead">${h(lead)}</p>
     ${info.hint ? `<p class="product-hint">${h(info.hint)}</p>` : ''}
     ${buildInfo ? `<p class="build-info device-note">${h(buildInfo)}</p>` : ''}
+    ${verNotice}
     ${cta || secondary ? `<div class="actions">${cta ? `<a class="btn primary"${CTA_EVENT[cta.kind] ? ` data-ev="${CTA_EVENT[cta.kind]}"` : ''} href="${h(cta.href)}"${cta.kind === 'video' ? '' : ' rel="noopener noreferrer"'}>${h(primaryLabel)}</a>` : ''}${secondary}</div>` : ''}
   </header>
   ${toc}
@@ -889,7 +926,7 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   ${steps.length ? folded('bat-dau', t.getStarted, `<ol>${steps.map(s => `<li>${h(s)}</li>`).join('')}</ol>`) : ''}
   ${pub.requirements.length ? folded('yeu-cau', t.reqs, `<ul>${pub.requirements.map(x => `<li>${h(x)}</li>`).join('')}</ul>`) : ''}
   ${pub.limits.length ? `<section aria-labelledby="gioi-han"><h2 id="gioi-han">${t.limits}</h2><ul>${pub.limits.map(s => `<li>${h(s)}</li>`).join('')}</ul></section>` : ''}
-  ${downloadsBlock(downloads, t)}
+  ${downloadsBlock(downloads, t, verNotice)}
   ${pub.features.length ? `<section aria-labelledby="loi-ich"><h2 id="loi-ich">${t.highlights}</h2><ul class="features">${pub.features.map(f => `<li>${h(f)}</li>`).join('')}</ul></section>` : ''}
   ${folded('gioi-thieu', t.intro, intro.length ? intro.map(s => `<p>${h(s)}</p>`).join('') : `<p>${h(pub.summary)}</p>`)}
   ${caseStudyBlock(pub, t)}

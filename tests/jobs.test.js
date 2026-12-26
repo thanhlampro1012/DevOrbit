@@ -238,6 +238,38 @@ describe('Pha 2 · dữ liệu Quality thật + minh bạch dữ liệu thiếu'
       } finally { await s.close(); }
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
+  test('2 repo với 2 HEAD khác nhau (1 pass mới hơn, 1 fail cũ hơn): Quality vẫn bắt đúng CI failure', async () => {
+    const dir = tmp(), dbFile = join(dir, 'q-multi.db');
+    try {
+      const st = openStore(dbFile, { seed: true });
+      try {
+        const now = '2026-12-26T00:00:00Z';
+        st.db.prepare("INSERT OR IGNORE INTO project_repo(owner_id,project_id,repo_id) VALUES ('owner-local','p-happy','r-pet')").run();
+        st.db.prepare("UPDATE repository SET last_sync = ?, missing_permissions = '[]', disconnected = 0 WHERE id IN ('r-meal','r-pet')").run(now);
+        st.db.prepare("INSERT INTO commit_log(owner_id,repo_id,sha,msg,author,ts) VALUES ('owner-local','r-meal','aaaa1111','feat A','dev','2026-12-26T10:00:00Z')").run();
+        st.db.prepare("INSERT INTO commit_log(owner_id,repo_id,sha,msg,author,ts) VALUES ('owner-local','r-pet','bbbb2222','fix B','dev','2026-12-26T09:00:00Z')").run();
+        st.db.prepare("INSERT INTO check_run(owner_id,repo_id,id,sha,name,status,concluded_at) VALUES ('owner-local','r-meal','cr-a','aaaa1111','ci-a','success',?)").run(now);
+        st.db.prepare("INSERT INTO check_run(owner_id,repo_id,id,sha,name,status,concluded_at) VALUES ('owner-local','r-pet','cr-b','bbbb2222','ci-b','failure',?)").run(now);
+      } finally { st.db.close(); }
+      const s = await server(dbFile, createMockGitHubAdapter(), false);
+      try {
+        const q = (await s.api('GET', '/api/admin/projects/p-happy/quality', null, s.tok)).json;
+        assert.equal(q.repoHeads.length, 2);
+        assert.equal(q.repoHeads.find(h => h.repoId === 'r-meal').status, 'success');
+        assert.equal(q.repoHeads.find(h => h.repoId === 'r-pet').status, 'failure');
+        assert.equal(q.gate.ok, false);
+        assert.equal(q.gate.state, 'blocked');
+        assert.ok(q.gate.blockers.some(r => /CI failure/.test(r)), q.gate.blockers.join('; '));
+        const repos = (await s.api('GET', '/api/admin/repos', null, s.tok)).json;
+        assert.deepEqual(repos.find(r => r.id === 'r-pet').linkedProjects, ['p-happy', 'p-pet']);
+        // Overview KPI ciFailure khớp đúng số dự án có lỗi CI trên HEAD, không đếm nhầm lỗi cũ đã xanh.
+        const ovFail = (await s.api('GET', '/api/admin/overview', null, s.tok)).json;
+        const psFail = (await s.api('GET', '/api/admin/projects', null, s.tok)).json.projects;
+        assert.equal(psFail.find(p => p.id === 'p-happy').ciFailure, 1);
+        assert.equal(ovFail.counts.ciFailure, psFail.filter(p => p.ciFailure > 0).length);
+      } finally { await s.close(); }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   test('chạm trần trang: sync_run.truncated + repository.truncated, Quality cảnh báo, gate CHƯA ĐẠT, watermark không tiến', async () => {
     const st = openStore(':memory:', { seed: true });
     const e = createSyncEngine(st, createMockGitHubAdapter({ pageSize: 1, maxPages: 1 }));

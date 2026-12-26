@@ -10,10 +10,10 @@ Trạng thái chi tiết theo từng mốc nằm ở `planning/STATUS.md`. Cách
 
 ## Hai phần của DevOrbit
 
-| Phần | Chạy ở đâu | Trạng thái (2026-12-19) |
+| Phần | Chạy ở đâu | Trạng thái (2026-12-26) |
 |---|---|---|
-| **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live) với **27 sản phẩm**, đã tối ưu giảm 87–97.8% CPU nhàn rỗi. |
-| **(b) Admin + API** — "Developer Workbench" (13 tab: tổng quan, Kanban, lộ trình, agent, repo, chất lượng, tài liệu, Studio, phát hành, hồ sơ, thống kê, nhật ký, cài đặt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Chưa đưa lên mạng. Điều kiện nếu muốn đưa lên: xem "Giới hạn production". |
+| **(a) Website công khai** (bản HTML tĩnh) | GitHub Pages: <https://thanhlampro1012.github.io/DevOrbit/> | Đang chạy (live) với **27 sản phẩm** (22/27 Case Study, 12/27 video/clip, 27/27 bản thử `#sample`/Labs, Newsfeed Nhật ký, cảnh báo lệch phiên bản tải cạnh nút tải), đã tối ưu giảm 87–97.8% CPU nhàn rỗi. |
+| **(b) Admin + API** — "Developer Workbench" (13 tab: tổng quan, Kanban, lộ trình, agent, repo, chất lượng, tài liệu, Studio, phát hành, hồ sơ, thống kê, nhật ký, cài đặt) | **Chỉ chạy trên máy chủ dự án**, tại `http://127.0.0.1:4173`. SQLite nằm ở `.local/`. | Đang thí điểm quản lý thật trên 3 dự án (`StudyOS`, `PieWheel`, `Desktop Pet · Live`), tách độ phủ dữ liệu & Gate chặn cứng vs chưa xác minh. Chưa đưa lên mạng. |
 
 Chi tiết phần (a):
 
@@ -65,25 +65,25 @@ Chạy từ thư mục gốc repo. Ví dụ PowerShell: `$env:PUBLIC_BASE_URL = 
 | `node scripts/link-check.mjs --base <URL>` | Kiểm HTTP trang live, `sitemap.xml` và link ngoài công khai (CI chạy hằng tuần) |
 | `node scripts/scan-secrets.mjs` | Quét bí mật trong mọi tệp git theo dõi |
 
-## Kết quả kiểm thử thực tế (2026-12-19, Windows 11, Node v26.14.0)
+## Kết quả kiểm thử thực tế (2026-12-26, Windows 11, Node v26.14.0)
 
-Báo cáo nghiệm thu Q01–Q20 và bàn giao cuối: [`planning/QA-PHA7.md`](planning/QA-PHA7.md). **Chưa production-ready** (Admin/API chưa lên hạ tầng thật — R2; thiết bị thật chưa kiểm).
+Báo cáo đánh giá & kế hoạch cải tiến mới nhất: [`planning/DANH-GIA-DEVORBIT-2026-12-26.md`](planning/DANH-GIA-DEVORBIT-2026-12-26.md) (báo cáo nền Q01–Q20: [`planning/QA-PHA7.md`](planning/QA-PHA7.md)). **Chưa production-ready cho phần Admin** (Admin/API chỉ chạy local — R2; điện thoại thật & pilot 5 người đang chờ triển khai theo [`planning/KE-HOACH-CH4-CH5-NGHIEM-THU.md`](planning/KE-HOACH-CH4-CH5-NGHIEM-THU.md)).
 
 
 | Lệnh | Kết quả |
 |---|---|
-| `npm test` | **375/375 đạt** (bảo mật Pha 1; adapter, webhook, job Pha 2; artifact, SEO, link Pha 3; public Pha 4; Admin Pha 5; vận hành, health, log, CI Pha 6; Đợt 2–3 RSS, `/uses/`, `/changelog/`, `/search-index.json`, Case Study, QR, 3 tab Admin mới) |
-| `python scripts/media_variants.py --check` | `variants OK` (85 ảnh JPG, 250 bản WebP) |
-| `npm run ci` | ĐẠT. Gồm lint 73 tệp, quét bí mật repo (393 tệp sạch), media --check, unit **375/375**, trình duyệt Edge **953/953**, artifact, quét |
-| `PW_BROWSER=firefox npm run test:browser` | **948/948** + **23/23** hồi quy nút Về đầu trang (có JS & tắt JS) |
-| `PW_BROWSER=webkit npm run test:browser` | **948/948** + **23/23** hồi quy nút Về đầu trang trên Windows |
-| `npm run drill` | ĐẠT: 11 kịch bản (thêm release chạy thử, status, backup-copy, retention, khôi phục sau mất ổ) (`dist/drill/<thời điểm>/drill.log`) |
+| `npm test` | **408/408 đạt** (gồm Release Watch đối chiếu HTML thật từ renderer VI/EN + HTTP 403/404/503, so sánh phiên bản SemVer theo tệp, cảnh báo lệch bản tải, multi-repo HEAD Quality, gắn `project_id` cho draft có `If-Match`, mẫu pilot 27 slug + `orbit-lab`) |
+| `python scripts/media_variants.py --check` | `variants OK` |
+| `npm run ci` | ĐẠT. Lint `93` tệp, quét bí mật repo sạch, media variants OK, unit/integration **408/408**, Playwright Edge **1.069/1.069** (gồm regression `daily` + `#orbit-lab`), build + verify artifact |
+| `python -X utf8 tests/browser/portfolio_check.py <artifact>` | ĐẠT trọn vẹn 11 nhóm trên artifact thật 27 sản phẩm (tách riêng `daily-only` và `#orbit-lab` VI/EN) |
+| `npm run smoke -- --check-external` | **1.542/1.542 đạt**, `0` link hỏng |
+| `npm run drill` | ĐẠT: 11 kịch bản + diễn tập khôi phục độc lập từ bản sao lưu ngoài dự án (`E:\Antigravity\DevOrbit_Backups\2026-12-26`, khớp `27/27` revision/hash) |
 
 ## Tích hợp thật
 
 | Dịch vụ | Trạng thái |
 |---|---|
-| GitHub (token, chỉ đọc) | PASS (2026-12-19): `npm run ops -- sync` **17/17 repo thật** (issue, check-run, commit, PR, release, asset). Token còn thiếu quyền Dependabot alerts và quyền đọc 2 repo private (R10) |
+| GitHub (token, chỉ đọc) | PASS (2026-12-26): `npm run ops -- sync` **27/27 repo thật** (issue, check-run, commit, PR, release, asset; 4 repo thí điểm Hub đã đồng bộ SHA ngày 26/12). Token còn thiếu quyền Dependabot alerts và quyền đọc 2 repo private (R10) |
 | GitHub App | NOT RUN: chỉ test luồng JWT bằng khóa tự sinh |
 | Đăng nhập Google | PASS (2026-12-16): ID token thật, Chrome, `localhost:4173`. Từ Pha 1 kiểm chữ ký bằng JWKS: chưa thử lại với Google thật (R8). Chưa thử trên domain công khai |
 | GitHub Pages | PASS: live với **27 sản phẩm** VI/EN + `/changelog/` + `/uses/` + RSS `/feed.xml` + `Ctrl+K` + tối ưu hiệu năng |

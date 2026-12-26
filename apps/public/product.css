@@ -325,3 +325,10 @@ p.smartscreen small { display:block; font-size:.92rem; line-height:1.55; color:v
 
 /* Launch Console: ghi rõ trạng thái ký số ngay gần nút tải */
 .lc-sign-note { display:inline-flex; align-items:center; color:var(--warn); font-weight:600; font-size:.84rem; }
+
+/* Cảnh báo lệch giữa bản tải hiện có và phiên bản minh họa trong ảnh — hiện ngay cạnh nút tải và bảng tải, cả khi tắt JS */
+.dl-ver-note { margin:10px 0 12px; padding:11px 14px; border-radius:14px; font-size:.9rem; line-height:1.5; color:var(--fg-strong);
+  background-color:rgba(52,46,32,.94); border:1px solid rgba(218,170,63,.42); border-left:4px solid var(--warn); max-width:62ch; }
+.dl-ver-note strong { color:#ffd97d; font-weight:700; }
+[data-theme="light"] .dl-ver-note { background-color:rgba(246,238,214,.98); border-color:rgba(125,85,0,.35); border-left-color:var(--warn); }
+[data-theme="light"] .dl-ver-note strong { color:#6b4600; }

@@ -1165,6 +1165,83 @@ def run_pha5(browser):
     page_checks(pg, 'admin/dialog @360', 'dark')
     pg.keyboard.press('Escape'); m.close()
 
+def run_orbit_daily_regression(browser):
+    """Tách regression câu hỏi hằng ngày khỏi Phóng hành tinh (#orbit-lab) bằng fixture tạm trong CI."""
+    owner = new_ctx(browser)
+    tok = owner.request.post(BASE + '/api/admin/auth/login', data={'token': 'devorbit-owner-token'}).json()['sessionId']
+    H = {'authorization': 'Bearer ' + tok}
+    temp_items = []
+    ctx = None
+    try:
+        for slug, content in [
+            ('celestia-lab', {'name': 'Celestia Lab', 'summary': 'Mô phỏng quỹ đạo trọng lực', 'platform': 'web', 'status': 'beta', 'demo': 'https://dl.example.org/celestia'}),
+            ('studyos', {'name': 'StudyOS', 'summary': 'Học thẻ ghi nhớ offline', 'platform': 'web', 'status': 'released', 'demo': 'https://dl.example.org/studyos'})
+        ]:
+            did = owner.request.post(BASE + '/api/admin/drafts', headers=H, data={'slug': slug, 'content': content}).json()['id']
+            entry = [did, None]
+            temp_items.append(entry)
+            rev = owner.request.get(f'{BASE}/api/admin/drafts/{did}', headers=H).json()['revision']
+            owner.request.post(f'{BASE}/api/admin/drafts/{did}/approve', headers={**H, 'if-match': str(rev)}, data={})
+            live = next(x for x in owner.request.get(f'{BASE}/api/admin/drafts/{did}', headers=H).json()['revisions'] if x['state'] == 'published')
+            entry[1] = live['id']
+        ctx = new_ctx(browser, viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+        ctx.add_init_script("const realNow = Date.now; Date.now = () => Date.parse(sessionStorage.qaTime || '') || realNow();")
+        page = ctx.new_page()
+        lib_key = 'devorbit.library.v1'
+        # 1. Chỉ trả lời câu hỏi hằng ngày => giữ tiến độ qua VI/EN và recent vẫn rỗng.
+        page.goto(BASE + '/labs/')
+        page.evaluate("() => { localStorage.clear(); sessionStorage.qaTime = '2026-12-20T16:59:00Z'; }")
+        page.reload(); page.wait_for_selector('#daily-choices button')
+        page.locator('#daily-choices button').filter(has_text='hành lý').click()
+        check('CI regression daily-only: trả lời đúng ở VI', page.locator('#daily-choices .correct').count() == 1)
+        page.goto(BASE + '/en/labs/'); page.wait_for_selector('#daily-choices button')
+        s_daily = page.evaluate('k => JSON.parse(localStorage[k])', lib_key)
+        check('CI regression daily-only: đổi EN giữ tiến độ và recent rỗng',
+              page.inner_text('#daily-word') == 'hành lý' and page.locator('#daily-choices [disabled]').count() == 3
+              and not s_daily.get('recent') and s_daily.get('daily') is not None, str(s_daily))
+        page.click('.lib-open'); page.click('.library summary')
+        page.click('[data-clear-history]'); page.click('[data-confirm-clear]')
+        check('CI regression daily-only: xóa lịch sử xóa luôn tiến độ ngày',
+              page.is_hidden('[data-clear-history]') and not page.inner_text('#daily-result'))
+        page.keyboard.press('Escape')
+
+        # 2. Phóng hành tinh (#orbit-lab) + câu hỏi hằng ngày => ghi đúng celestia-lab, mở lại đúng ngôn ngữ và xóa sạch.
+        page.goto(BASE + '/labs/'); page.wait_for_selector('#orbit-lab #orbit-launch')
+        page.click('#orbit-launch')
+        wait_until(page, "() => (document.querySelector('#orbit-trail')?.getAttribute('d') || '').length > 20")
+        page.click('#orbit-reverse')
+        check('CI regression orbit-lab: đảo chiều thời gian bật aria-pressed', page.get_attribute('#orbit-reverse', 'aria-pressed') == 'true')
+        page.click('#orbit-reset')
+        check('CI regression orbit-lab: đặt lại tắt aria-pressed', page.get_attribute('#orbit-reverse', 'aria-pressed') == 'false')
+        page.locator('#daily-choices button').filter(has_text='hành lý').click()
+        s_orbit = page.evaluate('k => JSON.parse(localStorage[k])', lib_key)
+        check('CI regression orbit-lab: ghi đúng 1 mục celestia-lab và vị trí labs',
+              s_orbit.get('recent') == ['celestia-lab'] and (s_orbit.get('positions') or {}).get('celestia-lab') == 'labs'
+              and s_orbit.get('daily') is not None, str(s_orbit))
+        page.click('.lib-open'); page.click('[data-list="recent"]')
+        vi_href = page.get_attribute('.lib-results .lib-row a', 'href') or ''
+        check('CI regression orbit-lab: VI mở lại đúng /labs/#orbit-lab', vi_href.endswith('/labs/#orbit-lab') and '/en/' not in vi_href, vi_href)
+        page.keyboard.press('Escape')
+        page.goto(BASE + '/en/labs/'); page.wait_for_selector('#daily-choices button')
+        page.click('.lib-open'); page.click('[data-list="recent"]')
+        en_href = page.get_attribute('.lib-results .lib-row a', 'href') or ''
+        check('CI regression orbit-lab: EN giữ tiến độ ngày và mở lại đúng /en/labs/#orbit-lab',
+              page.locator('#daily-choices [disabled]').count() == 3 and en_href.endswith('/en/labs/#orbit-lab'), en_href)
+        page.click('.library summary'); page.click('[data-clear-history]'); page.click('[data-confirm-clear]')
+        s_cleared = page.evaluate('k => JSON.parse(localStorage[k])', lib_key)
+        check('CI regression orbit-lab: xóa sạch lịch sử, vị trí và tiến độ ngày',
+              not s_cleared.get('recent') and not s_cleared.get('positions') and s_cleared.get('daily') is None and not page.inner_text('#daily-result'), str(s_cleared))
+        page.evaluate('sessionStorage.removeItem("qaTime")')
+    finally:
+        if ctx: ctx.close()
+        for did, rev_id in temp_items:
+            if rev_id:
+                owner.request.post(f'{BASE}/api/admin/revisions/{rev_id}/withdraw', headers=H, data={})
+            d_info = owner.request.get(f'{BASE}/api/admin/drafts/{did}', headers=H)
+            if d_info.ok:
+                owner.request.delete(f'{BASE}/api/admin/drafts/{did}', headers={**H, 'if-match': str(d_info.json()['revision'])})
+        owner.close()
+
 def run_two_sessions(browser):
     # Q20: chủ (phiên A) và khách (phiên B) độc lập.
     owner, guest = new_ctx(browser), new_ctx(browser)
@@ -1249,7 +1326,7 @@ if __name__ == '__main__':
             if ENGINE == 'chromium': b = pw.chromium.launch(channel=None if CHANNEL == 'chromium' else CHANNEL, headless=True)
             else: b = getattr(pw, ENGINE).launch(headless=True)
             print('Trình duyệt:', CHANNEL if ENGINE == 'chromium' else ENGINE, b.version)
-            for step in [run_public, run_discovery, run_sky_scroll, run_far_anchor, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_studio_race, run_two_sessions, run_google_login]:
+            for step in [run_public, run_discovery, run_sky_scroll, run_far_anchor, run_lightbox_video, run_showcase_ux, run_pha4, run_bento_poster, run_slow_and_nojs, run_admin, run_admin_conflict_offline, run_kanban_nav, run_pha5, run_pha6, run_pha7_matrix, run_studio_race, run_orbit_daily_regression, run_two_sessions, run_google_login]:
                 if os.environ.get('PW_ONLY') and step.__name__ not in os.environ['PW_ONLY'].split(','): continue  # chạy riêng bước khi sửa lỗi; CI luôn chạy đủ
                 try: step(b)
                 except Exception as e: check(step.__name__ + ' chạy hết', False, str(e).splitlines()[0][:200])

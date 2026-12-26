@@ -90,11 +90,20 @@ test('scanSecrets: phát hiện chuỗi mồi, không dính chuỗi bình thư�
   assert.deepEqual(scanSecrets('Một câu bình thường về dự án'), []);
 });
 
-test('releaseGate: chặn khi P0/P1, CI không đạt, test skip, thiếu quyền, asset hỏng', () => {
-  assert.ok(releaseGate({ openCriticalBugs: 0, ciStatus: 'success', skippedTests: 0, missingPermissions: [], assets: [{ state: 'verified' }] }).ok);
+test('releaseGate: chặn khi P0/P1, CI không đạt, test skip, thiếu quyền, asset hỏng; tách blockers vs unverified', () => {
+  const ok = releaseGate({ openCriticalBugs: 0, ciStatus: 'success', skippedTests: 0, missingPermissions: [], assets: [{ state: 'verified' }] });
+  assert.ok(ok.ok && ok.state === 'ready' && ok.blockers.length === 0 && ok.unverified.length === 0);
   const bad = releaseGate({ openCriticalBugs: 1, ciStatus: 'failure', skippedTests: 2, missingPermissions: ['checks'], assets: [{ state: 'broken' }] });
   assert.equal(bad.ok, false);
+  assert.equal(bad.state, 'blocked');
+  assert.equal(bad.blockers.length, 4);
+  assert.equal(bad.unverified.length, 1);
   assert.equal(bad.reasons.length, 5); // mỗi loại thiếu một lý do riêng
+  const unv = releaseGate({ openCriticalBugs: 0, ciStatus: 'success', skippedTests: 0, missingPermissions: ['Dependabot alerts'], assets: [] });
+  assert.equal(unv.ok, false);
+  assert.equal(unv.state, 'unverified');
+  assert.equal(unv.blockers.length, 0);
+  assert.equal(unv.unverified.length, 1);
 });
 
 test('normalize: tìm không dấu', () => {

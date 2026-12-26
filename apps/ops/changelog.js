@@ -7,6 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { OpsError } from './ops.js';
+import { compareVersion } from '../../packages/domain/rules.js';
+export { compareVersion };
 
 const MAX_ENTRIES = 10;
 const VN_OFFSET_MS = 7 * 3600 * 1000;
@@ -24,6 +26,11 @@ export function vnIsoDate(ts) {
 
 export function repoOf(source) {
   const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/.exec(String(source || ''));
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+
+export function releaseRepoOf(url) {
+  const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)\/releases\/download\//.exec(String(url || '').trim());
   return m ? `${m[1]}/${m[2]}` : null;
 }
 
@@ -49,14 +56,56 @@ export function releaseHighlights(rel, max = 3) {
   return lines.filter(l => /^\s*[-*+]\s+\S/.test(l)).slice(0, max).map(l => plainText(l, 160)).filter(Boolean);
 }
 
-// So sánh bản tải hiện có với bản release mới nhất trên GitHub để cảnh báo lệch phiên bản.
-export function downloadVersionLag(downloads = [], latestVersion = '') {
+// Đối chiếu từng tệp tải theo nền tảng và kênh với phiên bản release mục tiêu:
+// tách rõ khớp (matched), cũ hơn (lagged), mới hơn tag (ahead) và khác định dạng (different).
+export function compareDownloads(downloads = [], latestVersion = '', { channel = '' } = {}) {
   const target = normVersion(latestVersion);
   if (!target || !Array.isArray(downloads) || !downloads.length) return null;
-  const dlVers = [...new Set(downloads.map(d => normVersion(d?.version)).filter(Boolean))];
-  if (!dlVers.length) return null;
-  const matched = dlVers.some(v => v.toLowerCase() === target.toLowerCase());
-  return matched ? null : { latestRelease: target, downloadVersions: dlVers, lagged: true };
+  const chFilter = String(channel || '').trim().toLowerCase();
+  const rows = downloads
+    .map(d => {
+      const version = normVersion(d?.version);
+      if (!version || version === '—') return null;
+      const itemChannel = String(d?.channel || 'stable').trim().toLowerCase();
+      if (chFilter && itemChannel !== chFilter) return null;
+      const url = String(d?.url || '').trim();
+      return {
+        version,
+        os: String(d?.os || '').trim(),
+        arch: String(d?.arch || '').trim(),
+        channel: itemChannel,
+        url,
+        label: String(d?.label || '').trim(),
+        releaseRepo: d?.releaseRepo || releaseRepoOf(url) || null
+      };
+    })
+    .filter(Boolean);
+  if (!rows.length) return null;
+  const matched = [], lagged = [], ahead = [], different = [];
+  for (const row of rows) {
+    const cmp = compareVersion(row.version, target);
+    if (cmp === 0) matched.push({ ...row, relation: 'matched' });
+    else if (cmp === -1) lagged.push({ ...row, relation: 'lagged' });
+    else if (cmp === 1) ahead.push({ ...row, relation: 'ahead' });
+    else different.push({ ...row, relation: 'different' });
+  }
+  return {
+    latestRelease: target,
+    total: rows.length,
+    matched,
+    lagged,
+    ahead,
+    different,
+    distributionRepos: [...new Set(rows.map(r => r.releaseRepo).filter(Boolean))]
+  };
+}
+
+// So sánh bản tải hiện có với bản release mới nhất trên GitHub: chỉ báo lag khi có ít nhất một tệp CŨ HƠN tag.
+export function downloadVersionLag(downloads = [], latestVersion = '', opts = {}) {
+  const cmp = compareDownloads(downloads, latestVersion, opts);
+  if (!cmp || !cmp.lagged.length) return null;
+  const dlVers = [...new Set(cmp.lagged.map(d => d.version))];
+  return { latestRelease: cmp.latestRelease, downloadVersions: dlVers, lagged: true };
 }
 
 // Một release GitHub => mục changelog. Ghi chú: các gạch đầu dòng đầu tiên của nội dung, hoặc tên release nếu khác số phiên bản.

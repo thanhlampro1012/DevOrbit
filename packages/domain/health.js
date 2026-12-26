@@ -70,12 +70,13 @@ export function dbHealthFile(file) {
   try { return dbHealth(db, file); } finally { db.close(); }
 }
 
-// Sync: lần gần nhất, chuỗi lỗi liên tiếp mỗi repo, repo lâu chưa đồng bộ thành công.
+// Sync: lần gần nhất, chuỗi lỗi liên tiếp mỗi repo, repo lâu chưa đồng bộ thành công và độ phủ dữ liệu (tách khỏi trạng thái job).
 export function syncHealth(db, owner, now = Date.now()) {
-  const repos = db.prepare('SELECT id, name, last_sync, disconnected FROM repository WHERE owner_id = ? AND (disconnected IS NULL OR disconnected = 0)').all(owner);
+  const repos = db.prepare('SELECT id, name, last_sync, disconnected, missing_permissions, truncated FROM repository WHERE owner_id = ? AND (disconnected IS NULL OR disconnected = 0)').all(owner);
+  const disconnectedRepos = db.prepare('SELECT COUNT(*) n FROM repository WHERE owner_id = ? AND disconnected = 1').get(owner)?.n || 0;
   const runs = db.prepare('SELECT repo_id, state, finished_at, created_at, error FROM sync_run WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC').all(owner);
   const lastRun = runs.find(r => r.finished_at) || null;
-  const failing = [], stale = [];
+  const failing = [], stale = [], missingPermissionsRepos = [], truncatedRepos = [];
   for (const r of repos) {
     let streak = 0, lastError = null;
     for (const run of runs) {
@@ -86,9 +87,32 @@ export function syncHealth(db, owner, now = Date.now()) {
     if (streak >= SYNC_FAIL_STREAK) failing.push({ repo: r.id, name: r.name, streak, error: lastError ? String(lastError).slice(0, 200) : null });
     const age = ageHours(r.last_sync, now);
     if (age === null || age > SYNC_STALE_H) stale.push({ repo: r.id, name: r.name, lastSync: r.last_sync || null });
+    let mp = [];
+    try { mp = r.missing_permissions ? JSON.parse(r.missing_permissions) : []; } catch { mp = []; }
+    if (mp.length) missingPermissionsRepos.push({ repo: r.id, name: r.name, missing: mp });
+    if (r.truncated) truncatedRepos.push({ repo: r.id, name: r.name });
   }
-  return { repos: repos.length, lastRun: lastRun ? { repo: lastRun.repo_id, state: lastRun.state, at: lastRun.finished_at } : null,
-    lastSuccess: repos.map(r => r.last_sync).filter(Boolean).sort().at(-1) || null, failing, stale };
+  const linkedActiveRepos = db.prepare(`SELECT COUNT(DISTINCT pr.repo_id) n FROM project_repo pr
+    JOIN repository r ON r.id = pr.repo_id AND r.owner_id = pr.owner_id
+    WHERE pr.owner_id = ? AND (r.disconnected IS NULL OR r.disconnected = 0)`).get(owner)?.n || 0;
+  const totalDrafts = db.prepare('SELECT COUNT(*) n FROM product_draft WHERE owner_id = ?').get(owner)?.n || 0;
+  const linkedDrafts = db.prepare("SELECT COUNT(*) n FROM product_draft WHERE owner_id = ? AND project_id IS NOT NULL AND project_id != ''").get(owner)?.n || 0;
+  return {
+    repos: repos.length,
+    lastRun: lastRun ? { repo: lastRun.repo_id, state: lastRun.state, at: lastRun.finished_at } : null,
+    lastSuccess: repos.map(r => r.last_sync).filter(Boolean).sort().at(-1) || null,
+    failing,
+    stale,
+    coverage: {
+      missingPermissionsRepos: missingPermissionsRepos.length,
+      truncatedRepos: truncatedRepos.length,
+      disconnectedRepos,
+      linkedActiveRepos,
+      unlinkedActiveRepos: Math.max(0, repos.length - linkedActiveRepos),
+      linkedDrafts,
+      totalDrafts
+    }
+  };
 }
 
 // Link công khai hỏng của sản phẩm ĐANG published (link hỏng bị ẩn ở trang public, nhưng chủ cần biết để sửa).

@@ -43,6 +43,17 @@ export async function renderOverview(el) {
       <div id="ovList"></div></section>
       <div><section class="card"><h2>Hành động tiếp theo</h2>
         <p>${ov.nextStep ? `${esc(ov.nextStep.project)} · ${esc(ov.nextStep.title)}` : 'Chưa có việc đang làm'}</p></section>
+      ${ov.coverage ? `<section class="card" aria-labelledby="ovCov">
+        <h2 id="ovCov">Độ phủ dữ liệu Hub</h2>
+        <ul class="plain">
+          <li><span>Repo hoạt động đã gắn dự án</span><b>${ov.coverage.linkedActiveRepos}/${ov.coverage.activeRepos}</b></li>
+          <li><span>Bản nháp đã gắn dự án</span><b>${ov.coverage.linkedDrafts}/${ov.coverage.totalDrafts}</b></li>
+          ${ov.coverage.missingPermRepos ? `<li><span>Repo thiếu quyền GitHub</span><span class="badge warn">${ov.coverage.missingPermRepos}/${ov.coverage.activeRepos}</span></li>` : ''}
+          ${ov.coverage.truncatedRepos?.length ? `<li><span>Repo bị cắt lịch sử</span><span class="badge bad">${esc(ov.coverage.truncatedRepos.join(', '))}</span></li>` : ''}
+          ${ov.coverage.disconnectedRepos ? `<li><span>Repo lịch sử đã ngắt</span><span class="pill">${ov.coverage.disconnectedRepos}</span></li>` : ''}
+        </ul>
+        <div class="row"><button type="button" class="sm" data-go-tab="repos">Xem Repo &amp; quyền</button><button type="button" class="sm" data-go-tab="quality">Xem Chất lượng</button></div>
+      </section>` : ''}
       <section class="card"><h2>Hoạt động gần đây</h2>${ov.activity.length ? `<ul class="plain">${ov.activity.map(a =>
         `<li><b>${esc(a.action)}</b><span>${esc(a.subject || '')}</span><span class="note">${esc(a.actor)} · ${when(a.at)}</span></li>`).join('')}</ul>`
         : emptyHtml('Chưa có hoạt động', 'Thao tác của bạn và agent sẽ hiện ở đây.')}</section></div></div>`;
@@ -76,6 +87,8 @@ export async function renderOverview(el) {
     }
     const open = e.target.closest('[data-open]');
     if (open) { view.p = open.dataset.proj; view.qs[open.dataset.open] = ''; view.bugs = ''; return switchTab(open.dataset.open); }
+    const goTab = e.target.closest('[data-go-tab]');
+    if (goTab) return switchTab(goTab.dataset.goTab);
     const newBtn = e.target.closest('#newProjBtn');
     if (newBtn) {
       const a = await ask({ title: 'Tạo dự án mới', ok: 'Tạo dự án', fields: [
@@ -130,7 +143,7 @@ export function projCard(p, k) {
         <button type="button" class="ghost sm pin" data-pin="${esc(p.id)}" aria-pressed="${!!p.star}" aria-label="${p.star ? 'Bỏ ghim' : 'Ghim'} ${esc(p.name)}" title="${p.star ? 'Bỏ ghim' : 'Ghim lên đầu'}">${icon('pin')}</button></div></div>
     <div class="chips"><span class="pill">${esc(GROUPS[p.group_type] || p.group_type || '—')}</span>${chips}</div>
     <progress max="100" value="${pct ?? 0}" aria-label="Tiến độ ${esc(p.name)}: ${pct == null ? 'chưa có việc' : pct + '%'}"></progress>
-    <p class="note">${pct == null ? 'Chưa có việc tính tiến độ' : `Tiến độ ${pct}%`} · ${p.repoCount || 0} repo · hoạt động ${when(p.lastActivity)}</p>
+    <p class="note">${pct == null ? 'Chưa có việc tính tiến độ' : `Tiến độ ${pct}%`} · ${p.repoCount || 0} repo${p.disconnectedRepoCount ? ` (+${p.disconnectedRepoCount} đã ngắt)` : ''}${p.linkedDrafts?.length ? ` · public: ${esc(p.linkedDrafts.map(d => d.slug).join(', '))}` : ''} · hoạt động ${when(p.lastActivity)}</p>
     ${p.description ? `<p class="note">${esc(p.description)}</p>` : ''}
     <div class="foot">${go.map(([t, l]) => `<button type="button" class="sm${k && k.tab === t ? ' primary' : ''}" data-open="${t}" data-proj="${esc(p.id)}">${l}</button>`).join('')}</div>
   </article>`;

@@ -145,8 +145,42 @@ describe('Q03/Q04 đồng bộ repo và gắn nhiều repo', () => {
     const proj = (await app.api('GET', '/api/admin/projects', { token })).json.projects.find(p => p.id === 'p-happy');
     assert.equal(proj.repoCount, 2);
     assert.equal((await app.api('POST', `/api/admin/repos/${ecl.id}/disconnect`, { token })).status, 200);
+    const projAfter = (await app.api('GET', '/api/admin/projects', { token })).json.projects.find(p => p.id === 'p-happy');
+    assert.equal(projAfter.repoCount, 1, 'repo đã ngắt không cộng vào số repo hoạt động');
+    assert.equal(projAfter.disconnectedRepoCount, 1, 'tách riêng số repo lịch sử đã ngắt');
     const after = (await app.api('GET', '/api/admin/projects/p-happy/items', { token })).json.progress;
     assert.deepEqual(after, before);
+  });
+  test('gắn bản nháp cũ vào dự án qua PATCH /drafts/:id/project giữ nguyên slug, nội dung và revision công khai', async () => {
+    const created = await app.api('POST', '/api/admin/drafts', { token, body: { slug: 'link-demo', content: { name: 'Link Demo', summary: 'Mô tả' } } });
+    assert.equal(created.status, 201);
+    const did = created.json.id;
+    const d1 = (await app.api('GET', `/api/admin/drafts/${did}`, { token })).json;
+    const appRes = await app.api('POST', `/api/admin/drafts/${did}/approve`, { token, headers: { 'if-match': String(d1.revision) }, body: {} });
+    assert.equal(appRes.status, 201);
+    const pubBefore = (await app.api('GET', `/api/admin/drafts/${did}`, { token })).json;
+    // Sai If-Match => 409; dự án không tồn tại => 404.
+    assert.equal((await app.api('PATCH', `/api/admin/drafts/${did}/project`, { token, headers: { 'if-match': '999' }, body: { projectId: 'p-happy' } })).status, 409);
+    assert.equal((await app.api('PATCH', `/api/admin/drafts/${did}/project`, { token, headers: { 'if-match': String(pubBefore.revision) }, body: { projectId: 'khong-ton-tai' } })).status, 404);
+    const linked = await app.api('PATCH', `/api/admin/drafts/${did}/project`, { token, headers: { 'if-match': String(pubBefore.revision) }, body: { projectId: 'p-happy' } });
+    assert.equal(linked.status, 200);
+    assert.equal(linked.json.projectId, 'p-happy');
+    assert.equal(linked.json.slug, 'link-demo');
+    const list = (await app.api('GET', '/api/admin/drafts', { token })).json;
+    const item = list.find(x => x.id === did);
+    assert.equal(item.project_id, 'p-happy');
+    assert.equal(item.status, 'published', 'gắn dự án không làm bản đang công khai biến thành có sửa chưa duyệt');
+    const pubAfter = (await app.api('GET', `/api/admin/drafts/${did}`, { token })).json;
+    assert.deepEqual(pubAfter.revisions, pubBefore.revisions, 'không đổi revision đã duyệt');
+    // Gửi lại cùng projectId => unchanged: true; gỡ liên kết (chuỗi trắng / null) => projectId: null.
+    const same = await app.api('PATCH', `/api/admin/drafts/${did}/project`, { token, headers: { 'if-match': String(linked.json.revision) }, body: { projectId: 'p-happy' } });
+    assert.equal(same.status, 200);
+    assert.equal(same.json.unchanged, true);
+    const unlinked = await app.api('PATCH', `/api/admin/drafts/${did}/project`, { token, headers: { 'if-match': String(same.json.revision) }, body: { projectId: '   ' } });
+    assert.equal(unlinked.status, 200);
+    assert.equal(unlinked.json.projectId, null);
+    const auditActs = (await app.api('GET', '/api/admin/overview', { token })).json.activity;
+    assert.ok(auditActs.some(a => a.action === 'draft.link-project' && a.subject === did), 'ghi audit draft.link-project');
   });
   test('dự án chưa có repo: quality báo thiếu quyền, không tuyên bố sẵn sàng', async () => {
     const q = await app.api('GET', '/api/admin/projects/p-eclipse/quality', { token });

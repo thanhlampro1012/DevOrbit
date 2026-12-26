@@ -236,6 +236,43 @@
     const verified = lc.querySelector('.lc-sha-ok');
     if (verified) verified.hidden = d.sha !== '1';
     lc.querySelector('.dl-cta').href = d.url;
+    // Đồng bộ khung cảnh báo lệch phiên bản (.dl-ver-note) theo đúng hệ điều hành đã chọn.
+    const verGte = (a, b) => {
+      const clean = s => String(s || '').trim().replace(/^v(?=\d)/i, '').replace(/\+.*$/, '');
+      const na = clean(a), nb = clean(b);
+      if (!na || !nb) return false;
+      if (na.toLowerCase() === nb.toLowerCase()) return true;
+      const parse = s => { const m = /^(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?$/.exec(s); return m ? { c: m[1].split('.').map(Number), p: m[2] ? m[2].split('.') : [] } : null; };
+      const pa = parse(na), pb = parse(nb);
+      if (!pa || !pb) return false;
+      for (let i = 0; i < Math.max(pa.c.length, pb.c.length); i++) {
+        const da = pa.c[i] ?? 0, db = pb.c[i] ?? 0;
+        if (da !== db) return da > db;
+      }
+      if (!pa.p.length) return true;
+      if (!pb.p.length) return false;
+      for (let i = 0; i < Math.max(pa.p.length, pb.p.length); i++) {
+        if (i >= pa.p.length) return false;
+        if (i >= pb.p.length) return true;
+        const sa = pa.p[i], sb = pb.p[i], ia = /^\d+$/.test(sa), ib = /^\d+$/.test(sb);
+        if (ia && ib) { if (Number(sa) !== Number(sb)) return Number(sa) > Number(sb); }
+        else if (ia !== ib) return !ia;
+        else if (sa.toLowerCase() !== sb.toLowerCase()) return sa.toLowerCase() > sb.toLowerCase();
+      }
+      return true;
+    };
+    const curVer = String(d.ver || '').trim().replace(/^v(?=\d)/i, '');
+    document.querySelectorAll('.dl-ver-note').forEach(note => {
+      const shown = note.dataset.shownVer || '';
+      if (!shown || !curVer) return;
+      const caughtUp = verGte(curVer, shown);
+      note.hidden = caughtUp;
+      if (!caughtUp) {
+        note.dataset.dlVer = curVer;
+        const strong = note.querySelector('strong');
+        if (strong && note.dataset.headTpl) strong.textContent = note.dataset.headTpl.replace('{v}', curVer);
+      }
+    });
     const checksum = row.querySelector('.sha-cell');
     if (checksum) lc.append(checksum);
     const table = row.closest('.table-wrap');

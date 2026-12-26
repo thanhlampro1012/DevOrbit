@@ -94,11 +94,18 @@ export async function renderQuality(el) {
   ].sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
   const tlp = paged('timeline', tl, 12);
   const ciState = s => s === 'success' ? 'ok' : s === 'failure' ? 'bad' : 'info';
+  const gateState = q.gate.state || (q.gate.ok ? 'ready' : 'blocked');
+  const gateBadge = gateState === 'ready' ? ['ok', 'ĐẠT'] : gateState === 'unverified' ? ['warn', 'CHƯA ĐẠT · CHƯA XÁC MINH'] : ['bad', 'CHƯA ĐẠT · BỊ CHẶN'];
   el.innerHTML = `
-    <div class="page-head"><h1>Chất lượng</h1><span class="badge ${q.gate.ok ? 'ok' : 'bad'}">GATE: ${q.gate.ok ? 'ĐẠT' : 'CHƯA ĐẠT'}</span></div>
+    <div class="page-head"><h1>Chất lượng</h1><span class="badge ${gateBadge[0]}">GATE: ${gateBadge[1]}</span></div>
     <div class="toolbar">${projPicker(list)}</div>
-    <section class="card"><h2>Gate phát hành</h2><div class="row">${q.gate.reasons.map(r => `<span class="pill">${esc(r)}</span>`).join('') || '<span class="note">Không có lý do chặn</span>'}</div>
-      <p class="note">Xét: lỗi P0/P1 mở, CI trên SHA mới nhất, test bỏ qua, quyền đọc dữ liệu, bản tải chưa kiểm chứng (Q08).</p></section>
+    <section class="card"><h2>Gate phát hành</h2>
+      <div class="row">
+        ${(q.gate.blockers || []).map(r => `<span class="badge bad">${esc(r)}</span>`).join('')}
+        ${(q.gate.unverified || []).map(r => `<span class="pill">${esc(r)}</span>`).join('')}
+        ${!q.gate.reasons?.length ? '<span class="note">Không có lý do chặn</span>' : (!q.gate.blockers?.length && !q.gate.unverified?.length ? q.gate.reasons.map(r => `<span class="pill">${esc(r)}</span>`).join('') : '')}
+      </div>
+      <p class="note">Tách rõ lỗi chặn cứng (P0/P1, CI thất bại, test bỏ qua, bản tải hỏng) khỏi mục chưa xác minh (thiếu quyền/dữ liệu cắt).${q.disconnectedRepos?.length ? ` Đã tách ${q.disconnectedRepos.length} repo lịch sử đã ngắt (${esc(q.disconnectedRepos.map(r => r.name).join(', '))}).` : ''}</p></section>
     ${q.truncatedRepos?.length ? `<p class="card warn"><span class="badge bad">DỮ LIỆU BỊ CẮT</span> ${esc(q.truncatedRepos.join(', '))} chạm GITHUB_MAX_PAGES — số liệu dưới đây chưa đầy đủ.</p>` : ''}
     <div class="kpis">
       <div class="kpi"><b>${q.openBugs.length}</b><span>Lỗi mở</span></div>
@@ -131,7 +138,8 @@ export async function renderQuality(el) {
       ${cov('checks') ? missingNote('checks') : ci.items.length ? `<ul class="plain">${ci.items.map(c =>
         `<li><span class="badge ${ciState(c.status)}">${esc(c.status)}</span> ${esc(c.name)} <span class="sha">${esc(c.sha?.slice(0, 8))}</span></li>`).join('')}</ul>${ci.html}`
         : emptyHtml('Chưa có lần chạy CI nào', 'Đồng bộ repo để đọc check-run trên nhánh mặc định.')}
-      <p class="note">SHA mới nhất: <span class="sha">${esc(q.ciOnSha ? q.ciOnSha.slice(0, 10) : '—')}</span></p></section>
+      <p class="note">SHA mới nhất: <span class="sha">${esc(q.ciOnSha ? q.ciOnSha.slice(0, 10) : '—')}</span></p>
+      ${q.repoHeads?.length ? `<ul class="plain">${q.repoHeads.map(h => `<li><b>${esc(h.name)}</b> <span class="badge ${ciState(h.status)}">${esc(h.status === 'unknown' ? 'chưa xác minh' : h.status)}</span> <span class="sha">${esc(h.sha ? h.sha.slice(0, 10) : '—')}</span></li>`).join('')}</ul>` : ''}</section>
     <section class="card"><h2>Cảnh báo thư viện</h2>
       ${cov('alerts') ? missingNote('alerts') : q.alerts.length ? `<ul class="plain">${q.alerts.map(a =>
         `<li><span class="badge ${['critical', 'high'].includes(a.severity) ? 'bad' : 'warn'}">${esc(a.severity)}</span> <span class="pill">${esc(a.pkg)}</span> ${esc(a.message || '')}</li>`).join('')}</ul>`

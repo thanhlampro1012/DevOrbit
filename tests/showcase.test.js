@@ -1011,4 +1011,48 @@ describe('Song ngữ: tiếng Việt ở gốc, tiếng Anh dưới /en/', () =>
     assert.match(detPriv, /property="og:image" content="https:\/\/me\.github\.io\/DevOrbit\/assets\/share\/home\.jpg"/);
     assert.match(detPriv, /property="og:image:width" content="1200"><meta property="og:image:height" content="630"/);
   });
+
+  test('cảnh báo lệch phiên bản tải hiện ngay cạnh nút tải và bảng tải (VI/EN) và tự ẩn khi khớp', async () => {
+    const { renderDetail } = await import('../apps/api/public-site.js');
+    const base = 'https://me.github.io/DevOrbit/';
+    const [pub] = projectPublic([{
+      slug: 'desktop-pet', name: 'Desktop Pet', category: 'Windows', summary: 'Thú cưng', body: 'Thú cưng desktop.',
+      platform: 'windows', status: 'beta', state: 'published', approved: true, sample: false,
+      previewVersion: '1.1.0-rc.1',
+      previewNote: 'Phòng riêng và nhật ký trong ảnh thuộc v1.1.0-rc.1, chưa phát hành.',
+      downloads: [{ os: 'windows', arch: 'x64', version: '1.0.0-rc.1', channel: 'beta', url: 'https://github.com/me/DevOrbit/releases/download/desktop-pet-v1.0.0-rc.1/pet.zip' }],
+      en: { previewNote: 'Private room and diary in screenshots belong to v1.1.0-rc.1, not released yet.' }
+    }], ['github.com']);
+
+    const viHtml = renderDetail({ pub, downloads: pub.downloads, base, lang: 'vi' });
+    const enHtml = renderDetail({ pub, downloads: pub.downloads, base, lang: 'en' });
+    assert.equal((viHtml.match(/class="dl-ver-note"/g) || []).length, 2, 'VI phải hiện ở cả hero lẫn #tai');
+    assert.equal((enHtml.match(/class="dl-ver-note"/g) || []).length, 2, 'EN phải hiện ở cả hero lẫn #tai');
+    assert.match(viHtml, /<header class="p-hero">[\s\S]*class="dl-ver-note"[^>]*><strong>Bạn sẽ tải v1\.0\.0-rc\.1\.<\/strong> Phòng riêng và nhật ký trong ảnh thuộc v1\.1\.0-rc\.1, chưa phát hành\.<\/p>[\s\S]*<div class="actions">/);
+    assert.match(viHtml, /<section id="tai"[\s\S]*class="dl-ver-note"[\s\S]*class="launch-console"/);
+    assert.match(enHtml, /<strong>You will download v1\.0\.0-rc\.1\.<\/strong> Private room and diary in screenshots belong to v1\.1\.0-rc\.1, not released yet\./);
+
+    // Tự ẩn hoàn toàn khi phiên bản tải đã khớp previewVersion.
+    const matchedDl = [{ ...pub.downloads[0], version: '1.1.0-rc.1' }];
+    const matchedVi = renderDetail({ pub, downloads: matchedDl, base, lang: 'vi' });
+    const matchedEn = renderDetail({ pub, downloads: matchedDl, base, lang: 'en' });
+    assert.doesNotMatch(matchedVi, /class="dl-ver-note"/);
+    assert.doesNotMatch(matchedEn, /class="dl-ver-note"/);
+
+    // Khi thiếu en.previewNote, bản EN dùng câu mặc định tiếng Anh, không trộn câu tiếng Việt;
+    // khi bản khuyến nghị Windows đã khớp còn macOS cũ hơn, SSR đặt hidden để tránh câu mâu thuẫn.
+    const [pubMixed] = projectPublic([{
+      slug: 'multi-os', name: 'Multi OS', category: 'Windows', summary: 'Đa nền tảng', body: 'Đa nền tảng.',
+      platform: 'windows', status: 'beta', state: 'published', approved: true, sample: false,
+      previewVersion: '1.1.0',
+      previewNote: 'Ghi chú tiếng Việt riêng.',
+      downloads: [
+        { os: 'windows', arch: 'x64', version: '1.1.0', channel: 'stable', url: 'https://github.com/me/app/releases/download/v1.1.0/win.exe' },
+        { os: 'macos', arch: 'arm64', version: '1.0.0', channel: 'stable', url: 'https://github.com/me/app/releases/download/v1.0.0/mac.dmg' }
+      ]
+    }], ['github.com']);
+    const mixedEn = renderDetail({ pub: pubMixed, downloads: pubMixed.downloads, base, lang: 'en' });
+    assert.doesNotMatch(mixedEn, /Ghi chú tiếng Việt riêng/);
+    assert.match(mixedEn, /class="dl-ver-note"[^>]*hidden><strong>You will download v1\.1\.0\.<\/strong> Screenshots on this page show v1\.1\.0/);
+  });
 });

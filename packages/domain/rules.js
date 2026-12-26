@@ -138,6 +138,9 @@ export function projectPublic(rows, hosts = []) {
       // Thông số kỹ thuật: ngôn ngữ / framework / nền tảng đọc từ repo, mỗi mục ngắn.
       stack: (p.stack ?? []).slice(0, 8).map(s => field(s, 40)),
       downloads: (p.downloads ?? []).slice(0, 20).map(d => publicDownload(d, hosts)),
+      // Phiên bản minh họa trong ảnh (tùy chọn): chỉ thêm khi có để giữ nguyên hash bản cũ; dùng hiện cảnh báo gần nút tải khi mới hơn bản tải.
+      ...(p.previewVersion && String(p.previewVersion).trim() ? { previewVersion: field(String(p.previewVersion), 30) } : {}),
+      ...(p.previewNote && String(p.previewNote).trim() ? { previewNote: field(String(p.previewNote), 240) } : {}),
       // Case study kỹ thuật (tùy chọn): chỉ thêm khóa khi có ít nhất 1 mục để hash các bản cũ không đổi.
       ...(parseCaseStudy(p.caseStudy) ? { caseStudy: parseCaseStudy(p.caseStudy) } : {}),
       // Bản dịch tiếng Anh (trang /en/) đi cùng lần duyệt. Chỉ thêm khóa khi có, để hash các bản đã duyệt trước đó không đổi.
@@ -162,7 +165,7 @@ function localeText(t) {
   const many = (k, n, max) => t[k] == null ? {} : { [k]: (Array.isArray(t[k]) ? t[k] : []).slice(0, n).map(s => field(s, max)) };
   const cs = parseCaseStudy(t.caseStudy);
   return {
-    ...one('name', 80), ...one('category', 30), ...one('summary', 200), ...one('body', 3000), ...one('videoCaption', 500),
+    ...one('name', 80), ...one('category', 30), ...one('summary', 200), ...one('body', 3000), ...one('videoCaption', 500), ...one('previewNote', 240),
     ...many('features', 6, 160), ...many('stack', 8, 40), ...many('gettingStarted', 8, 200), ...many('requirements', 8, 160), ...many('limits', 8, 200),
     ...many('media', 20, 200), ...many('changelog', 10, 400),
     ...(t.faq == null ? {} : { faq: (Array.isArray(t.faq) ? t.faq : []).slice(0, 10).map(f => ({ q: field(f?.q, 160), a: field(f?.a, 600) })) }),
@@ -270,19 +273,64 @@ export function scanSecrets(text) {
   return found;
 }
 
-// Cổng phát hành: chặn khi còn P0/P1 mở, CI SHA ứng viên chưa đạt,
-// test bỏ qua hoặc thiếu quyền (cảnh báo), chưa kiểm chứng bản tải.
+// So sánh hai chuỗi phiên bản theo SemVer (bỏ tiền tố v và +build, phân biệt prerelease < bản chính).
+// Trả -1 (a < b), 0 (a == b), 1 (a > b), hoặc null nếu không thể xếp thứ tự.
+export function compareVersion(a, b) {
+  const norm = v => String(v || '').trim().replace(/^v(?=\d)/i, '').replace(/\+.*$/, '');
+  const na = norm(a), nb = norm(b);
+  if (!na || !nb) return null;
+  if (na.toLowerCase() === nb.toLowerCase()) return 0;
+  const parse = s => {
+    const m = /^(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?$/.exec(s);
+    if (!m) return null;
+    return { core: m[1].split('.').map(Number), pre: m[2] ? m[2].split('.') : [] };
+  };
+  const pa = parse(na), pb = parse(nb);
+  if (!pa || !pb) return null;
+  const len = Math.max(pa.core.length, pb.core.length);
+  for (let i = 0; i < len; i++) {
+    const da = pa.core[i] ?? 0, db = pb.core[i] ?? 0;
+    if (da !== db) return da < db ? -1 : 1;
+  }
+  if (!pa.pre.length && !pb.pre.length) return 0;
+  if (!pa.pre.length) return 1;
+  if (!pb.pre.length) return -1;
+  const plen = Math.max(pa.pre.length, pb.pre.length);
+  for (let i = 0; i < plen; i++) {
+    if (i >= pa.pre.length) return -1;
+    if (i >= pb.pre.length) return 1;
+    const sa = pa.pre[i], sb = pb.pre[i];
+    const ia = /^\d+$/.test(sa), ib = /^\d+$/.test(sb);
+    if (ia && ib) {
+      const diff = Number(sa) - Number(sb);
+      if (diff !== 0) return diff < 0 ? -1 : 1;
+    } else if (ia !== ib) {
+      return ia ? -1 : 1;
+    } else {
+      const la = sa.toLowerCase(), lb = sb.toLowerCase();
+      if (la !== lb) return la < lb ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
+// Cổng phát hành: tách rõ lý do chặn cứng (blockers) và lý do thiếu dữ liệu/chưa xác minh (unverified),
+// vẫn giữ ok=false và đủ reasons khi bất kỳ nhóm nào chưa thỏa.
 export function releaseGate({ openCriticalBugs, ciStatus, skippedTests, missingPermissions, assets, truncated = false }) {
-  const reasons = [];
-  if (openCriticalBugs > 0) reasons.push(`Còn ${openCriticalBugs} lỗi P0/P1 đang mở`);
-  if (ciStatus !== 'success') reasons.push(ciStatus ? `CI ${ciStatus} trên SHA ứng viên` : 'Chưa có kết quả CI trên SHA ứng viên');
-  if (skippedTests > 0) reasons.push(`Có ${skippedTests} kiểm thử bị bỏ qua`);
-  if (missingPermissions.length) reasons.push(`Thiếu quyền: ${missingPermissions.join(', ')}`);
+  const blockers = [];
+  const unverified = [];
+  if (openCriticalBugs > 0) blockers.push(`Còn ${openCriticalBugs} lỗi P0/P1 đang mở`);
+  if (ciStatus === 'failure' || ciStatus === 'pending') blockers.push(`CI ${ciStatus} trên SHA ứng viên`);
+  else if (ciStatus !== 'success') unverified.push('Chưa có kết quả CI trên SHA ứng viên');
+  if (skippedTests > 0) blockers.push(`Có ${skippedTests} kiểm thử bị bỏ qua`);
+  if (missingPermissions.length) unverified.push(`Thiếu quyền: ${missingPermissions.join(', ')}`);
   // Pha 2: dữ liệu đồng bộ bị cắt (chạm GITHUB_MAX_PAGES) => không đủ căn cứ để nói "sẵn sàng".
-  if (truncated) reasons.push('Dữ liệu đồng bộ chưa đầy đủ (bị cắt ở GITHUB_MAX_PAGES)');
+  if (truncated) unverified.push('Dữ liệu đồng bộ chưa đầy đủ (bị cắt ở GITHUB_MAX_PAGES)');
   const badAssets = assets.filter(a => a.state === 'unverified' || a.state === 'broken');
-  if (badAssets.length) reasons.push(`Có ${badAssets.length} bản tải chưa kiểm chứng hoặc hỏng`);
-  return { ok: reasons.length === 0, reasons };
+  if (badAssets.length) blockers.push(`Có ${badAssets.length} bản tải chưa kiểm chứng hoặc hỏng`);
+  const reasons = [...blockers, ...unverified];
+  const state = blockers.length ? 'blocked' : unverified.length ? 'unverified' : 'ready';
+  return { ok: reasons.length === 0, state, blockers, unverified, reasons };
 }
 
 export function normalize(s) {

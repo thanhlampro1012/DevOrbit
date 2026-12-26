@@ -1,4 +1,21 @@
-# DevOrbit · HANDOFF (cập nhật 25/12/2026)
+# DevOrbit · HANDOFF (cập nhật 26/12/2026)
+
+## Hoàn tất lộ trình 5 chặng theo Đánh giá lần 2 ngày 26/12/2026 (đã kiểm staging cục bộ, chờ xác nhận push/Pages)
+
+- **Chặng 1 (Công cụ đo & kiểm thử tin cậy):**
+  - Sửa `scripts/release-watch.mjs` và `apps/ops/changelog.js` (+ `compareVersion` trong `packages/domain/rules.js`): đọc đủ `12/12` hàng tải VI và `12/12` hàng tải EN từ `data-ver`/`data-os`/`data-arch`/`data-ch`/`data-url` trên `<tr>`, bắt đúng lệch phiên bản khi đổi bảng tải PieWheel `2.9.2 → 2.9.1`, tách tệp cũ hơn khỏi tệp mới hơn tag, giữ mẫu số sitemap `27` và không kết luận khớp khi HTTP `403`/`404`/`503` hoặc `0` release stable.
+  - Tách riêng bài `daily-only` (`recent = []`) khỏi bài phóng hành tinh `#orbit-lab` (`recent = ['celestia-lab']`, mở lại đúng `/labs/#orbit-lab` & `/en/labs/#orbit-lab`, xóa sạch) trong `tests/browser/portfolio_check.py` và bổ sung regression tương đương (`run_orbit_daily_regression`) vào `tests/browser/site_check.py`.
+  - Đồng bộ `scripts/pilot-report.mjs`, `templates/devorbit-pilot.json` (27 slug từ manifest + đủ 6 hoạt động gồm `orbit-lab`, cảnh báo slug gõ sai, giữ tương thích báo cáo cũ) và `planning/THEO-DOI-DEVORBIT.md`.
+- **Chặng 2 (Độ chính xác trang công khai & staging):**
+  - Bổ sung trường tùy chọn `previewVersion` / `previewNote` (VI & EN) trong `packages/domain/rules.js`, `apps/api/public-site.js`, `apps/public/product.css`, `apps/admin/js/studio.js`: hiển thị khung cảnh báo `.dl-ver-note` ngay cạnh nút tải Hero (`< 40 px`) và đầu mục `#tai` cho 4 sản phẩm lệch bản tải (`desktop-pet`, `eclipse-ascension`, `voice-studio`, `motion-control-studio`), chạy tốt cả khi tắt JS, đạt tương phản WCAG AA/AAA ở cả Sáng/Tối và **tự ẩn khi phiên bản tải đã khớp** (đã xác minh PieWheel ẩn hoàn toàn).
+  - Đồng bộ `draw-weld-cart-survival` lên nhất quán **Update 3.1 Global Edition** (Giới hạn, Giới thiệu, Case Study VI/EN). Duyệt cả 5 bản nháp qua API có kiểm link HTTP thật (`0` link hỏng).
+  - Dựng bản staging mới `site-2026-12-26T05-14-21-698Z-ab4213` (`761` tệp, `pushed: false`), cập nhật `README.md`, `planning/STATUS.md`, `HANDOFF.md`.
+- **Chặng 3 (Khôi phục độc lập & thí điểm 3 dự án Admin Hub):**
+  - Sao lưu bản `pre-ch2-ch3` (`devorbit-2026-12-26T04-48-30-544Z-4dc1fe.db`) sang ổ độc lập `E:\Antigravity\DevOrbit_Backups\2026-12-26\` và diễn tập khôi phục độc lập thành công (`integrity_check = ok`, `0` lỗi khóa ngoại, khớp `27/27` revision/hash với manifest, sổ gỡ khớp từng byte).
+  - Nâng cấp Admin Hub (`apps/api/server.js`, `packages/domain/rules.js`, `packages/domain/health.js`, `apps/admin/js/{overview,quality,repos,studio}.js`): tách repo đã ngắt khỏi `repoCount` & `Quality`, đánh giá CI theo từng repo trên HEAD riêng (`repoHeads`), thêm API `PATCH /api/admin/drafts/:id/project` (có `If-Match`, kiểm chủ sở hữu, audit, giữ nguyên URL/revision public), tách `releaseGate` thành `blockers` vs `unverified`, hiển thị độ phủ dữ liệu Hub trên Overview và `ops status`.
+  - Kích hoạt 3 dự án thật (`StudyOS`, `PieWheel`, `Desktop Pet · Live`) tách biệt hoàn toàn với 3 dự án mẫu và đồng bộ lại 4 repo liên kết lên SHA mới nhất ngày 26/12 (chi tiết tại `planning/HUB-3-PROJECT-MAPPING.md`).
+- **Chặng 4–5 (Tiền kiểm thiết bị & bộ nghiệm thu D0/D7/D30):**
+  - Giải mã kiểm chứng `54/54` mã QR SVG (`0` lỗi), xác nhận CI macOS + Windows của `PieWheel-Windows` (run `51880122346`) đều xanh, khởi tạo `dist/pilot/dot-01.json` sạch (`null`), và lập bộ checklist hoàn chỉnh cho điện thoại thật, pilot 5 người D0, đóng gói lại & kiểm máy sạch `Desktop Pet v1.1.0-rc.1` và ma trận quyết định D7/D30 tại `planning/KE-HOACH-CH4-CH5-NGHIEM-THU.md`.
 
 ## Hoàn tất P1.1 + P2.2: Đồng bộ đủ 27/27 repo, 3 clip WebM mới & 2 Case Study Flagship ngày 25/12/2026 (đã đăng)
 

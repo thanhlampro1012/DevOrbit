@@ -3,13 +3,19 @@
   "understood": null,
   "recalled": null,
   "opens": {
+    "airport-customs-chaos": null,
+    "celestia-lab": null,
     "desktop-pet": null,
     "draw-weld-cart-survival": null,
     "eclipse-ascension": null,
+    "gravity-flip-heist": null,
     "happy-meal": null,
+    "haunted-auction-house": null,
     "horizon-somewhere-away": null,
+    "inkalive": null,
     "linh-lam-english": null,
     "make-tour-plan": null,
+    "micro-world-toy-room": null,
     "money-management": null,
     "motion-control-studio": null,
     "night-bus-express": null,
@@ -18,7 +24,11 @@
     "piewheel": null,
     "ragdoll-delivery-chaos": null,
     "remote-intern-finder": null,
+    "sense": null,
+    "sneaky-classroom-chaos": null,
     "studyos": null,
+    "tiem-an-dem-hem-nho": null,
+    "tiny-planet-terraformer": null,
     "voice-studio": null
   },
   "labs": {
@@ -31,6 +41,10 @@
       "complete": null
     },
     "studyos": {
+      "start": null,
+      "complete": null
+    },
+    "orbit-lab": {
       "start": null,
       "complete": null
     },

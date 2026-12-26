@@ -17,6 +17,10 @@ export async function renderRepos(el) {
   const connectedCount = repos.filter(r => !r.disconnected).length;
   const PERM = { checks: 'Checks', contents: 'Contents', pull_requests: 'Pull requests', dependabot_alerts: 'Dependabot alerts' };
   const pname = id => list.find(p => p.id === id)?.name || '';
+  const pnames = r => {
+    const ids = Array.isArray(r.linkedProjects) && r.linkedProjects.length ? r.linkedProjects : (r.linkedProject ? [r.linkedProject] : []);
+    return ids.map(pname).filter(Boolean).join(', ');
+  };
   // Pha 2: không tuyên bố dữ liệu đầy đủ khi bị cắt hoặc thiếu quyền.
   const dataNote = r => [
     r.truncated ? '<span class="badge bad">BỊ CẮT</span> <span class="note">chạm GITHUB_MAX_PAGES — dữ liệu chưa đầy đủ</span>' : '',
@@ -32,7 +36,7 @@ export async function renderRepos(el) {
     <section class="card"><h2>Repo đã kết nối (${repos.length})</h2>
       ${repos.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Repo</th><th scope="col">Dự án</th><th scope="col">Đồng bộ</th><th scope="col">Thao tác</th></tr></thead><tbody>
       ${repos.map(r => `<tr><td><b>${esc(r.name)}</b> <span class="badge">${r.is_private ? 'Riêng tư' : 'Công khai'}</span><br><span class="note mono">${esc(r.provider_repo_id)}</span></td>
-        <td>${esc(pname(r.linkedProject) || '—')}</td>
+        <td>${esc(pnames(r) || '—')}</td>
         <td>${r.last_sync ? when(r.last_sync) : 'chưa đồng bộ'}${r.disconnected ? ' <span class="badge bad">ĐÃ NGẮT</span>' : ''} ${jobLine(r.lastJob)} ${dataNote(r)}</td>
         <td class="actions"><button type="button" class="sm" data-sync="${esc(r.id)}"${r.disconnected ? ' disabled' : ''}>${icon('refresh')} Đồng bộ</button>
           ${r.disconnected ? `<button type="button" class="sm primary" data-reconnect="${esc(r.id)}">Nối lại</button>`

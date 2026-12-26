@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../packages/domain/schema.js';
-import { repoOf, plainText, vnIsoDate, releaseEntry, releaseHighlights, downloadVersionLag, mergeChangelog, syncChangelog, githubClient } from '../apps/ops/changelog.js';
+import { repoOf, releaseRepoOf, compareVersion, plainText, vnIsoDate, releaseEntry, releaseHighlights, compareDownloads, downloadVersionLag, mergeChangelog, syncChangelog, githubClient } from '../apps/ops/changelog.js';
 
 describe('changelog: chuyển release thành mục changelog', () => {
   test('repoOf chỉ nhận github.com/<chủ>/<repo>', () => {
@@ -55,6 +55,31 @@ describe('changelog: chuyển release thành mục changelog', () => {
       { latestRelease: '3.0.0', downloadVersions: ['2.9.2'], lagged: true });
     assert.equal(downloadVersionLag([{ version: 'v3.0.0' }], '3.0.0'), null);
     assert.equal(downloadVersionLag([], '3.0.0'), null);
+    // Không che tệp cũ hơn khi tệp khác đã khớp, và không gắn nhầm lag cho tệp mới hơn tag.
+    assert.deepEqual(downloadVersionLag([{ version: '2.0', os: 'windows' }, { version: '1.0', os: 'macos' }], '2.0'),
+      { latestRelease: '2.0', downloadVersions: ['1.0'], lagged: true });
+    assert.equal(downloadVersionLag([{ version: '2.1' }], '2.0'), null);
+    const cmp = compareDownloads([
+      { version: '2.0.0', os: 'windows', arch: 'x64', channel: 'stable', url: 'https://github.com/o/app/releases/download/v2.0.0/a.exe' },
+      { version: '1.0.0', os: 'macos', arch: 'arm64', channel: 'stable', url: 'https://github.com/o/DevOrbit/releases/download/app-v1.0.0/a.dmg' },
+      { version: '2.1.0-rc.1', os: 'windows', arch: 'arm64', channel: 'beta' },
+      { version: 'nightly', os: 'linux', arch: 'x64', channel: 'beta' }
+    ], 'v2.0.0');
+    assert.equal(cmp.matched.length, 1);
+    assert.equal(cmp.lagged.length, 1);
+    assert.equal(cmp.lagged[0].os, 'macos');
+    assert.equal(cmp.lagged[0].releaseRepo, 'o/DevOrbit');
+    assert.equal(cmp.ahead.length, 1);
+    assert.equal(cmp.ahead[0].version, '2.1.0-rc.1');
+    assert.equal(cmp.different.length, 1);
+    assert.deepEqual(cmp.distributionRepos, ['o/app', 'o/DevOrbit']);
+    assert.equal(releaseRepoOf('https://github.com/a/b/releases/download/v1.0/f.zip'), 'a/b');
+    assert.equal(releaseRepoOf('https://dl.example.org/f.zip'), null);
+    assert.equal(compareVersion('2.0', '2.0.0'), 0);
+    assert.equal(compareVersion('2.10.0', '2.9.2'), 1);
+    assert.equal(compareVersion('1.1.0-rc.1', '1.1.0'), -1);
+    assert.equal(compareVersion('1.1.0-rc.2', '1.1.0-rc.1'), 1);
+    assert.equal(compareVersion('nightly', '2.0.0'), null);
   });
 });
 

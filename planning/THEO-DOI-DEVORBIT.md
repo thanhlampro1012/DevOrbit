@@ -17,6 +17,10 @@ Tạo bản riêng trong thư mục local, điền số liệu tổng hợp rồ
 New-Item -ItemType Directory -Force -Path .\dist\pilot | Out-Null
 Copy-Item .\templates\devorbit-pilot.json .\dist\pilot\dot-01.json -Confirm
 node .\scripts\pilot-report.mjs .\dist\pilot\dot-01.json
+# Đối chiếu đúng danh mục của bản phát hành tương ứng (cảnh báo slug gõ sai):
+node .\scripts\pilot-report.mjs .\dist\pilot\dot-01.json --manifest .\dist\pages\<artifact>\manifest.json
+# Khi thêm/bớt sản phẩm đã duyệt, đồng bộ lại tệp mẫu từ manifest:
+node .\scripts\pilot-report.mjs --sync-template .\dist\pages\<artifact>\manifest.json
 ```
 
 Khi có dữ liệu, ưu tiên sửa lỗi chặn thao tác trước. Với một tính năng ít dùng, kiểm tra người mới có tìm thấy nó không, chỉnh một chi tiết rồi thử lại. Chỉ cân nhắc bỏ sau khi có đủ thời gian quan sát, phản hồi và số liệu cùng cho thấy ít giá trị. Ghi quyết định, căn cứ và ngày đối chiếu. Giữ riêng các bài kiểm tra khả năng tiếp cận.
@@ -67,7 +71,7 @@ Nếu phát hành sau các mốc trên, bắt đầu ghi nhận từ chủ đề
 | D30 | Sự kiện ngày 30, số lượt bắt đầu và hoàn thành theo Lab, góp ý thực nhận | Chọn chủ đề đáng duy trì. Đánh giá thời gian chuẩn bị mỗi tuần |
 | D90 | Có người dùng lại tự nguyện hay cần nhắc? Tính năng nào thật sự hữu ích? | Tiếp tục một chủ đề có tín hiệu tốt. Chỉ mở rộng sang Khớp ảnh khi có nhóm nhiếp ảnh muốn thử |
 
-- Tùy chọn chia sẻ tương tác mặc định tắt. Sự kiện `orbit-lab-<id>-start` và `orbit-lab-<id>-complete` phát tối đa một lần mỗi loại trong mỗi lượt tải trang, với các mã `piewheel`, `happy-meal`, `studyos` và `signal`. Tỉ lệ hai số đếm này chỉ mô tả lượt tương tác của nhóm đã bật chia sẻ. PieWheel và Happy Meal có thể hoàn tất ngay ở thao tác đầu.
+- Tùy chọn chia sẻ tương tác mặc định tắt. Sự kiện `orbit-lab-<id>-start` và `orbit-lab-<id>-complete` phát tối đa một lần mỗi loại trong mỗi lượt tải trang, với các mã `piewheel`, `happy-meal`, `studyos`, `orbit-lab` và `signal` (cùng cặp `orbit-daily-start` / `orbit-daily-complete` tạo thành đủ 6 hoạt động trong mẫu pilot). Tỉ lệ hai số đếm này chỉ mô tả lượt tương tác của nhóm đã bật chia sẻ. PieWheel và Happy Meal có thể hoàn tất ngay ở thao tác đầu.
 - Các mốc `orbit-d0-YYYY-MM-DD`, `orbit-d7-YYYY-MM-DD`, `orbit-d30-YYYY-MM-DD` dùng cùng ngày gốc UTC. Chỉ so sánh nhóm đã đủ thời gian. Nếu không có dữ liệu hoặc mẫu số bằng 0 thì ghi **chưa đo được**. Không ánh xạ sang cá nhân.
 - Xem lại lưu trên trình duyệt. Đổi máy, tắt lưu trữ, xóa dữ liệu hoặc đổi quyền chia sẻ đều có thể làm sai lệch cách hiểu về lượt quay lại.
 - Đếm lượt mở bản nháp email riêng với góp ý thực nhận. Không tính bấm Tải là cài đặt thành công. Bản preview local không gửi lượt xem.

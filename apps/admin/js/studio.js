@@ -1,5 +1,5 @@
 // DevOrbit · Admin · tab Studio (Q10 Q11 Q20): soạn, duyệt, bản sửa, chia sẻ, chiến dịch, media, link
-import { $, $$, api, BACKUP, icon, esc, when, LOADING, emptyHtml, failHtml, req, flash, ask, confirmAsk, view, writeHash, render, wide, fld, updateCounter, bindCounters } from './core.js';
+import { $, $$, api, BACKUP, icon, esc, when, LOADING, emptyHtml, failHtml, req, flash, ask, confirmAsk, projects, dirtyProjects, view, writeHash, render, wide, fld, updateCounter, bindCounters } from './core.js';
 
 // ==================== STUDIO (Q10 Q11 Q20) ====================
 export const DRAFT_STATUS = { published: 'Đang công khai', changed: 'Có sửa chưa duyệt', draft: 'Nháp' };
@@ -40,8 +40,8 @@ export async function openDraft() {
   if (!view.d) { editing = null; wrap.innerHTML = ''; return; }
   wrap.innerHTML = LOADING;
   const want = view.d;
-  let d;
-  try { d = await req('GET', '/drafts/' + encodeURIComponent(want)); }
+  let d, projList = [];
+  try { [d, projList] = await Promise.all([req('GET', '/drafts/' + encodeURIComponent(want)), projects().catch(() => [])]); }
   catch (e) { if (!wrap.isConnected || view.d !== want) return; wrap.innerHTML = failHtml(e.message); $('[data-retry]', wrap).addEventListener('click', openDraft); return; }
   // Trong lúc chờ mạng, tab Studio có thể đã vẽ lại hoặc chủ đã chọn bản nháp khác: bỏ kết quả cũ
   // (trước đây ghi vào khung đã tách khỏi trang rồi $('#editor') = null => lỗi JS, CI đỏ 26dd382).
@@ -106,6 +106,10 @@ export async function openDraft() {
         ${fld('eFaq', 'Hỏi đáp (≤ 10)', { type: 'textarea', rows: 5, value: faqText(c.faq), hint: 'Mỗi mục: dòng đầu là câu hỏi, các dòng sau là trả lời; cách mục bằng một dòng trống.' })}</details>
       <div class="row sec-bar"><h3>Bản tải (Downloads ≤ 20)</h3>
         <button type="button" class="sm" id="addDlRow">${icon('plus')} Thêm bản tải</button></div>
+      <div class="fields two">
+        ${fld('ePreviewVersion', 'Phiên bản minh họa trong ảnh (nếu mới hơn bản tải)', { value: c.previewVersion || '', max: 30, hint: 'Để trống hoặc khớp bản tải => tự ẩn cảnh báo.' })}
+        ${fld('ePreviewNote', 'Ghi chú lệch phiên bản tải (VI)', { value: c.previewNote || '', max: 240, hint: 'Hiện ngay cạnh nút tải khi ảnh thuộc bản mới hơn file tải.' })}
+      </div>
       <div id="dlRows" class="row-list"></div>
       <details class="raw-fold"><summary>Chỉnh Bản tải dạng văn bản thô</summary>
         ${fld('eDownloads', 'Bản tải', { type: 'textarea', rows: 3, value: (c.downloads || []).map(x => [x.os, x.arch, x.version, x.channel || 'stable', x.url, x.sha256 || ''].join(', ')).join('\n'), placeholder: 'windows, x64, 1.0.0, stable, https://github.com/o/r/releases/download/v1.0.0/app.exe', hint: 'Mỗi dòng: os, arch, phiên bản, kênh (stable/beta), URL, SHA-256 (tùy chọn)' })}</details>`)}
@@ -114,6 +118,7 @@ export async function openDraft() {
       ${fld('enSummary', 'Summary', { type: 'textarea', rows: 2, value: en.summary, max: 200, wide: true })}
       ${fld('enBody', 'About', { type: 'textarea', rows: 6, value: en.body, max: 3000, wide: true })}
       ${fld('enVideoCaption', 'Video caption', { type: 'textarea', rows: 2, value: en.videoCaption, max: 500 })}
+      ${fld('enPreviewNote', 'Download version mismatch note (EN)', { value: en.previewNote || '', max: 240 })}
       ${fld('enStack', 'Stack (mỗi dòng)', { type: 'textarea', rows: 3, value: lines(en.stack) })}
       ${fld('enFeatures', 'Features (mỗi dòng)', { type: 'textarea', rows: 4, value: lines(en.features) })}
       ${fld('enGettingStarted', 'Getting started (mỗi dòng)', { type: 'textarea', rows: 4, value: lines(en.gettingStarted) })}
@@ -131,6 +136,10 @@ export async function openDraft() {
     ${panel('publish', `<div id="comparePanel"></div>
       <h3>Revision</h3><div id="revList"></div>
       <h3>Liên kết & bản tải</h3><div id="linkPanel"></div>
+      <h3>Gắn dự án Workbench</h3><p class="note">Liên kết bản nháp này với một dự án nội bộ; không làm thay đổi slug, URL hay revision đang công khai.</p>
+      <div class="row"><div class="field grow"><label for="draftProject">Dự án liên kết</label><select id="draftProject"><option value="">— Chưa gắn dự án —</option>${projList.map(p =>
+        `<option value="${esc(p.id)}"${p.id === d.project_id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+        <button type="button" id="linkDraftProject">Lưu liên kết dự án</button></div>
       <h3>Đổi slug</h3><p class="note">URL công khai đổi sau lần duyệt kế; slug cũ đã duyệt tự chuyển hướng 301.</p>
       <div class="row"><div class="field grow"><label for="newSlug">Slug mới</label><input id="newSlug" placeholder="slug-moi" maxlength="72"></div><button type="button" id="renameDraft">Đổi slug</button></div>
       <h3>Chia sẻ & chiến dịch</h3><p class="note">Chỉ dùng bản đang công khai. DevOrbit không tự đăng bài hay mua quảng cáo.</p>
@@ -197,6 +206,14 @@ export async function openDraft() {
         `<tr><td>${esc(x.field)}</td><td>${show(x.live)}</td><td>${show(x.draft)}</td></tr>`).join('')}</tbody></table></div>`);
     showSec('publish'); $('#comparePanel').scrollIntoView({ block: 'nearest' });
   }));
+  $('#linkDraftProject').addEventListener('click', () => act(async () => {
+    const pid = $('#draftProject').value || null;
+    const r = await req('PATCH', `/drafts/${editing.id}/project`, { projectId: pid }, { ifMatch: editing.rev });
+    editing.rev = r.revision;
+    dirtyProjects();
+    flash(r.unchanged ? 'Liên kết dự án không thay đổi' : (pid ? 'Đã gắn bản nháp vào dự án (URL công khai giữ nguyên)' : 'Đã gỡ liên kết dự án'));
+    render();
+  }));
   $('#renameDraft').addEventListener('click', () => act(async () => {
     const r = await req('POST', `/drafts/${editing.id}/rename`, { slug: $('#newSlug').value.trim() }, { ifMatch: editing.rev });
     flash('Đã đổi slug thành ' + r.slug + ' — duyệt lại để áp dụng'); render();
@@ -255,6 +272,10 @@ function updateLivePreview() {
   const cs = { problem: pick('eCsProblem', 'enCsProblem'), solution: pick('eCsSolution', 'enCsSolution'), result: pick('eCsResult', 'enCsResult') };
   const hasCs = !!(cs.problem || cs.solution || cs.result);
   const demo = val('eDemo'), dl = val('eDownload'), src = val('eSource');
+  const pvVer = val('ePreviewVersion').replace(/^v(?=\d)/i, '');
+  const pvNote = en ? val('enPreviewNote') : val('ePreviewNote');
+  const firstDlVer = (linesOf('eDownloads')[0]?.split(',')[2] || '').trim().replace(/^v(?=\d)/i, '');
+  const showVerNote = pvVer && firstDlVer && firstDlVer.toLowerCase() !== pvVer.toLowerCase();
   const pfLabel = PV_PF[previewLang][platform] || platform, stLabel = PV_ST[previewLang][status] || status;
   // Cảnh báo biên tập không chặn lưu nháp hay duyệt dự án chỉ giới thiệu.
   const hints = [];
@@ -283,6 +304,7 @@ function updateLivePreview() {
         <div class="pv-badges"><span class="pill">${esc(pfLabel)}</span><span class="badge ${status === 'released' ? 'ok' : status === 'beta' ? 'info' : 'warn'}">${esc(stLabel)}</span>${cat ? `<span class="pill">${esc(cat)}</span>` : ''}</div>
         <h3 class="pv-title">${esc(name)}</h3>
         ${summary ? `<p class="pv-lead">${esc(summary)}</p>` : '<p class="note">(Chưa nhập tóm tắt)</p>'}
+        ${showVerNote ? `<p class="note"><strong>${en ? `You will download v${esc(firstDlVer)}.` : `Bạn sẽ tải v${esc(firstDlVer)}.`}</strong> ${esc(pvNote || (en ? `Screenshots show v${pvVer}, not released yet.` : `Ảnh minh họa thuộc v${pvVer}, chưa phát hành.`))}</p>` : ''}
         ${demo || dl || src ? `<div class="pv-actions">
           ${demo ? `<span class="pv-btn primary">${en ? 'Try it' : 'Dùng thử'}</span>` : ''}
           ${dl ? `<span class="pv-btn">${esc(val('eDownloadLabel') || (en ? 'Download' : 'Tải xuống'))}</span>` : ''}
@@ -404,7 +426,7 @@ export function collect() {
     return { os, arch, version, channel: channel || 'stable', url, ...(sha256 ? { sha256 } : {}) };
   });
   const en = {};
-  for (const [k, id] of [['name', 'enName'], ['category', 'enCat'], ['summary', 'enSummary'], ['body', 'enBody'], ['videoCaption', 'enVideoCaption']]) if (val(id)) en[k] = val(id);
+  for (const [k, id] of [['name', 'enName'], ['category', 'enCat'], ['summary', 'enSummary'], ['body', 'enBody'], ['videoCaption', 'enVideoCaption'], ['previewNote', 'enPreviewNote']]) if (val(id)) en[k] = val(id);
   for (const [k, id] of [['stack', 'enStack'], ['features', 'enFeatures'], ['gettingStarted', 'enGettingStarted'], ['requirements', 'enRequirements'], ['limits', 'enLimits'], ['media', 'enMedia'], ['changelog', 'enChangelog']]) {
     const l = linesOf(id); if (l.length) en[k] = l;
   }
@@ -418,6 +440,7 @@ export function collect() {
     stack: linesOf('eStack'), features: linesOf('eFeatures'), gettingStarted: linesOf('eGettingStarted'), requirements: linesOf('eRequirements'), limits: linesOf('eLimits'),
     caseStudy: collectCs('eCsProblem', 'eCsSolution', 'eCsResult'),
     faq: parseFaq($('#eFaq').value), changelog, downloads,
+    previewVersion: val('ePreviewVersion') || null, previewNote: val('ePreviewNote') || null,
     en: Object.keys(en).length ? en : null // null = bỏ bản dịch (undefined sẽ bị merge giữ bản cũ)
   };
 }

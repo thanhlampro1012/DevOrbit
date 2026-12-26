@@ -421,35 +421,79 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     json(res, 200, { ok: true });
   });
 
+  // Tính trạng thái CI trên HEAD mới nhất của từng repo đang hoạt động (dùng chung cho Overview, Projects và Quality).
+  const repoHeadOf = (o, r) => {
+    let missing = [];
+    try { missing = r.missing_permissions ? JSON.parse(r.missing_permissions) : []; } catch { missing = []; }
+    const repoChecks = db.prepare('SELECT sha, status FROM check_run WHERE owner_id = ? AND repo_id = ? ORDER BY concluded_at DESC, rowid DESC').all(o, r.id);
+    // Nếu thiếu quyền contents thì không ghim vào commit_log cũ trong DB.
+    const latestCommit = missing.includes('contents')
+      ? null
+      : db.prepare('SELECT sha, ts FROM commit_log WHERE owner_id = ? AND repo_id = ? ORDER BY ts DESC LIMIT 1').get(o, r.id);
+    const headSha = latestCommit?.sha ?? repoChecks[0]?.sha ?? null;
+    const headChecks = headSha ? repoChecks.filter(c => c.sha === headSha) : [];
+    const status = missing.includes('checks') ? 'unknown'
+      : !headChecks.length ? 'unknown'
+      : headChecks.some(c => c.status === 'failure') ? 'failure'
+      : headChecks.some(c => c.status === 'pending') ? 'pending'
+      : headChecks.every(c => c.status === 'success') ? 'success' : 'unknown';
+    return { repoId: r.id, name: r.name, sha: headSha, status, checks: headChecks.length, missing };
+  };
+  const projectRepoHeads = (o, projectId) => {
+    const active = db.prepare(`SELECT r.id, r.name, r.last_sync, r.missing_permissions, r.truncated
+      FROM project_repo pr JOIN repository r ON r.id = pr.repo_id AND r.owner_id = pr.owner_id
+      WHERE pr.owner_id = ? AND pr.project_id = ? AND (r.disconnected IS NULL OR r.disconnected = 0)
+      ORDER BY r.name`).all(o, projectId);
+    return active.map(r => repoHeadOf(o, r));
+  };
+
   // ==================== DASHBOARD / OVERVIEW (M1.3, Q19) ====================
   route('GET', '/api/admin/overview', (req, res, ctx, body) => {
     const o = ctx.principal.id;
     const projects = db.prepare('SELECT * FROM project WHERE owner_id = ?').all(o);
     const nextStep = db.prepare(`SELECT p.name AS project, wi.title FROM work_item wi JOIN project p ON p.id = wi.project_id
       WHERE wi.owner_id = ? AND wi.state = 'doing' ORDER BY wi.updated_at DESC LIMIT 1`).get(o) || null;
+    // KPI ciFailure đồng nhất với bộ lọc dự án: chỉ đếm dự án có ít nhất 1 repo hoạt động lỗi CI trên HEAD hiện tại.
+    const ciFailureCount = projects.filter(p => projectRepoHeads(o, p.id).some(h => h.status === 'failure')).length;
     const counts = {
       pendingAcceptance: db.prepare("SELECT COUNT(*) n FROM work_item WHERE owner_id = ? AND state = 'review'").get(o).n,
       p0p1: db.prepare("SELECT COUNT(*) n FROM bug WHERE owner_id = ? AND state = 'open' AND severity IN ('P0','P1')").get(o).n,
-      ciFailure: db.prepare("SELECT COUNT(*) n FROM check_run WHERE owner_id = ? AND status = 'failure'").get(o).n,
+      ciFailure: ciFailureCount,
       blocked: db.prepare("SELECT COUNT(*) n FROM work_item WHERE owner_id = ? AND state = 'blocked'").get(o).n,
       staleReports: db.prepare("SELECT COUNT(*) n FROM agent_report r WHERE r.owner_id = ? AND r.reported_at < ?").get(o, new Date(Date.now() - 24 * 36e5).toISOString()).n
     };
     const activity = db.prepare('SELECT action, subject, at, actor FROM audit_event WHERE owner_id = ? ORDER BY at DESC LIMIT 12').all(o);
-    const syncedAt = db.prepare('SELECT MAX(last_sync) v FROM repository WHERE owner_id = ?').get(o).v;
-    json(res, 200, { projects, nextStep, counts, activity, syncedAt, source: { repos: repoSource.name === 'mock' ? 'github-mock' : repoSource.name, admin: 'sqlite-local' } });
+    const syncedAt = db.prepare('SELECT MAX(last_sync) v FROM repository WHERE owner_id = ? AND (disconnected IS NULL OR disconnected = 0)').get(o).v;
+    const activeRepos = db.prepare('SELECT id, name, missing_permissions, truncated FROM repository WHERE owner_id = ? AND (disconnected IS NULL OR disconnected = 0)').all(o);
+    const disconnectedRepos = db.prepare('SELECT COUNT(*) n FROM repository WHERE owner_id = ? AND disconnected = 1').get(o).n;
+    const linkedActiveRepos = db.prepare(`SELECT COUNT(DISTINCT pr.repo_id) n FROM project_repo pr
+      JOIN repository r ON r.id = pr.repo_id AND r.owner_id = pr.owner_id
+      WHERE pr.owner_id = ? AND (r.disconnected IS NULL OR r.disconnected = 0)`).get(o).n;
+    const totalDrafts = db.prepare('SELECT COUNT(*) n FROM product_draft WHERE owner_id = ?').get(o).n;
+    const linkedDrafts = db.prepare("SELECT COUNT(*) n FROM product_draft WHERE owner_id = ? AND project_id IS NOT NULL AND project_id != ''").get(o).n;
+    const missingPermRepos = activeRepos.filter(r => { try { return (r.missing_permissions ? JSON.parse(r.missing_permissions) : []).length > 0; } catch { return false; } }).length;
+    const truncatedRepos = activeRepos.filter(r => !!r.truncated).map(r => r.name);
+    const coverage = { activeRepos: activeRepos.length, disconnectedRepos, linkedActiveRepos, linkedDrafts, totalDrafts, missingPermRepos, truncatedRepos };
+    json(res, 200, { projects, nextStep, counts, activity, syncedAt, coverage, source: { repos: repoSource.name === 'mock' ? 'github-mock' : repoSource.name, admin: 'sqlite-local' } });
   });
 
   // ==================== REPOS (M1.2, Q03 Q04) ====================
   route('GET', '/api/admin/repos', (req, res, ctx) => {
     const o = ctx.principal.id;
-    // Một repo gắn nhiều dự án vẫn chỉ là MỘT dòng (trước đây JOIN nhân bản dòng).
+    // Một repo gắn nhiều dự án vẫn chỉ là MỘT dòng (kèm đủ danh sách linkedProjects, giữ linkedProject cho tương thích cũ).
     const repos = db.prepare(`SELECT r.*, MIN(pr.project_id) AS linkedProject, MIN(pr.label) AS repoLabel
       FROM repository r LEFT JOIN project_repo pr ON pr.repo_id = r.id AND pr.owner_id = r.owner_id
       WHERE r.owner_id = ? GROUP BY r.id`).all(o);
+    const linksStmt = db.prepare('SELECT project_id FROM project_repo WHERE owner_id = ? AND repo_id = ? ORDER BY project_id');
     // Pha 2: kèm job gần nhất + quyền thiếu + cờ bị cắt để UI cảnh báo, không tuyên bố dữ liệu đầy đủ.
     const lastJob = db.prepare('SELECT id, state, attempt, truncated, error, incomplete_reason, finished_at FROM sync_run WHERE owner_id = ? AND repo_id = ? ORDER BY created_at DESC LIMIT 1');
-    json(res, 200, repos.map(r => ({ ...r, truncated: !!r.truncated, missingPermissions: r.missing_permissions ? JSON.parse(r.missing_permissions) : [],
-      lastJob: lastJob.get(o, r.id) || null })));
+    json(res, 200, repos.map(r => ({
+      ...r,
+      linkedProjects: linksStmt.all(o, r.id).map(x => x.project_id),
+      truncated: !!r.truncated,
+      missingPermissions: r.missing_permissions ? JSON.parse(r.missing_permissions) : [],
+      lastJob: lastJob.get(o, r.id) || null
+    })));
   });
   route('POST', '/api/admin/repos/import', async (req, res, ctx, body) => {
     const o = ctx.principal.id;
@@ -531,17 +575,23 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   // ==================== PROJECTS (M1.3) ====================
   route('GET', '/api/admin/projects', (req, res, ctx) => {
     const o = ctx.principal.id;
-    const projects = db.prepare('SELECT p.*, (SELECT COUNT(*) n FROM project_repo pr WHERE pr.project_id = p.id) repoCount FROM project p WHERE p.owner_id = ?').all(o);
+    const projects = db.prepare(`SELECT p.*,
+        (SELECT COUNT(*) FROM project_repo pr JOIN repository r ON r.id = pr.repo_id AND r.owner_id = pr.owner_id
+          WHERE pr.project_id = p.id AND pr.owner_id = p.owner_id AND (r.disconnected IS NULL OR r.disconnected = 0)) repoCount,
+        (SELECT COUNT(*) FROM project_repo pr JOIN repository r ON r.id = pr.repo_id AND r.owner_id = pr.owner_id
+          WHERE pr.project_id = p.id AND pr.owner_id = p.owner_id AND r.disconnected = 1) disconnectedRepoCount
+      FROM project p WHERE p.owner_id = ?`).all(o);
     for (const p of projects) {
       const items = db.prepare('SELECT * FROM work_item WHERE owner_id = ? AND project_id = ?').all(o, p.id);
       try { p.progress = scopeProgress(items); } catch { p.progress = { percent: null, total: 0, accepted: 0 }; }
       p.blocked = items.filter(i => i.state === 'blocked').length;
       p.review = items.filter(i => i.state === 'review').length;
       p.lastActivity = items.reduce((m, i) => (i.updated_at > m ? i.updated_at : m), p.updated_at);
-      // Pha 5: số theo dự án để KPI tổng quan bấm vào lọc đúng chỗ (lỗi P0/P1 mở, CI thất bại, agent báo cáo cũ).
+      // Pha 5: số theo dự án để KPI tổng quan bấm vào lọc đúng chỗ (chỉ tính lỗi CI trên HEAD hiện tại của repo hoạt động).
       p.critical = db.prepare("SELECT COUNT(*) n FROM bug WHERE owner_id = ? AND project_id = ? AND state = 'open' AND severity IN ('P0','P1')").get(o, p.id).n;
-      p.ciFailure = db.prepare("SELECT COUNT(*) n FROM check_run c JOIN project_repo pr ON pr.repo_id = c.repo_id AND pr.owner_id = c.owner_id WHERE c.owner_id = ? AND pr.project_id = ? AND c.status = 'failure'").get(o, p.id).n;
+      p.ciFailure = projectRepoHeads(o, p.id).filter(h => h.status === 'failure').length;
       p.staleReports = db.prepare('SELECT COUNT(*) n FROM agent_report WHERE owner_id = ? AND project_id = ? AND reported_at < ?').get(o, p.id, new Date(Date.now() - 24 * 36e5).toISOString()).n;
+      p.linkedDrafts = db.prepare('SELECT id, slug FROM product_draft WHERE owner_id = ? AND project_id = ? ORDER BY slug').all(o, p.id);
     }
     const q = normalize(ctx.query.get('q') || '');
     const list = q ? projects.filter(p => normalize(`${p.name} ${p.description || ''} ${p.group_type}`).includes(q)) : projects;
@@ -561,7 +611,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     json(res, 200, {
       project: p, progress: scopeProgress(items), milestones, nextMilestone, docs, history,
       status: projectStatus(items, bugs),
-      hasRepos: !!db.prepare('SELECT 1 x FROM project_repo WHERE project_id = ? AND owner_id = ?').get(p.id, o)
+      hasRepos: !!db.prepare(`SELECT 1 x FROM project_repo pr JOIN repository r ON r.id = pr.repo_id AND r.owner_id = pr.owner_id
+        WHERE pr.project_id = ? AND pr.owner_id = ? AND (r.disconnected IS NULL OR r.disconnected = 0)`).get(p.id, o)
     });
   });
   route('POST', '/api/admin/projects', (req, res, ctx, body) => {
@@ -936,33 +987,42 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   route('GET', '/api/admin/projects/:id/quality', (req, res, ctx) => {
     const o = ctx.principal.id;
     assertOwner(db, 'project', ctx.params.id, o);
-    const repoIds = db.prepare('SELECT repo_id FROM project_repo WHERE owner_id = ? AND project_id = ?').all(o, ctx.params.id).map(r => r.repo_id);
+    // Tách riêng repo đang hoạt động khỏi repo lịch sử đã ngắt kết nối (không xóa lịch sử nhưng không trộn vào gate).
+    const linkedRepos = db.prepare(`SELECT r.id, r.name, r.last_sync, r.missing_permissions, r.truncated, r.disconnected
+      FROM project_repo pr JOIN repository r ON r.id = pr.repo_id AND r.owner_id = pr.owner_id
+      WHERE pr.owner_id = ? AND pr.project_id = ? ORDER BY r.name`).all(o, ctx.params.id);
+    const activeRepos = linkedRepos.filter(r => !r.disconnected);
+    const disconnectedRepos = linkedRepos.filter(r => !!r.disconnected).map(r => ({ id: r.id, name: r.name, last_sync: r.last_sync }));
+    const repoIds = activeRepos.map(r => r.id);
     const ph = repoIds.length ? repoIds.map(() => '?').join(',') : null;
-    const checks = ph ? db.prepare(`SELECT * FROM check_run WHERE owner_id = ? AND repo_id IN (${ph})`).all(o, ...repoIds) : [];
+    const checks = ph ? db.prepare(`SELECT * FROM check_run WHERE owner_id = ? AND repo_id IN (${ph}) ORDER BY concluded_at DESC, rowid DESC`).all(o, ...repoIds) : [];
     const tests = db.prepare('SELECT * FROM test_run WHERE owner_id = ? AND project_id = ?').all(o, ctx.params.id);
     const bugs = db.prepare("SELECT * FROM bug WHERE owner_id = ? AND project_id = ? AND state = 'open'").all(o, ctx.params.id);
     const critical = bugs.filter(b => b.severity === 'P0' || b.severity === 'P1');
     const alerts = ph ? db.prepare(`SELECT * FROM package_alert WHERE owner_id = ? AND repo_id IN (${ph}) AND state = 'open' ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END`).all(o, ...repoIds) : [];
-    const timeline = ph ? db.prepare(`SELECT sha, msg, author, ts FROM commit_log WHERE owner_id = ? AND repo_id IN (${ph}) ORDER BY ts DESC LIMIT 20`).all(o, ...repoIds) : [];
+    const timeline = ph ? db.prepare(`SELECT sha, msg, author, ts, repo_id FROM commit_log WHERE owner_id = ? AND repo_id IN (${ph}) ORDER BY ts DESC LIMIT 20`).all(o, ...repoIds) : [];
     const pulls = ph ? db.prepare(`SELECT number, title, state, head_sha, url, updated_at, repo_id FROM pull_request WHERE owner_id = ? AND repo_id IN (${ph}) ORDER BY updated_at DESC LIMIT 20`).all(o, ...repoIds) : [];
     const releases = ph ? db.prepare(`SELECT r.id, r.tag, r.channel, r.created_at, r.repo_id,
         (SELECT COUNT(*) FROM asset a WHERE a.release_id = r.id) assets,
         (SELECT COUNT(*) FROM asset a WHERE a.release_id = r.id AND a.state IN ('unverified','broken')) unverified
       FROM release r WHERE r.owner_id = ? AND r.repo_id IN (${ph}) ORDER BY r.created_at DESC LIMIT 10`).all(o, ...repoIds) : [];
-    const latestSha = timeline[0]?.sha ?? checks[0]?.sha ?? null;
-    const shaChecks = latestSha ? checks.filter(c => c.sha === latestSha) : [];
-    const ciStatus = !shaChecks.length ? 'unknown'
-      : shaChecks.some(c => c.status === 'failure') ? 'failure'
-      : shaChecks.some(c => c.status === 'pending') ? 'pending'
-      : shaChecks.every(c => c.status === 'success') ? 'success' : 'unknown';
+    const repos = activeRepos.map(r => ({ ...r, missing: r.missing_permissions ? JSON.parse(r.missing_permissions) : [] }));
+    // Đánh giá CI theo từng repo trên HEAD mới nhất của CHÍNH repo đó (dùng chung helper repoHeadOf).
+    const repoHeads = activeRepos.map(r => {
+      const h = repoHeadOf(o, r);
+      return { repoId: h.repoId, name: h.name, sha: h.sha, status: h.status, checks: h.checks };
+    });
+    const latestSha = timeline[0]?.sha ?? repoHeads.find(h => h.sha)?.sha ?? null;
+    const ciStatus = !repoHeads.length ? 'unknown'
+      : repoHeads.some(h => h.status === 'failure') ? 'failure'
+      : repoHeads.some(h => h.status === 'pending') ? 'pending'
+      : repoHeads.every(h => h.status === 'success') ? 'success' : 'unknown';
     // Bản tải của CHÍNH dự án này (trước đây lấy mọi asset của chủ).
     const assets = ph ? db.prepare(`SELECT a.state FROM asset a JOIN release r ON r.id = a.release_id WHERE a.owner_id = ? AND r.repo_id IN (${ph})`).all(o, ...repoIds) : [];
     // Pha 2: độ phủ dữ liệu theo từng loại — thiếu quyền/chưa đồng bộ thì nói rõ, KHÔNG hiện "không có lỗi".
-    const repos = ph ? db.prepare(`SELECT id, name, last_sync, missing_permissions, truncated FROM repository WHERE owner_id = ? AND id IN (${ph})`).all(o, ...repoIds)
-      .map(r => ({ ...r, missing: r.missing_permissions ? JSON.parse(r.missing_permissions) : [] })) : [];
     const PERM = { checks: 'checks', commits: 'contents', pulls: 'pull_requests', releases: 'contents', alerts: 'dependabot_alerts' };
     const coverage = Object.fromEntries(Object.entries(PERM).map(([kind, perm]) => {
-      if (!repos.length) return [kind, { state: 'no-repo', text: 'Chưa có dữ liệu (chưa gắn repo)' }];
+      if (!repos.length) return [kind, { state: 'no-repo', text: 'Chưa có dữ liệu (chưa gắn repo đang hoạt động)' }];
       const lacking = repos.filter(r => r.missing.includes(perm));
       if (lacking.length) return [kind, { state: 'missing', permission: perm, text: `Chưa có dữ liệu (thiếu quyền ${permissionLabel(perm)} ở ${lacking.map(r => r.name).join(', ')})` }];
       const never = repos.filter(r => !r.last_sync);
@@ -981,7 +1041,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       assets
     });
     json(res, 200, { checks, tests, openBugs: bugs, criticalBugs: critical.length, alerts, timeline, pulls, releases, ciOnSha: latestSha,
-      coverage, missingPermissions, truncatedRepos, gate });
+      repoHeads, disconnectedRepos, coverage, missingPermissions, truncatedRepos, gate });
   });
   route('GET', '/api/admin/projects/:id/bugs', (req, res, ctx) => {
     const o = ctx.principal.id;
@@ -1023,9 +1083,11 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     if (body?.slug) draft.slug = body.slug;
     if (!draft.slug || !draft.name) throw new HttpError(422, 'Thiếu slug hoặc name');
     assertSlugFree(o, draft.slug, null);
+    const createProjId = body?.projectId == null ? null : (String(body.projectId).trim() || null);
+    if (createProjId !== null) assertOwner(db, 'project', createProjId, o);
     const id = 'd-' + Math.random().toString(36).slice(2, 10);
     db.prepare('INSERT INTO product_draft(owner_id,project_id,id,slug,content,created_at,updated_at) VALUES (?,?,?,?,?,?,?)')
-      .run(o, body.projectId ?? null, id, draft.slug, JSON.stringify(draft), nowIso(), nowIso());
+      .run(o, createProjId, id, draft.slug, JSON.stringify(draft), nowIso(), nowIso());
     for (const m of body.media ?? []) addMedia(o, id, m);
     audit(db, o, ctx.principal.id, 'draft.create', id);
     json(res, 201, { id, slug: draft.slug });
@@ -1039,8 +1101,25 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     json(res, 200, rows.map(r => {
       const content = JSON.parse(r.content), pub = live.get(o, r.id);
       const status = !pub ? 'draft' : r.updated_at > (pub.approved_at || '') ? 'changed' : 'published';
-      return { id: r.id, slug: r.slug, name: content.name || r.slug, revision: r.revision, updated_at: r.updated_at, content, status, published: !!pub, campaigns: cmp.get(o, r.id).n };
+      return { id: r.id, slug: r.slug, project_id: r.project_id ?? null, name: content.name || r.slug, revision: r.revision, updated_at: r.updated_at, content, status, published: !!pub, campaigns: cmp.get(o, r.id).n };
     }));
+  });
+  // Gắn/gỡ bản nháp vào dự án Workbench: kiểm quyền sở hữu + If-Match + audit, KHÔNG đổi slug/URL/nội dung/revision đã duyệt.
+  route('PATCH', '/api/admin/drafts/:id/project', (req, res, ctx, body) => {
+    const o = ctx.principal.id;
+    const row = checkIfMatch(db, 'product_draft', ctx.params.id, o, ctx.headers?.['if-match']);
+    if (!body || !('projectId' in body)) throw new HttpError(422, 'Thiếu projectId (chuỗi ID dự án hoặc null để gỡ)');
+    const rawPid = body.projectId === null ? '' : String(body.projectId).trim();
+    const nextProjectId = rawPid === '' ? null : rawPid;
+    if (nextProjectId !== null) assertOwner(db, 'project', nextProjectId, o);
+    const prevProjectId = row.project_id ?? null;
+    if (prevProjectId !== nextProjectId) {
+      db.prepare('UPDATE product_draft SET project_id = ?, revision = revision + 1 WHERE id = ? AND owner_id = ?')
+        .run(nextProjectId, row.id, o);
+      audit(db, o, ctx.principal.id, 'draft.link-project', row.id, `${prevProjectId || 'none'} -> ${nextProjectId || 'none'}`);
+    }
+    const after = db.prepare('SELECT revision, project_id FROM product_draft WHERE id = ? AND owner_id = ?').get(row.id, o);
+    json(res, 200, { ok: true, id: row.id, slug: row.slug, projectId: after.project_id ?? null, revision: after.revision, unchanged: prevProjectId === nextProjectId });
   });
   route('GET', '/api/admin/drafts/:id', (req, res, ctx) => {
     const o = ctx.principal.id;
@@ -1086,11 +1165,12 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     const content = JSON.parse(row.content || '{}');
     const repoIds = new Set();
     if (row.project_id) {
-      for (const r of db.prepare('SELECT repo_id FROM project_repo WHERE owner_id = ? AND project_id = ?').all(o, row.project_id)) repoIds.add(r.repo_id);
+      for (const r of db.prepare(`SELECT pr.repo_id FROM project_repo pr JOIN repository rp ON rp.id = pr.repo_id AND rp.owner_id = pr.owner_id
+        WHERE pr.owner_id = ? AND pr.project_id = ? AND (rp.disconnected IS NULL OR rp.disconnected = 0)`).all(o, row.project_id)) repoIds.add(r.repo_id);
     }
     if (!repoIds.size && content.source) {
       const cleanSrc = String(content.source).replace(/\/+$/, '').toLowerCase();
-      for (const r of db.prepare('SELECT id, url, name FROM repository WHERE owner_id = ?').all(o)) {
+      for (const r of db.prepare('SELECT id, url, name FROM repository WHERE owner_id = ? AND (disconnected IS NULL OR disconnected = 0)').all(o)) {
         if ((r.url && r.url.replace(/\/+$/, '').toLowerCase() === cleanSrc) || (r.name && cleanSrc.endsWith('/' + r.name.toLowerCase()))) repoIds.add(r.id);
       }
     }
