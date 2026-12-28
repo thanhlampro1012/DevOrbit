@@ -27,7 +27,8 @@ const guides = {
   'airport-customs-chaos': ['hai quan san bay kiem tra hanh ly soi chieu ho chieu airport customs security scanner', 'Soi kỹ hành lý và đối chiếu hộ chiếu trước khi đóng dấu cho qua cửa.', 'Scan luggage carefully and verify passports before stamping passengers through.'],
   'gravity-flip-heist': ['dao trong luc trom bao tang 1v4 hack tram gravity flip heist museum stealth', 'Nhấn Q để đảo trọng lực 180° chạy lên trần, tránh robot tuần tra và hack đủ trạm.', 'Press Q to flip gravity 180° onto the ceiling, dodge patrol bots and hack the terminals.'],
   'micro-world-toy-room': ['ti hon thu nho phong do choi meo boss du kep giay tiny survival toy room', 'Giảm tiếng động khi Mèo Boss tuần tra và phối hợp đu kẹp giấy gom linh kiện.', 'Keep noise low when the Boss Cat patrols and grapple paperclips to gather parts.'],
-  'tiny-planet-terraformer': ['hanh tinh ti hon cai tao hanh tinh xay dung cuc quang tiny planet terraformer builder', 'Đi bộ vòng quanh hành tinh nhỏ và dựng các công trình để hồi sinh khí quyển.', 'Walk around your mini planet and build structures to bring its atmosphere back to life.']
+  'tiny-planet-terraformer': ['hanh tinh ti hon cai tao hanh tinh xay dung cuc quang tiny planet terraformer builder', 'Đi bộ vòng quanh hành tinh nhỏ và dựng các công trình để hồi sinh khí quyển.', 'Walk around your mini planet and build structures to bring its atmosphere back to life.'],
+  'dynamic-island-windows': ['dynamic island rustamic thong bao kinh long liquid glass kensaku tim tai lieu ghi chu nhanh windows 11 win 11 taskbar notification center', 'Bấm vào một chế độ bên dưới để xem cách Dynamic Island Windows xử lý thông báo và tìm tài liệu.', 'Pick a mode below to see how Dynamic Island Windows handles notifications and document search.']
 };
 
 export function guide(slug, lang) {
@@ -44,7 +45,7 @@ export function displayCopy(p, lang = 'vi') {
   if (lang === 'en' && Array.isArray(out.stack) && out.stack.some(s => /\((tùy chọn|dự phòng)\)/i.test(s))) {
     out = { ...out, stack: out.stack.map(s => s.replace(/\(tùy chọn\)/gi, '(optional)').replace(/\(dự phòng\)/gi, '(fallback)')) };
   }
-  if ((out.slug === 'desktop-pet' || out.slug === 'piewheel') && out.faq?.length) {
+  if ((out.slug === 'desktop-pet' || out.slug === 'piewheel' || out.slug === 'dynamic-island-windows') && out.faq?.length) {
     // Giữ thông tin ký số của từng bản, thay câu hướng dẫn cũ trong FAQ đã xuất bản.
     const caution = answer => answer
       .replace(/Hãy [^.]*SHA-256[^.]*Thông tin thêm → Vẫn chạy\.$/, 'Hãy đối chiếu nguồn phát hành và SHA-256. Nếu chưa xác minh được tệp, hãy dừng lại.')
@@ -87,7 +88,8 @@ const sampleLabels = {
   'airport-customs-chaos': ['Soi hành lý X-Ray', 'Read the X-Ray scan'],
   'gravity-flip-heist': ['Thử đảo trọng lực 180°', 'Try 180° gravity flip'],
   'micro-world-toy-room': ['Trốn Mèo Boss tí hon', 'Outsmart the Boss Cat'],
-  'tiny-planet-terraformer': ['Địa hoá tiểu hành tinh', 'Terraform a mini planet']
+  'tiny-planet-terraformer': ['Địa hoá tiểu hành tinh', 'Terraform a mini planet'],
+  'dynamic-island-windows': ['Thử các chế độ Island', 'Try Island modes']
 };
 
 export function sampleLabel(slug, lang) {
@@ -277,6 +279,12 @@ export function sample(slug, lang, screen = () => '') {
         [w('Cân bằng Ôxy · Nước · Cây · Điện', 'Balance O2 · Water · Trees · Power'), w('Chuẩn rồi! Đào Quặng Sao [E], xây [B] đủ nhóm công trình trên 12 ô để chạm 100% và đón cực quang cùng mưa sao băng.', 'That’s it! Mine Star Ore [E] and build [B] across all 12 icosahedron slots to hit 100% for the orbiting aurora and meteor shower.')],
         [w('Đi bộ sang mặt dưới chờ', 'Walk underneath and wait'), w('Trọng lực hướng tâm cho bạn đi vòng quanh cả quả cầu, nhưng chỉ số chỉ tăng khi xây đủ công trình cân bằng.', 'Spherical gravity lets you walk around the whole globe, though progress only climbs with balanced structures.')]
       ], true);
+    case 'dynamic-island-windows':
+      return choices(w('Dynamic Island Windows (Rustamic) · Chọn một tình huống sử dụng thực tế', 'Dynamic Island Windows (Rustamic) · Pick a real desktop scenario'), [
+        [w('Thông báo Kính lỏng', 'Liquid Glass alerts'), w('Gom tin từ 25+ ứng dụng Windows/Web và tác nhân lập trình vào góc dưới-phải, tự ẩn banner trùng của Windows và hỗ trợ trả lời nhanh mà không ghi đè Clipboard.', 'Collects alerts from 25+ Windows/Web apps and coding agents at bottom-right, suppresses duplicate Windows banners and supports quick reply without overwriting your Clipboard.')],
+        [w('Tìm tài liệu Kensaku', 'Kensaku doc search'), w('Mở ở cạnh trên màn hình qua PieWheel hoặc khay hệ thống: tô sáng trích đoạn khớp, xem nhanh bằng Space và kéo-thả thẳng tệp sang Zalo/Chrome/Explorer.', 'Opens at top-center via PieWheel or system tray: highlights matching excerpts, previews with Space and drags files straight into Zalo/Chrome/Explorer.')],
+        [w('Không làm phiền (DND)', 'Do Not Disturb'), w('Tin mới vẫn vào khay Taskbar và Lịch sử 50 tin gần nhất nhưng không bật popup — tự động giữ im lặng khi bạn mở game hay thuyết trình toàn màn hình.', 'Incoming alerts still enter the Taskbar tray and 50-item session History without popping up — automatically quiet during fullscreen games or talks.')]
+      ]);
     default: return '';
   }
 }

@@ -80,8 +80,9 @@ function initNewsfeed(syncMaxScroll) {
   const PAGE_SIZE = 3;
   let active = pools.today.length ? 'today' : pools.week.length ? 'week' : 'recent';
   let page = 0;
+  let initialRender = true;
 
-  function buildCard(item) {
+  function buildCard(item, idx = 0) {
     const card = el('article', 'nf-card tone-' + (item.tone || 'blue'));
     card.dataset.slug = item.slug;
     card.dataset.date = item.date || '';
@@ -90,7 +91,8 @@ function initNewsfeed(syncMaxScroll) {
       const img = el('img', '');
       img.src = item.thumb;
       img.alt = '';
-      img.loading = 'lazy';
+      img.loading = idx === 0 ? 'eager' : 'lazy';
+      if (idx === 0) img.fetchPriority = 'high';
       img.decoding = 'async';
       img.width = 480;
       img.height = 270;
@@ -173,7 +175,23 @@ function initNewsfeed(syncMaxScroll) {
         status.textContent = active === 'today' ? root.dataset.emptyToday : root.dataset.emptyWeek;
       }
     } else {
-      grid.replaceChildren(...slice.map(buildCard));
+      const ssrCards = initialRender ? Array.from(grid.children).filter(c => c.classList?.contains('nf-card')) : [];
+      const reuseSsr = initialRender && ssrCards.length === slice.length && ssrCards.every((c, i) => c.dataset.slug === slice[i].slug);
+      if (reuseSsr) {
+        // Giữ nguyên thẻ SSR và <picture fetchpriority="high"> ở lần khởi tạo đầu tiên, chỉ cập nhật nhãn thời gian cục bộ.
+        ssrCards.forEach((cardEl, i) => {
+          const item = slice[i];
+          const tEl = cardEl.querySelector('.nf-time');
+          if (tEl && item.date) {
+            const age = ageOf(item);
+            tEl.textContent = freshnessText(item);
+            tEl.classList.toggle('is-fresh', age != null && age >= 0 && age < 7);
+          }
+        });
+      } else {
+        grid.replaceChildren(...slice.map((item, i) => buildCard(item, i)));
+      }
+      initialRender = false;
       const hasMore = list.length > PAGE_SIZE;
       if (moreBtn) {
         moreBtn.hidden = !hasMore;

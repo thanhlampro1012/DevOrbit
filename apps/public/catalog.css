@@ -199,3 +199,18 @@ html.live-search .search button[type="submit"] { display:none; }
 .spotlight strong { color:var(--muted); font-size:.93rem; }
 .spotlight a { font-weight:700; padding-block:11px; }
 .spotlight span { flex:1 1 340px; }
+
+/* Bảng so sánh nhanh ứng dụng Windows trên /c/windows/ */
+.win-compare { margin:0 0 28px; padding:18px 20px; border-radius:20px; background-color:var(--surface); border:1px solid var(--surface-edge); box-shadow:var(--surface-shadow); }
+.win-compare h2 { margin:0 0 6px; font-size:1.12rem; color:var(--fg-strong); }
+.win-cmp-lead { margin:0 0 14px; font-size:.9rem; color:var(--muted); }
+.win-compare .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0; }
+.win-compare table { width:100%; border-collapse:collapse; min-width:620px; font-size:.9rem; }
+.win-compare th, .win-compare td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+.win-compare thead th { font-size:.82rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); font-weight:700; }
+.win-compare tbody tr:last-child th, .win-compare tbody tr:last-child td { border-bottom:none; }
+.win-compare tbody th a { color:var(--fg-strong); font-weight:700; text-decoration:none; }
+.win-compare tbody th a:hover { color:var(--link); text-decoration:underline; }
+.win-cmp-try { color:var(--link); font-weight:600; text-decoration:none; white-space:nowrap; }
+.win-cmp-try:hover { text-decoration:underline; }
+@media (max-width:639px) { .win-compare { padding:14px; } .win-compare th, .win-compare td { padding:8px 10px; font-size:.85rem; } }

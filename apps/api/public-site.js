@@ -91,7 +91,14 @@ const T = {
     statusFilter: 'Lọc theo trạng thái', sortLabel: 'Sắp xếp', sortFeatured: 'Nổi bật', sortUpdated: 'Mới cập nhật', sortName: 'Tên A–Z',
     caseStudyTitle: 'Bài toán & Giải pháp', caseStudyToc: 'Giải pháp', csProblem: 'Thách thức', csSolution: 'Giải pháp', csResult: 'Kết quả',
     qrSummary: 'Hiện mã QR mở trên điện thoại', qrCaption: 'Quét bằng camera điện thoại để mở nhanh trang này.', qrTitle: n => 'Mã QR tới ' + n,
-    osDetected: os => `Khuyến nghị cho ${os}`, lbZoom: 'Bấm vào ảnh để phóng to 1:1', lbStrip: 'Chọn ảnh nhanh'
+    osDetected: os => `Khuyến nghị cho ${os}`, lbZoom: 'Bấm vào ảnh để phóng to 1:1', lbStrip: 'Chọn ảnh nhanh',
+    winCmpTitle: 'So sánh nhanh ứng dụng Windows', winCmpLead: 'Tất cả dữ liệu dưới đây đọc trực tiếp từ bản phát hành đã duyệt — không có số đo ước đoán.',
+    winCmpApp: 'Ứng dụng', winCmpTech: 'Công nghệ', winCmpTry: 'Dùng thử trước', winCmpDl: 'Bản tải hiện có', winCmpSign: 'Ký số',
+    winCmpYesTry: 'TRYME giả lập', winCmpPageSample: 'Ví dụ trên trang', winCmpSourceOnly: 'Mã nguồn (chưa đóng gói)', winCmpUnsigned: 'Chưa ký EV (có SHA-256)',
+    verifyGuideSum: 'Hướng dẫn 2 bước: xác minh nguồn phát hành & mã SHA-256',
+    verifyStep1: 'Kiểm tra đường dẫn tải đúng từ trang GitHub Releases chính chủ và đối chiếu đúng phiên bản, dung lượng trước khi mở tệp.',
+    verifyStep2: 'Mở PowerShell tại thư mục chứa tệp vừa tải và chạy lệnh kiểm mã băm bên dưới để so khớp 100% chuỗi SHA-256 ở bảng trên. Nếu sai lệch hoặc chưa xác minh được tệp, hãy dừng lại.',
+    verifyCmdLabel: 'Lệnh PowerShell kiểm SHA-256', copyPsSha: 'Chép lệnh PowerShell', copiedPsSha: 'Đã chép lệnh'
   },
   en: {
     skip: 'Skip to content', brandSub: ' — a showcase of things I build', mainNav: 'Main navigation', products: 'Products',
@@ -148,9 +155,17 @@ const T = {
     statusFilter: 'Filter by status', sortLabel: 'Sort by', sortFeatured: 'Featured', sortUpdated: 'Recently updated', sortName: 'Name A–Z',
     caseStudyTitle: 'Technical Case Study', caseStudyToc: 'Case study', csProblem: 'Challenge', csSolution: 'Solution', csResult: 'Outcome',
     qrSummary: 'Show QR code for mobile', qrCaption: 'Scan with your phone camera to open this page.', qrTitle: n => 'QR code for ' + n,
-    osDetected: os => `Recommended for ${os}`, lbZoom: 'Click image to toggle 1:1 zoom', lbStrip: 'Quick image strip'
+    osDetected: os => `Recommended for ${os}`, lbZoom: 'Click image to toggle 1:1 zoom', lbStrip: 'Quick image strip',
+    winCmpTitle: 'Quick Windows app comparison', winCmpLead: 'Every cell below is rendered directly from approved release records — no estimated benchmarks.',
+    winCmpApp: 'App', winCmpTech: 'Tech stack', winCmpTry: 'Try first', winCmpDl: 'Available build', winCmpSign: 'Code signing',
+    winCmpYesTry: 'TRYME sandbox', winCmpPageSample: 'On-page preview', winCmpSourceOnly: 'Source only (no installer)', winCmpUnsigned: 'Unsigned indie (SHA-256)',
+    verifyGuideSum: '2-step guide: verify release publisher & SHA-256 checksum',
+    verifyStep1: 'Confirm the download comes from the official GitHub Releases page and matches the listed version and file size before opening it.',
+    verifyStep2: 'Open PowerShell in the download folder and run the command below to match the SHA-256 hash in the table above character-for-character. Stop if you cannot verify the file.',
+    verifyCmdLabel: 'PowerShell SHA-256 check command', copyPsSha: 'Copy PowerShell command', copiedPsSha: 'Command copied'
   }
 };
+const TRYME_PRESET = { piewheel: 'piewheel', 'desktop-pet': 'desktop-pet', 'dynamic-island-windows': 'dynamic-island' };
 const L = lang => (lang === 'en' ? 'en' : 'vi');
 const platformLabel = (k, lang) => (L(lang) === 'en' ? PLATFORM_EN : PLATFORM_LABEL)[k];
 const statusLabel = (k, lang) => (L(lang) === 'en' ? STATUS_EN : STATUS_LABEL)[k];
@@ -201,7 +216,7 @@ export function setSiteCounter(code) { COUNTER = code ? `https://${code}.goatcou
 export function publicCsp(mediaHosts = [], connectOrigins = [], { speculation = false } = {}) {
   const hs = mediaHosts.map(x => 'https://' + x).join(' ');
   return ["default-src 'none'", `script-src 'self'${speculation ? " 'inline-speculation-rules'" : ''}`, "style-src 'self'", `img-src 'self' data:${hs ? ' ' + hs : ''}${COUNTER ? ' ' + COUNTER : ''}`,
-    `media-src 'self' ${hs}`, 'frame-src https://www.youtube-nocookie.com', "form-action 'self'",
+    `media-src 'self'${hs ? ' ' + hs : ''}`, 'frame-src https://www.youtube-nocookie.com', "form-action 'self'",
     "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
     ...(connectOrigins.length ? ['connect-src ' + connectOrigins.join(' ')] : [])].join('; ');
 }
@@ -582,7 +597,32 @@ export function catalogOrder(items) {
   const rank = p => !p.featured ? 0 : p.slug === 'our-little-universe' ? 2 : 1;
   return [...items].sort((a, b) => rank(b) - rank(a) || a.order - b.order || a.name.localeCompare(b.name, 'vi'));
 }
-export function renderCatalog({ items: raw, author, base, cat = '', q = '', normalize, staticSite = false, profile = null, lang = 'vi' }) {
+function windowsCompareBlock(inCat, downloadsMap, base, lang) {
+  if (!inCat || inCat.length < 2) return '';
+  const t = T[L(lang)];
+  const rows = inCat.map(p => {
+    const dls = sortDownloads(downloadsMap[p.slug] || []);
+    const winDl = dls.find(d => d.os === 'windows') || dls[0];
+    const preset = Object.hasOwn(TRYME_PRESET, p.slug) ? TRYME_PRESET[p.slug] : '';
+    const tryCell = preset
+      ? `<a class="win-cmp-try" href="${h(link(base, lang, '/try/') + '?app=' + preset)}">${h(t.winCmpYesTry)} →</a>`
+      : `<a href="${h(link(base, lang, pPath(p.slug)) + '#sample')}">${h(t.winCmpPageSample)}</a>`;
+    const dlCell = winDl
+      ? `<span>v${h(String(winDl.version || '').replace(/^v/i, ''))}${winDl.size ? ' · ' + h(fmtSize(winDl.size)) : ''}</span>`
+      : `<small>${h(t.winCmpSourceOnly)}</small>`;
+    const signCell = winDl ? h(t.winCmpUnsigned) : '—';
+    const techCell = (p.stack || []).slice(0, 3).map(h).join(' · ') || '—';
+    return `<tr>
+      <th scope="row"><a href="${h(link(base, lang, pPath(p.slug)))}">${h(p.name)}</a></th>
+      <td>${techCell}</td>
+      <td>${tryCell}</td>
+      <td>${dlCell}</td>
+      <td>${signCell}</td>
+    </tr>`;
+  }).join('');
+  return `<section class="win-compare" aria-labelledby="win-cmp-h"><h2 id="win-cmp-h">${h(t.winCmpTitle)}</h2><p class="win-cmp-lead">${h(t.winCmpLead)}</p><div class="table-wrap"><table><thead><tr><th scope="col">${h(t.winCmpApp)}</th><th scope="col">${h(t.winCmpTech)}</th><th scope="col">${h(t.winCmpTry)}</th><th scope="col">${h(t.winCmpDl)}</th><th scope="col">${h(t.winCmpSign)}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+export function renderCatalog({ items: raw, downloadsMap = {}, author, base, cat = '', q = '', normalize, staticSite = false, profile = null, lang = 'vi' }) {
   const t = T[L(lang)], items = raw.map(p => withClip(localize(p, lang), base, lang));
   const sorted = catalogOrder(items);
   // Ghim tối đa FEATURE_MAX sản phẩm lên khối "Nổi bật" (ngang hàng nhau, banner thứ hai đảo bên ảnh/chữ).
@@ -660,6 +700,7 @@ export function renderCatalog({ items: raw, author, base, cat = '', q = '', norm
         <p>${h([...new Set(inCat.flatMap(p => cat === 'game' && (p.downloads || []).some(d => d.os === 'windows') ? ['Windows'] : accessLabel(p, lang).split(' · ')))].join(' · '))}</p></header>`
     : `<section class="hero${items.length ? ' orbiting' : ''}"${items.length ? ` data-orbit-hint="${h(t.orbitHint)}"` : ''}>${items.length ? productOrbits(items, base, lang) : ORBITS}<p class="eyebrow">${t.eyebrow}</p><h1 class="glow-title">${h(author || t.products)}</h1><p class="role">${h(tagline)}</p>${heroActions}<div class="return-slot"></div><span class="cue" aria-hidden="true"></span></section>`;
   const body = `${intro}
+  ${cat === 'windows' && !q ? windowsCompareBlock(inCat, downloadsMap, base, lang) : ''}
   ${showPins ? `<section class="feature" aria-labelledby="noi-bat"><h2 id="noi-bat">${t.featured}</h2>${featured.map((p, i) => poster(p, base, i % 2 ? ' alt' : '', lang, i === 0)).join('')}</section>` : ''}
   ${showPins ? homeTrial(items, url, lang) : ''}${showPins && items.length > featured.length ? `<aside class="spotlight" hidden><strong>${en ? 'Project of the week' : 'Dự án tuần này'}</strong></aside>` : ''}
   <section aria-labelledby="danh-muc" class="catalog"><h2 id="danh-muc">${t.catalog}</h2>${cat ? '' : stats}
@@ -799,12 +840,19 @@ function downloadsBlock(downloads, t, verNotice = '') {
     <td class="dl-cell" data-label="${t.dl}"><div class="td-val">${d.label ? `<strong>${h(d.label)}</strong>` : ''}<a class="btn" data-ev="download_click" href="${h(d.url)}" rel="noopener noreferrer" aria-label="${h([t.dl, d.label, OS_LABEL[d.os] || d.os, d.arch].filter(Boolean).join(' · '))}">${t.dl}</a>${d.viaGithubReleases ? `<small class="dl-via">${t.viaGh}</small>` : ''}</div></td>
     <td data-label="SHA-256">${d.sha256 ? `<div class="sha-cell"><code class="sha">${h(d.sha256)}</code> <button type="button" class="copy-sha" data-sha="${h(d.sha256)}" data-done="${t.copiedSha}" data-sel="${t.selectedSha}" hidden>${ICON_COPY}<span aria-live="polite">${t.copySha}</span></button><br><small>${t.shaNote}</small></div>` : `<small>${t.notProvided}</small>`}</td></tr>`;
   }).join('');
+  const winWithSha = sorted.find(d => d.os === 'windows' && d.sha256) || sorted.find(d => d.os === 'windows');
+  const rawWinFile = winWithSha ? String(winWithSha.url || '').split('#')[0].split('?')[0].split('/').pop() || 'setup.exe' : '';
+  let winFile = rawWinFile;
+  try { winFile = decodeURIComponent(rawWinFile); } catch {}
+  const psEsc = winFile.replace(/'/g, "''");
+  const psCmd = winFile ? `Get-FileHash -LiteralPath '.\\${psEsc}' -Algorithm SHA256` : '';
+  const verifyGuide = winWithSha ? `<details class="verify-guide"><summary>${h(t.verifyGuideSum)}</summary><ol><li>${h(t.verifyStep1)}</li><li>${h(t.verifyStep2)}</li></ol>${psCmd ? `<div class="ps-verify-row"><code class="ps-cmd" aria-label="${h(t.verifyCmdLabel)}">${h(psCmd)}</code><button type="button" class="copy-ps-sha" data-cmd="${h(psCmd)}" data-done="${h(t.copiedPsSha)}" data-sel="${h(t.selectedSha)}" hidden>${ICON_COPY}<span aria-live="polite">${h(t.copyPsSha)}</span></button></div>` : ''}</details>` : '';
   return `<section id="tai" aria-labelledby="tai-h"><h2 id="tai-h">${t.downloads}</h2>
     ${verNotice}
     ${consoleHtml}
     <div class="table-wrap" data-options="${h(downloads.length > 1 ? t.otherDl : t.specs)}"><table><thead><tr><th scope="col">${t.platform}</th><th scope="col">${t.version}</th><th scope="col">${t.size}</th><th scope="col">${t.date}</th><th scope="col">${t.dl}</th><th scope="col">SHA-256</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p><small>${t.dlNote}</small></p>${downloads.some(d => d.os === 'windows') ? `<p class="smartscreen"><small>${t.smartScreen}</small></p>` : ''}</section>`;
+    <p><small>${t.dlNote}</small></p>${downloads.some(d => d.os === 'windows') ? `<p class="smartscreen"><small>${t.smartScreen}</small></p>${verifyGuide}` : ''}</section>`;
 }
 
 // Thông số kỹ thuật: bảng ngắn từ dữ liệu đã duyệt (nền tảng, công nghệ, phiên bản, mã nguồn).
@@ -862,8 +910,8 @@ export function renderDetail({ pub: raw, downloads = [], related: rel = [], prev
   const demoLab = !preview && (demos.includes(pub.slug) || pub.slug === 'celestia-lab')
     ? link(base, lang, '/labs/') + '#' + (pub.slug === 'celestia-lab' ? 'orbit-lab' : pub.slug)
     : '';
-  const trySandbox = !preview && ['piewheel', 'desktop-pet'].includes(pub.slug)
-    ? link(base, lang, '/try/') + '?app=' + pub.slug
+  const trySandbox = !preview && Object.hasOwn(TRYME_PRESET, pub.slug)
+    ? link(base, lang, '/try/') + '?app=' + TRYME_PRESET[pub.slug]
     : '';
   const cta = primaryCta(pub, downloads) || (gallery
     ? { kind: 'sample', href: '#gallery', label: en ? 'Preview ' + gallery + ' screenshots' : 'Xem ' + gallery + ' ảnh mẫu' }
@@ -1050,35 +1098,37 @@ export function renderTryMe({ items: raw = [], downloadsMap = {}, author, base, 
   const en = L(lang) === 'en', t = T[L(lang)];
   const items = raw.map(p => localize(p, lang));
   const bySlug = slug => items.find(p => p.slug === slug);
-  const pickDl = slug => {
-    const list = downloadsMap[slug] || [];
-    const win = list.find(d => d.os === 'windows') || list[0];
-    return win?.url || '';
-  };
+  const hasStableOrAnyDl = slug => sortDownloads(downloadsMap[slug] || []).length > 0;
   const verOf = p => (p?.changelog || []).find(c => c.version)?.version || '';
   const pw = bySlug('piewheel');
+  const di = bySlug('dynamic-island-windows');
   const dp = bySlug('desktop-pet');
+  const pwPage = pw ? link(base, lang, pPath(pw.slug)) : '';
+  const diPage = di ? link(base, lang, pPath(di.slug)) : '';
+  const dpPage = dp ? link(base, lang, pPath(dp.slug)) : '';
   const cfg = {
     piewheel: {
       name: pw?.name || 'PieWheel',
       version: verOf(pw),
-      pageUrl: pw ? link(base, lang, pPath(pw.slug)) : 'https://github.com/thanhlampro1012/PieWheel-Windows',
-      downloadUrl: pickDl('piewheel') || (pw ? link(base, lang, pPath(pw.slug)) + '#tai' : ''),
+      pageUrl: pwPage,
+      downloadUrl: pwPage && hasStableOrAnyDl('piewheel') ? pwPage + '#tai' : '',
       repoUrl: pw?.source || 'https://github.com/thanhlampro1012/PieWheel-Windows',
       note: en ? 'Native Rust radial menu for Windows 10/11 & macOS.' : 'Menu tròn Rust siêu nhẹ cho Windows 10/11 và macOS.'
     },
     'dynamic-island': {
-      name: 'Dynamic Island Windows',
-      version: '',
-      repoUrl: 'https://github.com/thanhlampro1012/Dynamic-Island-Windows',
-      note: en ? 'Pure-Rust Windows Dynamic Island synced with PieWheel.' : 'Dynamic Island Pure-Rust cho Windows 10/11, đồng bộ PieWheel.'
+      name: di?.name || 'Dynamic Island Windows',
+      version: verOf(di),
+      pageUrl: diPage,
+      downloadUrl: diPage && hasStableOrAnyDl('dynamic-island-windows') ? diPage + '#tai' : '',
+      repoUrl: di?.source || 'https://github.com/thanhlampro1012/Dynamic-Island-Windows',
+      note: en ? 'Pure-Rust Liquid Glass notification hub & Kensaku doc search synced with PieWheel.' : 'Trung tâm thông báo Kính lỏng Pure-Rust & tìm tài liệu Kensaku đồng bộ PieWheel.'
     },
     'desktop-pet': {
       name: dp?.name || 'Desktop Pet',
       version: verOf(dp),
-      pageUrl: dp ? link(base, lang, pPath(dp.slug)) : 'https://github.com/thanhlampro1012/Desktop-Pet',
-      downloadUrl: pickDl('desktop-pet') || (dp ? link(base, lang, pPath(dp.slug)) + '#tai' : ''),
-      repoUrl: dp?.source || 'https://github.com/thanhlampro1012/Desktop-Pet',
+      pageUrl: dpPage,
+      downloadUrl: dpPage && hasStableOrAnyDl('desktop-pet') ? dpPage + '#tai' : '',
+      repoUrl: dp?.source || '',
       note: en ? 'Taskbar pixel companion, focus timer & mini room.' : 'Bạn nhỏ pixel trên taskbar, đồng hồ tập trung và phòng nhỏ.'
     }
   };
@@ -1092,7 +1142,7 @@ export function renderTryMe({ items: raw = [], downloadsMap = {}, author, base, 
   const crumbNav = `<nav class="crumb" aria-label="${t.crumb}"><ol>${crumbs.map(([n, u], i) => `<li>${i < 2 ? `<a href="${h(u)}">${h(n)}</a>` : `<span aria-current="page">${h(n)}</span>`}</li>`).join('')}</ol></nav>`;
   const crumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
-  const atlasUrl = abs(base, '/assets/tryme/pet-atlas.png');
+  const atlasUrl = assetUrl(base, 'assets/tryme/pet-atlas.png');
   const body = `<article class="try-page">${crumbNav}
     <header class="sky-head">${scene('orbit')}<p class="eyebrow">TRYME · ${en ? 'Interactive Desktop Sandbox' : 'Phòng thử Windows giả lập'}</p>
       <h1 class="glow-title">${en ? 'Try Windows apps before downloading' : 'Trải nghiệm phần mềm trước khi tải về'}</h1>

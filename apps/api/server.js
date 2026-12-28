@@ -46,7 +46,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   setSiteCounter(config.siteProfile.goatcounter); // đếm lượt xem GoatCounter (trống => tắt)
   // Pha 3: ?v=<hash> cho CSS/JS công khai (cache-busting). Tính lại khi build bản tĩnh để luôn khớp nội dung đóng gói.
   const versionsOf = src => Object.fromEntries(Object.entries(src).map(([f, t]) => [f, createHash('sha256').update(t).digest('hex').slice(0, 8)]));
-  const assetVersions = () => versionsOf(Object.fromEntries(PUBLIC_ASSETS.map(f => [f, readFileSync(join(PUBLIC_DIR, f))])));
+  const assetVersions = () => versionsOf({
+    ...Object.fromEntries(PUBLIC_ASSETS.map(f => [f, readFileSync(join(PUBLIC_DIR, f))])),
+    'assets/tryme/pet-atlas.png': readFileSync(join(PUBLIC_DIR, 'tryme', 'pet-atlas.png'))
+  });
   setAssetVersions(assetVersions());
   const DB_PATH = dbFile || config.dbFile;
   const store = openStore(DB_PATH, { seed });
@@ -88,23 +91,81 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     res.end(JSON.stringify(obj, null, 1));
   }
   const connectOrigins = () => { const ep = analyticsEndpoint(false); return !ep ? [] : ep.startsWith('/') ? ["'self'"] : [new URL(ep).origin]; };
-  const acceptsGzip = req => /\bgzip\b/i.test(String(req?.headers?.['accept-encoding'] || ''));
+  const acceptsGzip = req => String(req?.headers?.['accept-encoding'] || '')
+    .split(',')
+    .some(part => {
+      const [enc, ...params] = part.trim().toLowerCase().split(';').map(s => s.trim());
+      if (enc !== 'gzip' && enc !== 'x-gzip') return false;
+      const qp = params.find(p => /^q\s*=/.test(p));
+      return !qp || Number(qp.replace(/^q\s*=\s*/, '')) > 0;
+    });
+  function etagMatches(header, etag) {
+    const raw = String(header || '').trim();
+    if (!raw) return false;
+    if (raw === '*') return true;
+    const norm = s => s.trim().replace(/^W\//, '');
+    const target = norm(etag);
+    return raw.split(',').some(part => norm(part) === target);
+  }
   function sendText(req, res, code, headers, body) {
     const raw = Buffer.isBuffer(body) ? body : Buffer.from(String(body), 'utf8');
+    const vary = headers.Vary ? `${headers.Vary}, Accept-Encoding` : 'Accept-Encoding';
     if (acceptsGzip(req) && raw.length >= 1024) {
       const gz = gzipSync(raw, { level: 6 });
-      res.writeHead(code, { ...headers, 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding', 'Content-Length': gz.length });
+      res.writeHead(code, { ...headers, 'Content-Encoding': 'gzip', Vary: vary, 'Content-Length': gz.length });
       res.end(gz);
       return;
     }
-    res.writeHead(code, { ...headers, 'Content-Length': raw.length });
+    res.writeHead(code, { ...headers, ...(raw.length >= 1024 ? { Vary: vary } : {}), 'Content-Length': raw.length });
     res.end(raw);
   }
-  function publicHtml(res, code, body) {
-    sendText(res._req, res, code, {
+  function publicHtmlHeaders() {
+    return {
       'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': publicCsp(mediaHosts(), connectOrigins(), { speculation: usesPrefetch(config.publicBaseUrl) }),
       'Referrer-Policy': 'strict-origin-when-cross-origin', ...SEC
-    }, body);
+    };
+  }
+  function publicHtml(res, code, body) {
+    sendText(res._req, res, code, publicHtmlHeaders(), body);
+  }
+  const pubRespCache = { key: null, map: new Map() };
+  function sendCachedText(req, res, cacheKey, headers, renderFn) {
+    publishedItems(); // đồng bộ pubCache.key với total_changes + data_version trước khi tra cache
+    if (pubRespCache.key !== pubCache.key) {
+      pubRespCache.map.clear();
+      pubRespCache.key = pubCache.key;
+    }
+    let entry = pubRespCache.map.get(cacheKey);
+    if (!entry) {
+      const raw = Buffer.from(String(renderFn()), 'utf8');
+      const etag = '"' + createHash('sha256').update(raw).digest('base64url').slice(0, 22) + '"';
+      entry = { raw, gz: null, etag, etagGz: null };
+      if (pubRespCache.map.size >= 128) pubRespCache.map.delete(pubRespCache.map.keys().next().value);
+      pubRespCache.map.set(cacheKey, entry);
+    }
+    const vary = headers.Vary ? `${headers.Vary}, Accept-Encoding` : 'Accept-Encoding';
+    if (acceptsGzip(req) && entry.raw.length >= 1024) {
+      if (!entry.gz) {
+        entry.gz = gzipSync(entry.raw, { level: 6 });
+        entry.etagGz = '"' + createHash('sha256').update(entry.gz).digest('base64url').slice(0, 22) + '"';
+      }
+      if (etagMatches(req.headers['if-none-match'], entry.etagGz)) {
+        res.writeHead(304, { ...headers, 'Content-Encoding': 'gzip', Vary: vary, ETag: entry.etagGz });
+        return res.end();
+      }
+      res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', Vary: vary, ETag: entry.etagGz, 'Content-Length': entry.gz.length });
+      res.end(entry.gz);
+      return;
+    }
+    if (etagMatches(req.headers['if-none-match'], entry.etag)) {
+      res.writeHead(304, { ...headers, ...(entry.raw.length >= 1024 ? { Vary: vary } : {}), ETag: entry.etag });
+      return res.end();
+    }
+    res.writeHead(200, { ...headers, ...(entry.raw.length >= 1024 ? { Vary: vary } : {}), ETag: entry.etag, 'Content-Length': entry.raw.length });
+    res.end(entry.raw);
+  }
+  function sendCachedPublicHtml(req, res, cacheKey, renderFn) {
+    sendCachedText(req, res, cacheKey, publicHtmlHeaders(), renderFn);
   }
 
   // ---------- nội dung công khai (M4) ----------
@@ -191,7 +252,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     // Pha 4: bản tĩnh dùng CSS/JS đã minify nhẹ; ?v= tính trên ĐÚNG nội dung được đóng gói. Xong (kể cả lỗi) trả lại
     // phiên bản của tệp gốc cho máy chủ dev đang chạy — nó vẫn phục vụ tệp gốc.
     const built = Object.fromEntries(PUBLIC_ASSETS.map(f => [f, minifyAsset(f, readFileSync(join(PUBLIC_DIR, f), 'utf8'))]));
-    setAssetVersions(versionsOf(built));
+    setAssetVersions(versionsOf({ ...built, 'assets/tryme/pet-atlas.png': readFileSync(join(PUBLIC_DIR, 'tryme', 'pet-atlas.png')) }));
     try { return buildStaticFiles(built); } finally { setAssetVersions(assetVersions()); }
   }
   function buildStaticFiles(built) {
@@ -209,7 +270,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       const downloadsMap = Object.fromEntries(items.map(x => [x.pub.slug, x.downloads]));
       files.set(dir + 'try/index.html', renderTryMe({ items: pubs, downloadsMap, author: author(), base, profile: config.siteProfile, lang }));
       for (const p of pubs) files.set(dir + 'p/' + p.slug + '/feed.xml', renderFeed({ product: p.slug, items: [p], author: author(), base, lang }));
-      for (const k of platformsWithItems(pubs)) files.set(`${dir}c/${k}/index.html`, renderCatalog({ items: pubs, author: author(), base, cat: k, normalize, staticSite: true, profile: config.siteProfile, lang }));
+      for (const k of platformsWithItems(pubs)) files.set(`${dir}c/${k}/index.html`, renderCatalog({ items: pubs, downloadsMap, author: author(), base, cat: k, normalize, staticSite: true, profile: config.siteProfile, lang }));
       for (const x of items) files.set(`${dir}p/${x.pub.slug}/index.html`, detailPage(x, items, { staticSite: true, lang }));
       // Slug cũ đã duyệt: trang chuyển hướng (meta refresh + canonical), chỉ khi sản phẩm còn công khai.
       for (const r of db.prepare('SELECT slug, draft_id FROM slug_redirect WHERE owner_id = ?').all(siteOwner())) {
@@ -357,10 +418,13 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     }
     return f;
   }
-  function sendBinaryCached(req, res, f, ctype) {
-    const head = { 'Content-Type': ctype, 'Content-Length': f.body.length, 'Cache-Control': 'public, max-age=300', ETag: f.etag, 'X-Content-Type-Options': 'nosniff' };
-    if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, head); return res.end(); }
-    res.writeHead(200, head);
+  function sendBinaryCached(req, res, f, ctype, { pinned = false } = {}) {
+    const cacheCtrl = pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=300';
+    if (etagMatches(req.headers['if-none-match'], f.etag)) {
+      res.writeHead(304, { 'Cache-Control': cacheCtrl, ETag: f.etag, 'X-Content-Type-Options': 'nosniff' });
+      return res.end();
+    }
+    res.writeHead(200, { 'Content-Type': ctype, 'Content-Length': f.body.length, 'Cache-Control': cacheCtrl, ETag: f.etag, 'X-Content-Type-Options': 'nosniff' });
     res.end(f.body);
   }
   const bodyLimit = path => path === '/api/public/events' ? 2048 : path === '/api/admin/auth/login' ? 16384 : 1e6;
@@ -1738,13 +1802,26 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   const homePage = lang => (req, res, ctx) => {
     // ?cat= giữ tương thích cũ; đường dẫn chuẩn là /c/<nền tảng>/
     const cat = ctx.query.get('cat') || '';
-    const items = publishedItems().map(x => x.pub);
-    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: PLATFORM_KEYS.includes(cat) ? cat : '', q: (ctx.query.get('q') || '').slice(0, 80), normalize, profile: config.siteProfile, lang }));
+    const q = (ctx.query.get('q') || '').slice(0, 80);
+    const validCat = PLATFORM_KEYS.includes(cat) ? cat : '';
+    const render = () => {
+      const all = publishedItems();
+      const downloadsMap = validCat === 'windows' ? Object.fromEntries(all.map(x => [x.pub.slug, x.downloads])) : {};
+      return renderCatalog({ items: all.map(x => x.pub), downloadsMap, author: author(), base: config.publicBaseUrl, cat: validCat, q, normalize, profile: config.siteProfile, lang });
+    };
+    if (!q) return sendCachedPublicHtml(req, res, `home:${lang}:${validCat}`, render);
+    publicHtml(res, 200, render());
   };
   const categoryPage = lang => (req, res, ctx) => {
     if (!PLATFORM_KEYS.includes(ctx.params.cat)) return publicHtml(res, 404, render404(config.publicBaseUrl, lang));
-    const items = publishedItems().map(x => x.pub);
-    publicHtml(res, 200, renderCatalog({ items, author: author(), base: config.publicBaseUrl, cat: ctx.params.cat, q: (ctx.query.get('q') || '').slice(0, 80), normalize, profile: config.siteProfile, lang }));
+    const q = (ctx.query.get('q') || '').slice(0, 80);
+    const render = () => {
+      const all = publishedItems();
+      const downloadsMap = ctx.params.cat === 'windows' ? Object.fromEntries(all.map(x => [x.pub.slug, x.downloads])) : {};
+      return renderCatalog({ items: all.map(x => x.pub), downloadsMap, author: author(), base: config.publicBaseUrl, cat: ctx.params.cat, q, normalize, profile: config.siteProfile, lang });
+    };
+    if (!q) return sendCachedPublicHtml(req, res, `cat:${lang}:${ctx.params.cat}`, render);
+    publicHtml(res, 200, render());
   };
   const productPage = lang => (req, res, ctx) => {
     const o = siteOwner();
@@ -1757,7 +1834,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
       if (to) { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, pPath(to))), 'Cache-Control': 'public, max-age=300' }); return res.end(); }
       return publicHtml(res, 404, render404(config.publicBaseUrl, lang));
     }
-    publicHtml(res, 200, detailPage(live, items, { lang }));
+    sendCachedPublicHtml(req, res, `p:${lang}:${live.pub.slug}`, () => detailPage(live, items, { lang }));
   };
   route('GET', '/assets/share/:file', (req, res, ctx) => {
     const name = ctx.params.file;
@@ -1766,10 +1843,10 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     if (!image) { res.writeHead(404); return res.end(); }
     sendBinaryCached(req, res, image, 'image/jpeg');
   });
-  route('GET', '/assets/tryme/pet-atlas.png', (req, res) => {
+  route('GET', '/assets/tryme/pet-atlas.png', (req, res, ctx) => {
     const img = staticFile(join(PUBLIC_DIR, 'tryme', 'pet-atlas.png'));
     if (!img) { res.writeHead(404); return res.end(); }
-    sendBinaryCached(req, res, img, 'image/png');
+    sendBinaryCached(req, res, img, 'image/png', { pinned: ctx.query.get('v') === img.hash8 });
   });
   route('GET', '/assets/clips/:file', (req, res, ctx) => {
     const file = ctx.params.file;
@@ -1781,22 +1858,19 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     sendBinaryCached(req, res, clip, voice ? 'audio/wav' : 'video/webm');
   });
   const usesPage = lang => (req, res) => {
-    const items = publishedItems().map(x => x.pub);
-    publicHtml(res, 200, renderUses({ items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
+    sendCachedPublicHtml(req, res, `uses:${lang}`, () => renderUses({ items: publishedItems().map(x => x.pub), author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
   };
   const changelogPage = lang => (req, res) => {
-    const items = publishedItems().map(x => x.pub);
-    publicHtml(res, 200, renderChangelog({ items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
+    sendCachedPublicHtml(req, res, `changelog:${lang}`, () => renderChangelog({ items: publishedItems().map(x => x.pub), author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
   };
   const searchIndexPage = lang => (req, res) => {
-    const items = publishedItems().map(x => x.pub);
-    sendText(req, res, 200, { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }, renderSearchIndex({ items, base: config.publicBaseUrl, lang, normalize }));
+    sendCachedText(req, res, `search:${lang}`, { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }, () => renderSearchIndex({ items: publishedItems().map(x => x.pub), base: config.publicBaseUrl, lang, normalize }));
   };
   const feedPage = lang => (req, res, ctx) => {
     const product = ctx.params?.slug;
     const items = publishedItems().map(x => x.pub);
     if (product && !items.some(p => p.slug === product)) return publicHtml(res, 404, render404(config.publicBaseUrl, lang));
-    sendText(req, res, 200, { 'Content-Type': 'application/rss+xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }, renderFeed({ product, items, author: author(), base: config.publicBaseUrl, lang }));
+    sendCachedText(req, res, `feed:${lang}:${product || '*'}`, { 'Content-Type': 'application/rss+xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }, () => renderFeed({ product, items, author: author(), base: config.publicBaseUrl, lang }));
   };
   for (const lang of LANGS) {
     const pre = langPath(lang, '');
@@ -1811,15 +1885,16 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     route('GET', pre + '/p/:slug/feed.xml', feedPage(lang));
     for (const page of ['labs', 'devlog']) {
       route('GET', pre + '/' + page + '/', (req, res) => {
-        const items = publishedItems().map(x => x.pub);
-        publicHtml(res, 200, renderDiscovery({ page, items, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
+        sendCachedPublicHtml(req, res, `${page}:${lang}`, () => renderDiscovery({ page, items: publishedItems().map(x => x.pub), author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
       });
       route('GET', pre + '/' + page, (req, res) => { res.writeHead(301, { Location: abs(config.publicBaseUrl, langPath(lang, '/' + page + '/')), 'Cache-Control': 'public, max-age=300' }); res.end(); });
     }
     route('GET', pre + '/try/', (req, res) => {
-      const all = publishedItems();
-      const downloadsMap = Object.fromEntries(all.map(x => [x.pub.slug, x.downloads]));
-      publicHtml(res, 200, renderTryMe({ items: all.map(x => x.pub), downloadsMap, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang }));
+      sendCachedPublicHtml(req, res, `try:${lang}`, () => {
+        const all = publishedItems();
+        const downloadsMap = Object.fromEntries(all.map(x => [x.pub.slug, x.downloads]));
+        return renderTryMe({ items: all.map(x => x.pub), downloadsMap, author: author(), base: config.publicBaseUrl, profile: config.siteProfile, lang });
+      });
     });
     route('GET', pre + '/try', (req, res, ctx) => {
       const qs = ctx.query.toString();
@@ -1837,7 +1912,7 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
     });
   }
   route('GET', '/sitemap.xml', (req, res) => {
-    sendText(req, res, 200, { 'Content-Type': 'application/xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }, sitemapXml(publishedItems()));
+    sendCachedText(req, res, 'sitemap', { 'Content-Type': 'application/xml; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }, () => sitemapXml(publishedItems()));
   });
   route('GET', '/robots.txt', (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -1969,16 +2044,20 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
             // Admin (kể cả module apps/admin/js): luôn hỏi lại (no-cache + ETag) để bản sửa có hiệu lực ngay; public: cache 5 phút.
             // ?v= khớp hash hiện tại => nội dung bất biến theo URL, cache dài; khác/không có => 5 phút như cũ.
             const pinned = dir === PUBLIC_DIR && url.searchParams.get('v') === f.hash8;
-            const useGz = acceptsGzip(req) && f.body.length >= 512;
+            const compressible = f.body.length >= 512;
+            const useGz = compressible && acceptsGzip(req);
             const payload = useGz ? staticGzip(f).gz : f.body;
             const etag = useGz ? f.etagGz : f.etag;
-            const head = { 'Content-Type': ctype, 'Cache-Control': dir.startsWith(ADMIN_DIR) ? 'no-cache' : pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=300', ETag: etag,
-              'Content-Security-Policy': csp, 'Referrer-Policy': dir.startsWith(ADMIN_DIR) && !gis ? 'no-referrer' : 'strict-origin-when-cross-origin', ...SEC,
-              ...(useGz ? { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' } : {}),
-              'Content-Length': payload.length,
-              ...(gis ? { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' } : {}) };
-            if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
-            res.writeHead(200, head);
+            const baseHead = {
+              'Cache-Control': dir.startsWith(ADMIN_DIR) ? 'no-cache' : pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
+              ETag: etag, 'Content-Security-Policy': csp,
+              'Referrer-Policy': dir.startsWith(ADMIN_DIR) && !gis ? 'no-referrer' : 'strict-origin-when-cross-origin', ...SEC,
+              ...(compressible ? { Vary: 'Accept-Encoding' } : {}),
+              ...(useGz ? { 'Content-Encoding': 'gzip' } : {}),
+              ...(gis ? { 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups' } : {})
+            };
+            if (etagMatches(req.headers['if-none-match'], etag)) { res.writeHead(304, baseHead); return res.end(); }
+            res.writeHead(200, { 'Content-Type': ctype, 'Content-Length': payload.length, ...baseHead });
             res.end(payload);
             return;
           }

@@ -487,7 +487,7 @@ export async function smoke({ target = 'dist/staging', dbFile, checkExternal = f
       // Chỉ phân tích HTML trên các trang tài liệu (không đọc nhị phân .jpg/.webp/.webm/.js như HTML).
       if (!(pathname.endsWith('/') || pathname.endsWith('.html'))) { try { await r.body?.cancel?.(); } catch {} continue; }
       const html = await r.text();
-      for (const m of html.matchAll(/(?:href|src)="([^"#]+)"/g)) { const n = local(m[1]); if (n && !seen.has(n)) queue.push(m[1]); }
+      for (const m of html.matchAll(/(?:href|src|atlas-url)="([^"#]+)"/g)) { const n = local(m[1]); if (n && !seen.has(n)) queue.push(m[1]); }
       // Ảnh WebP nhiều cỡ trong srcset cũng phải có trong artifact (Pha 3).
       for (const m of html.matchAll(/srcset="([^"]+)"/g)) for (const part of m[1].split(',')) {
         const u = part.trim().split(/\s+/)[0]; const n = u && local(u); if (n && !seen.has(n)) queue.push(u);

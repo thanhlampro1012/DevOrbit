@@ -177,7 +177,7 @@
   if (download && dlRows.length && !selectedDownload) {
     const en = root.lang === 'en';
     const trial = document.querySelector('.p-hero .lab-trial') ||
-      document.querySelector('.p-hero [href="#sample"]') || document.querySelector('.p-hero [href="#video"]');
+      document.querySelector('.p-hero [href="#sample"]') || document.querySelector('.p-hero .try-sandbox') || document.querySelector('.p-hero [href="#video"]');
     const other = document.querySelector('.p-hero [href="#tai"]');
     const hint = document.querySelector('.p-hero .product-hint');
     if (hint) hint.hidden = true;
@@ -282,6 +282,18 @@
     });
     const checksum = row.querySelector('.sha-cell');
     if (checksum) lc.append(checksum);
+    // Cập nhật lệnh PowerShell kiểm SHA-256 theo đúng tệp Windows đang khuyến nghị.
+    const psBtn = document.querySelector('.copy-ps-sha'), psCode = document.querySelector('.ps-cmd');
+    if (psBtn && psCode && d.os === 'windows' && d.url) {
+      const rawName = String(d.url).split('#')[0].split('?')[0].split('/').pop();
+      let fname = rawName || '';
+      try { fname = decodeURIComponent(fname); } catch {}
+      if (fname) {
+        const cmd = "Get-FileHash -LiteralPath '.\\" + fname.replace(/'/g, "''") + "' -Algorithm SHA256";
+        psCode.textContent = cmd;
+        psBtn.setAttribute('data-cmd', cmd);
+      }
+    }
     const table = row.closest('.table-wrap');
     row.hidden = true;
     if (dlRows.length === 1) table.hidden = true;
@@ -330,5 +342,10 @@
     var code = b.parentNode && b.parentNode.querySelector('.sha');
     if (code && !code.title) code.title = b.getAttribute('data-sha') || '';
     b.addEventListener('click', function () { copy(b, b.getAttribute('data-sha'), code); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.copy-ps-sha'), function (b) {
+    b.hidden = false;
+    var code = b.parentNode && b.parentNode.querySelector('.ps-cmd');
+    b.addEventListener('click', function () { copy(b, b.getAttribute('data-cmd') || (code && code.textContent) || '', code); });
   });
 })();

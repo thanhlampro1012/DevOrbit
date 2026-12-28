@@ -101,7 +101,6 @@
 .feedback label.project-pick { display:grid; gap:8px; margin-block:12px; }
 .project-pick select { min-width:0; max-width:100%; min-height:48px; background:var(--bg); color:var(--fg-strong); font:inherit; border:1px solid var(--line); padding-inline:10px; border-radius:12px; }
 .feedback [data-reset-vote] { min-height:44px; }
-@supports (content-visibility:auto) {
+@supports (content-visibility:auto) and (overflow-clip-margin:1px) {
   .cl-item { content-visibility:auto; contain-intrinsic-size:auto 92px; overflow-clip-margin:28px; }
-  .cl-group:not([open]) { content-visibility:auto; contain-intrinsic-size:auto 54px; overflow-clip-margin:12px; }
 }

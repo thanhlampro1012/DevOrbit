@@ -26,8 +26,9 @@ CASES = {
     'desktop-pet': ['thú cưng trên màn hình', 'thú cưng'],
     'piewheel': ['menu chuột', 'mac', 'macOS'],
     'motion-control-studio': ['điều khiển máy tính bằng tay', 'điều khiển bằng cử chỉ', 'C++'],
-    'desktop-pet motion-control-studio voice-studio': ['C#', '.NET', 'win 11'],
-    'desktop-pet motion-control-studio voice-studio piewheel eclipse-ascension sense': ['windows'],
+    'desktop-pet motion-control-studio voice-studio dynamic-island-windows': ['win 11'],
+    'desktop-pet motion-control-studio voice-studio': ['C#', '.NET'],
+    'desktop-pet motion-control-studio voice-studio piewheel eclipse-ascension sense dynamic-island-windows': ['windows'],
     '': ['AI', 'học tiếng anh offline']
 }
 
@@ -63,7 +64,7 @@ def search(p):
     expected = {q: ids.split() for ids, queries in CASES.items() for q in queries}
     assert len(expected) == 50
     expected.update({'sổ thu chi': ['money-management'], 'luyện nói': [], 'tiện ích mac': ['piewheel'],
-                     'game co-op': expected['game co op'], 'Windows Rust': ['piewheel'],
+                     'game co-op': expected['game co op'], 'Windows Rust': ['piewheel', 'dynamic-island-windows'],
                      'React TypeScript': ['studyos', 'make-tour-plan'], 'app học từ vựng': ['linh-lam-english'],
                      'game roblox co op': expected['game co op'], 'viet thu': ['our-little-universe']})
     p.goto(BASE)
@@ -408,7 +409,7 @@ def responsive_home(browser):
     assert abs(p.locator('.feature').bounding_box()['y'] - before) < 1
     p.close()
 
-    # Kiểm tra tinh chỉnh bố cục 1280px trên dữ liệu thật 27 sản phẩm: chú thích quỹ đạo, 1 hàng đáy thẻ, gập 10 thẻ & 5 nút Nhật ký.
+    # Kiểm tra tinh chỉnh bố cục 1280px trên dữ liệu thật 28 sản phẩm: chú thích quỹ đạo, 1 hàng đáy thẻ, gập 10 thẻ & 5 nút Nhật ký.
     p = browser.new_page(viewport={'width':1280,'height':800}, color_scheme='dark', reduced_motion='reduce')
     p.route('**/*', serve)
     p.goto(BASE)
@@ -420,7 +421,7 @@ def responsive_home(browser):
       return ys.length <= 1 || ys.at(-1) - ys[0] <= 12;
     })""")
     p.click('.catalog-more-btn')
-    assert p.locator('.grid.bento > .card:not(.dup):visible').count() == 25
+    assert p.locator('.grid.bento > .card:not(.dup):visible').count() == 26
     p.click('.catalog-more-btn')
     assert p.locator('.grid.bento > .card:not(.dup):visible').count() == 10
     p.goto(BASE + 'changelog/')
@@ -450,9 +451,15 @@ def downloads(browser):
     })""")
     for path in ('p/piewheel/', 'en/p/motion-control-studio/'):
         p.goto(BASE + path)
-        assert p.locator('#tai details:not([open])').count() == 1
+        assert p.locator('#tai details:not(.verify-guide):not([open])').count() == 1
         p.click('.p-hero a[href="#tai"]')
         assert p.is_visible('#tai details[open] .table-wrap')
+        assert p.locator('#tai details.verify-guide').count() == 1
+        p.click('#tai details.verify-guide summary')
+        assert p.is_visible('#tai details.verify-guide .copy-ps-sha')
+    p.goto(BASE + 'c/windows/')
+    assert p.is_visible('.win-compare table')
+    assert p.locator('.win-compare tbody tr').count() >= 6
     p.close()
     print('Đạt mở danh sách bản tải khác ngay từ nút ở đầu trang.')
 

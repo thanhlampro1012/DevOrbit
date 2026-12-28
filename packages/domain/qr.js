@@ -8,7 +8,6 @@ const EC_M = [null,
   [134, 24, 2, 43, 0, 0], [172, 16, 4, 27, 0, 0], [196, 18, 4, 31, 0, 0], [242, 22, 2, 38, 2, 39],
   [292, 22, 3, 36, 2, 37], [346, 26, 4, 43, 1, 44]];
 const ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
-const REMAINDER_BITS = [null, 0, 7, 7, 7, 7, 7, 0, 0, 0, 0];
 export const MAX_VERSION = 10;
 const ALNUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
 const FORMAT_ECC = { L: 1, M: 0, Q: 3, H: 2 };
@@ -186,7 +185,7 @@ export function penalty(m) {
   }
   for (const r of m) for (const c of r) if (c) dark++;
   const total = size * size;
-  score += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
+  score += Math.floor(Math.abs((dark * 100) / total - 50) / 5) * 10;
   return score;
 }
 

@@ -9,6 +9,21 @@ const SPLIT_KEY = 'devorbit-studio-split';
 let previewLang = 'vi';
 const PV_PF = { vi: { web: 'Web', windows: 'Windows', game: 'Game', other: 'Khác' }, en: { web: 'Web', windows: 'Windows', game: 'Game', other: 'Other' } };
 const PV_ST = { vi: { released: 'Đã phát hành', beta: 'Thử nghiệm', 'in-development': 'Đang phát triển' }, en: { released: 'Released', beta: 'Beta', 'in-development': 'In development' } };
+function cmpVer(a, b) {
+  const parse = s => {
+    const m = /^v?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?$/i.exec(String(s || '').trim());
+    return m ? { nums: m[1].split('.').map(Number), pre: m[2] || '' } : null;
+  };
+  const pa = parse(a), pb = parse(b);
+  if (!pa || !pb) return null;
+  for (let i = 0; i < Math.max(pa.nums.length, pb.nums.length); i++) {
+    const d = (pa.nums[i] || 0) - (pb.nums[i] || 0);
+    if (d !== 0) return d;
+  }
+  if (!pa.pre && pb.pre) return 1;
+  if (pa.pre && !pb.pre) return -1;
+  return pa.pre.localeCompare(pb.pre, undefined, { numeric: true });
+}
 export async function renderStudio(el) {
   const drafts = api.drafts = await req('GET', '/drafts');
   if (view.d && !drafts.some(d => d.id === view.d)) view.d = '';
@@ -275,7 +290,8 @@ function updateLivePreview() {
   const pvVer = val('ePreviewVersion').replace(/^v(?=\d)/i, '');
   const pvNote = en ? val('enPreviewNote') : val('ePreviewNote');
   const firstDlVer = (linesOf('eDownloads')[0]?.split(',')[2] || '').trim().replace(/^v(?=\d)/i, '');
-  const showVerNote = pvVer && firstDlVer && firstDlVer.toLowerCase() !== pvVer.toLowerCase();
+  const verCmp = pvVer && firstDlVer ? cmpVer(firstDlVer, pvVer) : null;
+  const showVerNote = Boolean(pvVer && firstDlVer && (verCmp !== null ? verCmp < 0 : firstDlVer.toLowerCase() !== pvVer.toLowerCase()));
   const pfLabel = PV_PF[previewLang][platform] || platform, stLabel = PV_ST[previewLang][status] || status;
   // Cảnh báo biên tập không chặn lưu nháp hay duyệt dự án chỉ giới thiệu.
   const hints = [];
@@ -421,9 +437,16 @@ function collectCs(pId, sId, rId) {
 }
 export function collect() {
   const changelog = linesOf('eChangelog').map(l => { const [version = '', date = '', ...notes] = l.split('|').map(s => s.trim()); return { version, date, notes: notes.join(' | ') }; });
+  const prevDlByUrl = new Map((editing?.content?.downloads || []).filter(x => x?.url).map(x => [x.url, x]));
   const downloads = linesOf('eDownloads').map(l => {
     const [os, arch, version, channel, url, sha256] = l.split(',').map(s => s.trim());
-    return { os, arch, version, channel: channel || 'stable', url, ...(sha256 ? { sha256 } : {}) };
+    const prev = prevDlByUrl.get(url);
+    const preserved = prev ? {
+      ...(prev.size != null ? { size: prev.size } : {}),
+      ...(prev.date ? { date: prev.date } : {}),
+      ...(prev.label ? { label: prev.label } : {})
+    } : {};
+    return { ...preserved, os, arch, version, channel: channel || 'stable', url, ...(sha256 ? { sha256 } : {}) };
   });
   const en = {};
   for (const [k, id] of [['name', 'enName'], ['category', 'enCat'], ['summary', 'enSummary'], ['body', 'enBody'], ['videoCaption', 'enVideoCaption'], ['previewNote', 'enPreviewNote']]) if (val(id)) en[k] = val(id);
@@ -459,8 +482,26 @@ export async function saveDraft() {
     flash(e.status === 409 ? 'Bản nháp đã được sửa ở nơi khác — KHÔNG ghi đè. Nội dung của bạn được giữ trên máy này: chọn lại bản nháp để xem bản mới và khôi phục phần của bạn.' : e.message, false);
   }
 }
+let approveWarnUntil = 0, approveWarnId = '';
 export async function approveDraft() {
   if (!editing) return;
+  // Cảnh báo nếu bản nháp đang có bản sao lưu cục bộ chưa bấm Lưu (2-nhấn an toàn, vẫn để server báo 409 nếu xung đột revision).
+  let hasLocalBackup = false;
+  try {
+    const raw = localStorage.getItem(BACKUP + editing.id);
+    if (raw) {
+      const b = JSON.parse(raw);
+      if (b?.v && b.rev === editing.rev) hasLocalBackup = true;
+    }
+  } catch {}
+  const now = Date.now();
+  if (hasLocalBackup && !(approveWarnId === editing.id && now < approveWarnUntil)) {
+    approveWarnId = editing.id;
+    approveWarnUntil = now + 8000;
+    flash('Còn thay đổi cục bộ chưa bấm "Lưu draft" — hãy bấm Lưu trước, hoặc bấm "Duyệt" lại trong 8 giây nếu muốn duyệt bản cũ trên máy chủ.', false);
+    return;
+  }
+  approveWarnId = ''; approveWarnUntil = 0;
   try {
     // duyệt đúng bản đang xem; nơi khác vừa sửa => 409, không duyệt nhầm nội dung chưa xem
     const r = await req('POST', `/drafts/${editing.id}/approve`, {}, { ifMatch: editing.rev });

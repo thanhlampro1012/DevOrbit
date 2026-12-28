@@ -422,6 +422,7 @@
       button.addEventListener('click', function () {
         stop();
         var art = quick.querySelector('.preview-art'), cover = coverOf(card);
+        art.classList.remove('img-fail');
         art.replaceChildren();
         if (cover && !clip) {
           var preview = (cover.closest('picture') || cover).cloneNode(true);
@@ -740,6 +741,7 @@
       logStage.className = 'log-stage tone-' + tone;
       var name = li.getAttribute('data-name') || '', cover = li.getAttribute('data-cover') || '';
       if (sMedia) {
+        sMedia.classList.remove('img-fail');
         sMedia.textContent = '';
         if (cover) {
           var im = document.createElement('img'); im.src = cover; im.alt = ''; im.decoding = 'async'; im.width = 400; im.height = 225;

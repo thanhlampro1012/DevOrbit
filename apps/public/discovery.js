@@ -165,6 +165,7 @@
   function refreshCalendar() {
     document.dispatchEvent(new CustomEvent('devorbit-calendar', { detail:{ daily:state.daily, challenge:state.challenge } }));
   }
+  const events = new Set();
   if (grid) {
     document.addEventListener('devorbit-week', () => restoreDeck(true));
     restoreDeck();
@@ -183,30 +184,32 @@
       remember('studyos', 'labs');
       persist();
     });
-    const events = new Set();
     grid.addEventListener('click', () => metric('playground'), { once: true });
-    document.addEventListener('devorbit-lab', e => {
-      const match = /^(piewheel|happy-meal|studyos|orbit-lab|signal|daily)-(start|complete)$/.exec(e.detail);
-      if (!match) return;
-      if (match[1] === 'daily') {
-        if (match[2] === 'start') metric('daily-start');
-        return;
-      }
-      const slug = match[1] === 'orbit-lab' ? 'celestia-lab' : match[1];
-      const p = ids.get(slug);
-      if (p && isDemo(p.id)) remember(p.id, 'labs');
-      // Ghi nhớ lần thử gần nhất, nhưng chỉ đếm một lần cho mỗi hoạt động.
-      if (events.has(e.detail)) return;
-      events.add(e.detail);
-      metric('lab-' + e.detail);
-      if (!p || !isDemo(p.id) || match[2] !== 'complete' || !lib?.showModal) return;
-      const stage = one('#' + match[1] + ' .lab-stage');
-      if (!stage) return;
-      const follow = make('div', 'lab-save', w('Xem lại bài thử này', 'Revisit this demo'));
-      stage.append(follow);
-      addStar(follow, p);
-    });
   }
+  document.addEventListener('devorbit-lab', e => {
+    const match = /^(piewheel|happy-meal|studyos|orbit-lab|signal|daily|tryme)-(start|complete)$/.exec(e.detail);
+    if (!match) return;
+    if (match[1] === 'daily') {
+      if (match[2] === 'start') metric('daily-start');
+      return;
+    }
+    const slug = match[1] === 'orbit-lab' ? 'celestia-lab' : match[1];
+    const p = ids.get(slug);
+    if (p && isDemo(p.id)) remember(p.id, 'labs');
+    // Ghi nhớ lần thử gần nhất, nhưng chỉ đếm một lần cho mỗi hoạt động.
+    if (events.has(e.detail)) return;
+    events.add(e.detail);
+    metric('lab-' + e.detail);
+    if (!grid || !p || !isDemo(p.id) || match[2] !== 'complete' || !lib?.showModal) return;
+    const stage = one('#' + match[1] + ' .lab-stage');
+    if (!stage) return;
+    const follow = make('div', 'lab-save', w('Xem lại bài thử này', 'Revisit this demo'));
+    stage.append(follow);
+    addStar(follow, p);
+  });
+  document.addEventListener('tryme:event', e => {
+    if (e.detail?.name === 'tryme-download-click') metric('download_click');
+  });
   const notice = make('div', 'bookmark-note');
   notice.hidden = true;
   const noticeText = make('span', '');

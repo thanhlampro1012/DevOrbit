@@ -35,6 +35,12 @@
    1200,
    1600
   ],
+  "covers/dynamic-island-windows.jpg": [
+   160,
+   480,
+   640,
+   1024
+  ],
   "covers/eclipse-ascension.jpg": [
    160,
    480,
@@ -288,6 +294,14 @@
    480,
    960,
    1600
+  ],
+  "screens/dynamic-island-windows/01.jpg": [
+   480,
+   1024
+  ],
+  "screens/dynamic-island-windows/02.jpg": [
+   480,
+   1024
   ],
   "screens/eclipse-ascension/01.jpg": [
    480,
@@ -725,6 +739,7 @@
   "covers/celestia-lab.jpg": 900,
   "covers/desktop-pet.jpg": 900,
   "covers/draw-weld-cart-survival.jpg": 900,
+  "covers/dynamic-island-windows.jpg": 575,
   "covers/eclipse-ascension.jpg": 900,
   "covers/gravity-flip-heist.jpg": 900,
   "covers/happy-meal.jpg": 900,
@@ -762,6 +777,8 @@
   "screens/desktop-pet/05.jpg": 900,
   "screens/draw-weld-cart-survival/01.jpg": 900,
   "screens/draw-weld-cart-survival/02.jpg": 900,
+  "screens/dynamic-island-windows/01.jpg": 575,
+  "screens/dynamic-island-windows/02.jpg": 578,
   "screens/eclipse-ascension/01.jpg": 900,
   "screens/eclipse-ascension/02.jpg": 900,
   "screens/eclipse-ascension/03.jpg": 810,

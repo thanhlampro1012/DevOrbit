@@ -10,7 +10,16 @@ function cssSegments(src) {
   const out = []; let code = '', i = 0;
   while (i < src.length) {
     const c = src[i];
-    if (c === '/' && src[i + 1] === '*') { const e = src.indexOf('*/', i + 2); i = e < 0 ? src.length : e + 2; code += ' '; continue; }
+    if (c === '/' && src[i + 1] === '*') {
+      const e = src.indexOf('*/', i + 2);
+      const nextIdx = e < 0 ? src.length : e + 2;
+      const prevCh = code[code.length - 1] || '';
+      const nextCh = src[nextIdx] || '';
+      // Chỉ chèn khoảng trắng nếu 2 token chữ/số có thể dính nhau (không chèn vào .a/*c*/.b).
+      if (/[a-zA-Z0-9_%)]/.test(prevCh) && /[a-zA-Z0-9_-]/.test(nextCh)) code += ' ';
+      i = nextIdx;
+      continue;
+    }
     if (c === '"' || c === "'") {
       let j = i + 1;
       while (j < src.length && src[j] !== c) j += src[j] === '\\' ? 2 : 1;
@@ -28,37 +37,67 @@ export function minifyCss(src) {
     .replace(/\s*([{};])\s*/g, '$1') // quanh { } ; không bao giờ cần khoảng trắng
     .replace(/;}/g, '}')).join('').trim();
 }
-// Tách HTML quanh các thẻ thô (script/style/pre/code/textarea) để không đụng khoảng trắng nội dung bên trong.
-const RAW_HTML_RE = /<(script|style|pre|code|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi;
+// Tách HTML một lượt qua cả chú thích và thẻ thô (script/style/pre/code/textarea) để không bị chú thích chứa thẻ giả đánh lừa.
+const HTML_TOKEN_RE = /<!--[\s\S]*?-->|<(script|style|pre|code|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi;
 export function minifyHtml(src) {
   const s = String(src);
   const out = [];
   let last = 0, m;
-  RAW_HTML_RE.lastIndex = 0;
+  HTML_TOKEN_RE.lastIndex = 0;
   const cleanChunk = chunk => chunk
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/\r?\n[ \t]+/g, '\n')
+    .replace(/\r\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
     .replace(/\n{2,}/g, '\n');
-  while ((m = RAW_HTML_RE.exec(s)) !== null) {
+  while ((m = HTML_TOKEN_RE.exec(s)) !== null) {
     if (m.index > last) out.push(cleanChunk(s.slice(last, m.index)));
-    out.push(m[0]);
-    last = RAW_HTML_RE.lastIndex;
+    if (!m[0].startsWith('<!--')) out.push(m[0]);
+    last = HTML_TOKEN_RE.lastIndex;
   }
   if (last < s.length) out.push(cleanChunk(s.slice(last)));
   return out.join('').trim();
 }
-// Số dấu ` không bị escape trong dòng. Lẻ => dòng mở/đóng một template literal nhiều dòng.
-// Ước lượng thiên về an toàn: nếu đoán nhầm là "đang trong template" thì chỉ giữ nguyên thêm vài dòng, không làm hỏng mã.
-const backticks = l => (l.replace(/\\./g, '').match(/`/g) || []).length;
+// Quét dấu ` thực sự ở cấp mã JS (bỏ qua chuỗi '...', "...", chú thích //, /*...*/) để không bao giờ đảo sai trạng thái template literal.
+function scanTemplateToggle(line, inTpl) {
+  let state = inTpl ? 'tpl' : 'code';
+  let i = 0;
+  while (i < line.length) {
+    const c = line[i];
+    if (state === 'tpl') {
+      if (c === '\\') { i += 2; continue; }
+      if (c === '`') { state = 'code'; i++; continue; }
+      i++; continue;
+    }
+    if (state === 'sq' || state === 'dq') {
+      if (c === '\\') { i += 2; continue; }
+      if ((state === 'sq' && c === "'") || (state === 'dq' && c === '"')) state = 'code';
+      i++; continue;
+    }
+    if (state === 'blk') {
+      if (c === '*' && line[i + 1] === '/') { state = 'code'; i += 2; continue; }
+      i++; continue;
+    }
+    if (c === '/' && line[i + 1] === '/') break;
+    if (c === '/' && line[i + 1] === '*') { state = 'blk'; i += 2; continue; }
+    if (c === "'") { state = 'sq'; i++; continue; }
+    if (c === '"') { state = 'dq'; i++; continue; }
+    if (c === '`') { state = 'tpl'; i++; continue; }
+    i++;
+  }
+  return state === 'tpl';
+}
 export function minifyJs(src) {
   const out = []; let inTpl = false;
   for (const raw of String(src).split(/\r?\n/)) {
-    const odd = backticks(raw) % 2 === 1;
-    if (inTpl) { out.push(odd ? raw.replace(/\s+$/, '') : raw); if (odd) inTpl = false; continue; }
+    if (inTpl) {
+      const stillTpl = scanTemplateToggle(raw, true);
+      out.push(stillTpl ? raw : raw.replace(/\s+$/, ''));
+      inTpl = stillTpl;
+      continue;
+    }
     const l = raw.trim();
     if (!l || l.startsWith('//')) continue; // dòng chú thích: bỏ, không đếm ` trong chú thích
-    // Mở template: phần sau ` (kể cả khoảng trắng cuối dòng) là nội dung => chỉ bỏ thụt lề đầu dòng.
-    if (odd) { out.push(raw.trimStart()); inTpl = true; continue; }
+    const opensTpl = scanTemplateToggle(raw, false);
+    if (opensTpl) { out.push(raw.trimStart()); inTpl = true; continue; }
     out.push(l);
   }
   return out.join('\n') + '\n';
