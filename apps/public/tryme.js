@@ -781,14 +781,31 @@ for (const item of mountedNow) {
 try { item.unreg(); } catch {}
 }
 if (prevEntry) {
-for (const k of activeKernels) {
+for (const item of mountedNow) {
 try {
-const restored = k._attachNormalizedSdkPlugin(prevEntry.spec, { override: true });
-recordMountedKernel(prevEntry, k, restored);
+const restored = item.k._attachNormalizedSdkPlugin(prevEntry.spec, { override: true });
+recordMountedKernel(prevEntry, item.k, restored);
 } catch {}
 }
 }
 throw err;
+}
+if (prevEntry) {
+const replaced = new Set(activeKernels);
+for (const ref of [...prevEntry.mountedRefs]) {
+const k = typeof WeakRef === 'function' && ref instanceof WeakRef ? ref.deref() : ref;
+if (!k) {
+prevEntry.mountedRefs.delete(ref);
+continue;
+}
+if (!replaced.has(k)) {
+const oldUnreg = prevEntry.kernelUnregs.get(k);
+if (typeof oldUnreg === 'function') {
+try { oldUnreg(); } catch {}
+}
+prevEntry.mountedRefs.delete(ref);
+}
+}
 }
 globalPluginRegistry.set(normalized.id, entry);
 let removed = false;
@@ -1288,10 +1305,8 @@ liveKernelRefs.delete(kernelRef);
 kernelRef = null;
 }
 for (const [id, entry] of [...plugins.entries()]) {
-if (!entry.builtin) {
 plugins.delete(id);
 cleanupPluginEntry(entry);
-}
 }
 }
 const api = {
@@ -2079,6 +2094,8 @@ let spaceDownAt = 0;
 let sliceDragActive = false;
 let activeSubChoice = null;
 let suppressNextWheelClick = false;
+let suppressClickTimer = null;
+let selInspectTimer = null;
 let pendingSelectionText = '';
 let dragWinState = null;
 let wheelReturnFocusEl = null;
@@ -2110,7 +2127,7 @@ let lastPreset = '';
 let lastTheme = '';
 let lastCtaKey = '';
 let lastQuestKey = '';
-const copyTimers = new WeakMap();
+const copyTimers = new Map();
 const winEls = new Map(Array.from(qa('.tm-win'), el => [el.dataset.win, el]));
 const tbWinBtns = new Map(Array.from(qa('[data-focus-win]'), el => [el.dataset.focusWin, el]));
 const playBtnEl = q('[data-action="toggle-media"]');
@@ -2938,6 +2955,9 @@ if (st.wheel.open || !st.enabledApps['dynamic-island']) {
 hideSelectionPop();
 return;
 }
+if (document.activeElement && selPopEl.contains(document.activeElement) && pendingSelectionText) {
+return;
+}
 const start = notesInput.selectionStart || 0;
 const end = notesInput.selectionEnd || 0;
 const notesHasSel = end > start && (document.activeElement === notesInput || (e && e.target === notesInput));
@@ -3012,14 +3032,29 @@ const cy = rect.top + rect.height / 2;
 const dx = clientX - cx;
 const dy = clientY - cy;
 const dist = Math.hypot(dx, dy);
-if (st.wheel.subOpen && dist > rect.width * 0.45) {
+if (st.wheel.subOpen && !wheelSubEl.hidden && st.wheel.activeSlice >= 0) {
+const sr = wheelSubEl.getBoundingClientRect();
+const activeBtn = wheelSlicesEl.querySelector(`.tm-slice[data-slice-idx="${st.wheel.activeSlice}"]`);
+const br = activeBtn ? activeBtn.getBoundingClientRect() : null;
+const sx = br ? (br.left + br.width / 2) : cx;
+const sy = br ? (br.top + br.height / 2) : cy;
 const isTopSub = wheelSubEl.dataset.pos === 'top';
-if ((isTopSub && clientY < cy - 12) || (!isTopSub && clientY > cy + 12)) {
+const edgeY = isTopSub ? sr.bottom : sr.top;
+const spanY = edgeY - sy;
+const inYCorridor = isTopSub
+? (clientY <= sy + 24 && clientY >= sr.top - 14)
+: (clientY >= sy - 24 && clientY <= sr.bottom + 14);
+if (inYCorridor) {
+const t = Math.abs(spanY) > 1 ? Math.max(0, Math.min(1, (clientY - sy) / spanY)) : 1;
+const leftBound = (sx - 36) + ((sr.left - 18) - (sx - 36)) * t;
+const rightBound = (sx + 36) + ((sr.right + 18) - (sx + 36)) * t;
+if (clientX >= Math.min(leftBound, sr.left - 18) && clientX <= Math.max(rightBound, sr.right + 18)) {
 if (activeSubChoice) {
 activeSubChoice = null;
 syncSubChipHighlight();
 }
 return;
+}
 }
 }
 if (activeSubChoice) {
@@ -3148,13 +3183,15 @@ const chosenSub = activeSubChoice || hitTestSubChip(e.clientX, e.clientY);
 activeSubChoice = null;
 if (kernel.getState().wheel.open && chosenSub) {
 suppressNextWheelClick = true;
-setTimeout(() => { suppressNextWheelClick = false; }, 120);
+if (suppressClickTimer) clearTimeout(suppressClickTimer);
+suppressClickTimer = setTimeout(() => { suppressClickTimer = null; suppressNextWheelClick = false; }, 120);
 piePlugin.commit(chosenSub.sliceId, chosenSub.subIdx);
 }
 }
 clearDragState();
 if (e.target && e.target.closest && e.target.closest('[data-win="notes"] .tm-win-body, [data-win="code"] .tm-win-body')) {
-setTimeout(() => inspectTextSelection(e), 0);
+if (selInspectTimer) clearTimeout(selInspectTimer);
+selInspectTimer = setTimeout(() => { selInspectTimer = null; inspectTextSelection(e); }, 0);
 }
 };
 const onPointerCancel = () => {
@@ -3567,6 +3604,11 @@ if (io) io.disconnect();
 document.removeEventListener('visibilitychange', onVisChange);
 document.removeEventListener('selectionchange', onSelectionChange);
 if (subHoverTimer) clearTimeout(subHoverTimer);
+if (suppressClickTimer) clearTimeout(suppressClickTimer);
+if (selInspectTimer) clearTimeout(selInspectTimer);
+for (const tid of copyTimers.values()) clearTimeout(tid);
+copyTimers.clear();
+atlasImg.onload = null;
 clearDragState();
 unsubState();
 desktopEl.removeEventListener('contextmenu', onContextMenu);

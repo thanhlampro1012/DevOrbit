@@ -121,7 +121,8 @@ export function createApp(config, { dbFile, seed = true, adapter, linkChecker, m
   }
   function publicHtmlHeaders() {
     return {
-      'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': publicCsp(mediaHosts(), connectOrigins(), { speculation: usesPrefetch(config.publicBaseUrl) }),
+      'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache',
+      'Content-Security-Policy': publicCsp(mediaHosts(), connectOrigins(), { speculation: usesPrefetch(config.publicBaseUrl) }),
       'Referrer-Policy': 'strict-origin-when-cross-origin', ...SEC
     };
   }

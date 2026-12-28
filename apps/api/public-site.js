@@ -94,10 +94,11 @@ const T = {
     osDetected: os => `Khuyến nghị cho ${os}`, lbZoom: 'Bấm vào ảnh để phóng to 1:1', lbStrip: 'Chọn ảnh nhanh',
     winCmpTitle: 'So sánh nhanh ứng dụng Windows', winCmpLead: 'Tất cả dữ liệu dưới đây đọc trực tiếp từ bản phát hành đã duyệt — không có số đo ước đoán.',
     winCmpApp: 'Ứng dụng', winCmpTech: 'Công nghệ', winCmpTry: 'Dùng thử trước', winCmpDl: 'Bản tải hiện có', winCmpSign: 'Ký số',
-    winCmpYesTry: 'TRYME giả lập', winCmpPageSample: 'Ví dụ trên trang', winCmpSourceOnly: 'Mã nguồn (chưa đóng gói)', winCmpUnsigned: 'Chưa ký EV (có SHA-256)',
+    winCmpYesTry: 'TRYME giả lập', winCmpPageSample: 'Ví dụ trên trang', winCmpSourceOnly: 'Mã nguồn (chưa đóng gói)', winCmpUnsigned: 'Chưa ký EV (có SHA-256)', winCmpUnsignedNoSha: 'Chưa ký EV (chưa kèm SHA-256)',
     verifyGuideSum: 'Hướng dẫn 2 bước: xác minh nguồn phát hành & mã SHA-256',
     verifyStep1: 'Kiểm tra đường dẫn tải đúng từ trang GitHub Releases chính chủ và đối chiếu đúng phiên bản, dung lượng trước khi mở tệp.',
     verifyStep2: 'Mở PowerShell tại thư mục chứa tệp vừa tải và chạy lệnh kiểm mã băm bên dưới để so khớp 100% chuỗi SHA-256 ở bảng trên. Nếu sai lệch hoặc chưa xác minh được tệp, hãy dừng lại.',
+    verifyStep2NoSha: 'Bản tải này chưa đính kèm mã SHA-256 trên bảng; chỉ mở khi đã tự xác minh đúng nguồn phát hành chính chủ, nếu không hãy dừng lại.',
     verifyCmdLabel: 'Lệnh PowerShell kiểm SHA-256', copyPsSha: 'Chép lệnh PowerShell', copiedPsSha: 'Đã chép lệnh'
   },
   en: {
@@ -158,10 +159,11 @@ const T = {
     osDetected: os => `Recommended for ${os}`, lbZoom: 'Click image to toggle 1:1 zoom', lbStrip: 'Quick image strip',
     winCmpTitle: 'Quick Windows app comparison', winCmpLead: 'Every cell below is rendered directly from approved release records — no estimated benchmarks.',
     winCmpApp: 'App', winCmpTech: 'Tech stack', winCmpTry: 'Try first', winCmpDl: 'Available build', winCmpSign: 'Code signing',
-    winCmpYesTry: 'TRYME sandbox', winCmpPageSample: 'On-page preview', winCmpSourceOnly: 'Source only (no installer)', winCmpUnsigned: 'Unsigned indie (SHA-256)',
+    winCmpYesTry: 'TRYME sandbox', winCmpPageSample: 'On-page preview', winCmpSourceOnly: 'Source only (no installer)', winCmpUnsigned: 'Unsigned indie (SHA-256)', winCmpUnsignedNoSha: 'Unsigned indie (no SHA-256)',
     verifyGuideSum: '2-step guide: verify release publisher & SHA-256 checksum',
     verifyStep1: 'Confirm the download comes from the official GitHub Releases page and matches the listed version and file size before opening it.',
     verifyStep2: 'Open PowerShell in the download folder and run the command below to match the SHA-256 hash in the table above character-for-character. Stop if you cannot verify the file.',
+    verifyStep2NoSha: 'This build does not list a SHA-256 checksum yet; verify the official release publisher carefully and stop if you cannot verify the file.',
     verifyCmdLabel: 'PowerShell SHA-256 check command', copyPsSha: 'Copy PowerShell command', copiedPsSha: 'Command copied'
   }
 };
@@ -471,7 +473,7 @@ function latestLogDate(p) {
 function badge(text, cls = '') { return `<span class="badge ${cls}">${h(text)}</span>`; }
 // Phân nhóm theo slug để cả hai ngôn ngữ luôn lọc giống nhau.
 const NEEDS = {
-  work: ['Làm việc hiệu quả', 'Productivity', ['piewheel', 'remote-intern-finder', 'desktop-pet', 'sense']],
+  work: ['Làm việc hiệu quả', 'Productivity', ['piewheel', 'dynamic-island-windows', 'remote-intern-finder', 'desktop-pet', 'sense']],
   create: ['Sáng tạo nội dung', 'Create content', ['voice-studio', 'motion-control-studio']],
   learn: ['Học tập', 'Learning', ['studyos', 'linh-lam-english', 'celestia-lab']],
   plan: ['Quản lý đời sống', 'Daily life', ['make-tour-plan', 'money-management', 'happy-meal', 'our-little-universe']],
@@ -602,15 +604,16 @@ function windowsCompareBlock(inCat, downloadsMap, base, lang) {
   const t = T[L(lang)];
   const rows = inCat.map(p => {
     const dls = sortDownloads(downloadsMap[p.slug] || []);
-    const winDl = dls.find(d => d.os === 'windows') || dls[0];
+    const winDl = dls.find(d => d.os === 'windows');
+    const anyDl = winDl || dls[0];
     const preset = Object.hasOwn(TRYME_PRESET, p.slug) ? TRYME_PRESET[p.slug] : '';
     const tryCell = preset
       ? `<a class="win-cmp-try" href="${h(link(base, lang, '/try/') + '?app=' + preset)}">${h(t.winCmpYesTry)} →</a>`
       : `<a href="${h(link(base, lang, pPath(p.slug)) + '#sample')}">${h(t.winCmpPageSample)}</a>`;
-    const dlCell = winDl
-      ? `<span>v${h(String(winDl.version || '').replace(/^v/i, ''))}${winDl.size ? ' · ' + h(fmtSize(winDl.size)) : ''}</span>`
+    const dlCell = anyDl
+      ? `<span>v${h(String(anyDl.version || '').replace(/^v/i, ''))}${anyDl.size ? ' · ' + h(fmtSize(anyDl.size)) : ''}</span>`
       : `<small>${h(t.winCmpSourceOnly)}</small>`;
-    const signCell = winDl ? h(t.winCmpUnsigned) : '—';
+    const signCell = winDl ? h(winDl.sha256 ? t.winCmpUnsigned : t.winCmpUnsignedNoSha) : '—';
     const techCell = (p.stack || []).slice(0, 3).map(h).join(' · ') || '—';
     return `<tr>
       <th scope="row"><a href="${h(link(base, lang, pPath(p.slug)))}">${h(p.name)}</a></th>
@@ -840,13 +843,14 @@ function downloadsBlock(downloads, t, verNotice = '') {
     <td class="dl-cell" data-label="${t.dl}"><div class="td-val">${d.label ? `<strong>${h(d.label)}</strong>` : ''}<a class="btn" data-ev="download_click" href="${h(d.url)}" rel="noopener noreferrer" aria-label="${h([t.dl, d.label, OS_LABEL[d.os] || d.os, d.arch].filter(Boolean).join(' · '))}">${t.dl}</a>${d.viaGithubReleases ? `<small class="dl-via">${t.viaGh}</small>` : ''}</div></td>
     <td data-label="SHA-256">${d.sha256 ? `<div class="sha-cell"><code class="sha">${h(d.sha256)}</code> <button type="button" class="copy-sha" data-sha="${h(d.sha256)}" data-done="${t.copiedSha}" data-sel="${t.selectedSha}" hidden>${ICON_COPY}<span aria-live="polite">${t.copySha}</span></button><br><small>${t.shaNote}</small></div>` : `<small>${t.notProvided}</small>`}</td></tr>`;
   }).join('');
-  const winWithSha = sorted.find(d => d.os === 'windows' && d.sha256) || sorted.find(d => d.os === 'windows');
+  const winWithSha = sorted.find(d => d.os === 'windows' && d.sha256);
+  const anyWin = winWithSha || sorted.find(d => d.os === 'windows');
   const rawWinFile = winWithSha ? String(winWithSha.url || '').split('#')[0].split('?')[0].split('/').pop() || 'setup.exe' : '';
   let winFile = rawWinFile;
   try { winFile = decodeURIComponent(rawWinFile); } catch {}
   const psEsc = winFile.replace(/'/g, "''");
-  const psCmd = winFile ? `Get-FileHash -LiteralPath '.\\${psEsc}' -Algorithm SHA256` : '';
-  const verifyGuide = winWithSha ? `<details class="verify-guide"><summary>${h(t.verifyGuideSum)}</summary><ol><li>${h(t.verifyStep1)}</li><li>${h(t.verifyStep2)}</li></ol>${psCmd ? `<div class="ps-verify-row"><code class="ps-cmd" aria-label="${h(t.verifyCmdLabel)}">${h(psCmd)}</code><button type="button" class="copy-ps-sha" data-cmd="${h(psCmd)}" data-done="${h(t.copiedPsSha)}" data-sel="${h(t.selectedSha)}" hidden>${ICON_COPY}<span aria-live="polite">${h(t.copyPsSha)}</span></button></div>` : ''}</details>` : '';
+  const psCmd = winWithSha && winFile ? `Get-FileHash -LiteralPath '.\\${psEsc}' -Algorithm SHA256` : '';
+  const verifyGuide = anyWin ? `<details class="verify-guide"><summary>${h(t.verifyGuideSum)}</summary><ol><li>${h(t.verifyStep1)}</li><li>${h(winWithSha ? t.verifyStep2 : t.verifyStep2NoSha)}</li></ol>${psCmd ? `<div class="ps-verify-row"><code class="ps-cmd" aria-label="${h(t.verifyCmdLabel)}">${h(psCmd)}</code><button type="button" class="copy-ps-sha" data-cmd="${h(psCmd)}" data-done="${h(t.copiedPsSha)}" data-sel="${h(t.selectedSha)}" hidden>${ICON_COPY}<span aria-live="polite">${h(t.copyPsSha)}</span></button></div>` : ''}</details>` : '';
   return `<section id="tai" aria-labelledby="tai-h"><h2 id="tai-h">${t.downloads}</h2>
     ${verNotice}
     ${consoleHtml}

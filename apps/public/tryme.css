@@ -788,6 +788,11 @@
   right: auto;
 }
 
+.tm-pet-room {
+  max-height: calc(100% - 76px);
+  overflow-y: auto;
+}
+
 .tm-snap-head,
 .tm-room-head {
   display: flex;
@@ -1689,6 +1694,10 @@
   .tm-pet-dock[data-edge="left"],
   .tm-pet-dock[data-edge="right"] {
     transform: none;
+  }
+
+  .tm-desktop {
+    contain: none;
   }
 
   .tm-wheel-layer {
