@@ -107,8 +107,9 @@ Ghi chú: lịch sử commit của repo 09, 10 và 12 có email Gmail cá nhân 
 
 ## 10. Sản phẩm khác (rà soát ngày 2026-12-22)
 
-- [ ] **Dynamic Island:** chụp 2–3 ảnh app đang chạy (thu gọn, mở rộng, cài đặt) rồi gửi Claude để soạn trang. Ảnh trong repo là giao diện cũ của tác giả gốc.
-- [ ] **Dynamic Island:** quyết định có gộp tag v1.10.0 vào `main` không. `main` đang sau tag này 4 commit.
+- [x] **Dynamic Island:** ảnh app mới đã chụp và đưa lên trang ngày 28/12/2026 (v1.11.0).
+- [x] **Dynamic Island:** `main` đi theo nhánh Trung tâm Thông báo và phát hành v1.11.0, không gộp v1.10.0.
+- [ ] **TRYME:** quyết định giữ, vẽ lại hay bỏ viên thuốc Dynamic Island trong bản mô phỏng. App thật không còn giao diện này.
 - [ ] **PieWheel:** quyết định có phát hành bản mới không. Có 6 commit sau v2.9.2 chưa có trong bản tải.
 - [ ] **InkAlive và Tiệm Ăn Đêm Hẻm Nhỏ:** hai repo public chưa có tệp LICENSE. Hãy chọn giấy phép nếu muốn người khác dùng lại mã.
 - [ ] Trong `D:\GITHUB\Celestia_Lab` và `D:\GITHUB\awesome-remote-job`, chạy `git pull` để lấy bản sửa. Thư mục thứ hai có 13 tệp bạn đang sửa dở, hãy commit hoặc stash trước.
