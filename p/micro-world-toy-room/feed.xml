@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Micro-World: Toy Room · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/micro-world-toy-room/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/micro-world-toy-room/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Micro-World: Toy Room</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/micro-world-toy-room/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/micro-world-toy-room/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game co-op sinh tồn tí hon trên Roblox (1–4 người): bị thu nhỏ còn 2cm, đu kẹp giấy, nhảy bàn phím, dụ Mèo Boss và gom linh kiện bật Máy Phóng To. — Hoàn thiện 12 Master Prompt (Pha 0–5) và 5 vòng kiểm thử: map 1 nguồn, AI Mèo nghe tiếng ồn, HUD điện thoại, an toàn DataStore và biên nhận Robux.</description>
+  </item>
+</channel>
+</rss>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Draw &amp; Weld Cart Survival · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/draw-weld-cart-survival/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/draw-weld-cart-survival/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v2.7</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/draw-weld-cart-survival/2026-12-19/2.7/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>2D-to-3D physics cart builder &amp; 1,000M survival track on Roblox (Update 3.1 Global EN/VI): 9 building brushes, 5 biomes, Speedrun Ghost, Air Combo and Overdrive mode. — Update 2.7: completed 2D→3D builder, 6-stage build pipeline, Speedrun Ghost, global leaderboards and hero cover art.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/draw-weld-cart-survival/2026-12-19/3.0/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>2D-to-3D physics cart builder &amp; 1,000M survival track on Roblox (Update 3.1 Global EN/VI): 9 building brushes, 5 biomes, Speedrun Ghost, Air Combo and Overdrive mode. — Update 3.0 Front-Page Edition: 5-biome 3D scenery, DSP engine audio/BGM, 3D cart details, Overdrive x1.6, Air Combo, SpringBlock, Room Sprint, Champion Vote, Garage Slot 4 &amp; 1:1 Game Icon.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v3.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/draw-weld-cart-survival/2026-12-19/3.1/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>2D-to-3D physics cart builder &amp; 1,000M survival track on Roblox (Update 3.1 Global EN/VI): 9 building brushes, 5 biomes, Speedrun Ghost, Air Combo and Overdrive mode. — Update 3.1 Global Edition: automatic EN/VI language detection, live VI ↔ EN toggle, bilingual 3D signage and mobile touch optimization.</description>
+  </item>
+</channel>
+</rss>

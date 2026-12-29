@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Money Management · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/money-management/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/money-management/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Money Management v1.7.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/money-management/2026-11-29/1.7.1/0</guid>
+    <category>Web</category>
+    <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ thu chi cá nhân bằng tiếng Việt: nhiều ví, ngân sách, khoản định kỳ, mục tiêu tiết kiệm, xuất Excel. — Tự lưu và khôi phục sổ theo từng tài khoản Google; mở lại các màn hình sổ khi offline.</description>
+  </item>
+  <item>
+    <title>Money Management v1.3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/money-management/2026-11-27/1.3.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ thu chi cá nhân bằng tiếng Việt: nhiều ví, ngân sách, khoản định kỳ, mục tiêu tiết kiệm, xuất Excel. — Biểu tượng app cho điện thoại, dùng offline, sao lưu tự động.</description>
+  </item>
+  <item>
+    <title>Money Management v1.4.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/money-management/2026-11-27/1.4.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ thu chi cá nhân bằng tiếng Việt: nhiều ví, ngân sách, khoản định kỳ, mục tiêu tiết kiệm, xuất Excel. — Kho dữ liệu mã hóa trên máy (tùy chọn) và sao lưu lên GitHub Gist.</description>
+  </item>
+  <item>
+    <title>Money Management v1.5.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/money-management/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/money-management/2026-11-27/1.5.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Sổ thu chi cá nhân bằng tiếng Việt: nhiều ví, ngân sách, khoản định kỳ, mục tiêu tiết kiệm, xuất Excel. — Tùy chọn đăng nhập Firebase và đồng bộ sổ đã mã hóa giữa các thiết bị.</description>
+  </item>
+</channel>
+</rss>

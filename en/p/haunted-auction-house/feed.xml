@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Haunted Auction House · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/haunted-auction-house/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/haunted-auction-house/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Haunted Auction House</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/haunted-auction-house/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/haunted-auction-house/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A haunted storage-auction Roblox game (1–8 players, 3 bots): peek with a UV lantern and bid by day, seal cursed relics by night to triple their income. — Phases A–C complete: 24 relics, mutations, 8 galleries, 3D models and bots, persistence, TradeJournal and release tooling.</description>
+  </item>
+  <item>
+    <title>Haunted Auction House</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/haunted-auction-house/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/haunted-auction-house/2026-12-21//0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A haunted storage-auction Roblox game (1–8 players, 3 bots): peek with a UV lantern and bid by day, seal cursed relics by night to triple their income. — Initial release: UV peek, auction and haunted night loop.</description>
+  </item>
+</channel>
+</rss>

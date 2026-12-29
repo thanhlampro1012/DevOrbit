@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Dynamic Island Windows · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/dynamic-island-windows/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/dynamic-island-windows/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Dynamic Island Windows v1.11.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/dynamic-island-windows/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/dynamic-island-windows/2026-12-29/1.11.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Tue, 29 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Liquid Glass notification center, Kensaku document search, and quick notes — 100% Native Rust for Windows 10/11. — Chats from facebook.com now show the Messenger name and icon. Clicking one prefers the window that has Messenger or Facebook open.</description>
+  </item>
+  <item>
+    <title>Dynamic Island Windows v1.11.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/dynamic-island-windows/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/dynamic-island-windows/2026-12-28/1.11.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Liquid Glass notification center, Kensaku document search, and quick notes — 100% Native Rust for Windows 10/11. — Now fully a notification center: music pill removed, +N list grouped by app, darker glass, original icon for every app, faster delivery, and quick reply that never types to the wrong person. Adds Settings, a 50-item History and Do Not Disturb.</description>
+  </item>
+  <item>
+    <title>Dynamic Island Windows v1.10.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/dynamic-island-windows/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/dynamic-island-windows/2026-12-12/1.10.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Liquid Glass notification center, Kensaku document search, and quick notes — 100% Native Rust for Windows 10/11. — Hover search results for 350 ms to preview excerpts or paths; rank exact filename hits with recent session frequency; smoother list animation and 8-second index count check.</description>
+  </item>
+  <item>
+    <title>Dynamic Island Windows v1.8.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/dynamic-island-windows/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/dynamic-island-windows/2026-12-12/1.8.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Liquid Glass notification center, Kensaku document search, and quick notes — 100% Native Rust for Windows 10/11. — Keeps the Kensaku session warm for faster search and adds direct file drag-and-drop from results.</description>
+  </item>
+  <item>
+    <title>Dynamic Island Windows v1.9.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/dynamic-island-windows/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/dynamic-island-windows/2026-12-12/1.9.0/0</guid>
+    <category>Windows</category>
+    <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Liquid Glass notification center, Kensaku document search, and quick notes — 100% Native Rust for Windows 10/11. — In-app Kensaku first-run guide, plus pin and preview actions for document results.</description>
+  </item>
+</channel>
+</rss>

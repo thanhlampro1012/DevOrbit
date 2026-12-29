@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Voice Studio · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Voice Studio v0.10.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/voice-studio/2026-12-23/0.10.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Change your voice while you talk, sing karaoke, or turn a recording into another voice. Windows 11, free, no internet needed. — Nine faces with moving mouths, whole-file conversion, number-key sounds and singing with a note trail. In the source code, not yet in the 0.9.8-rc.3 download.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.9.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/voice-studio/2026-12-18/0.9.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Change your voice while you talk, sing karaoke, or turn a recording into another voice. Windows 11, free, no internet needed. — First build with live voice changing, karaoke with LRC lyrics and pitch correction. A 60-minute run had no dropouts.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.9.5-rc.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/voice-studio/2026-12-18/0.9.5-rc.2/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Change your voice while you talk, sing karaoke, or turn a recording into another voice. Windows 11, free, no internet needed. — Less hiss, no clipping on loud speech, switch output devices without restarting, in Vietnamese and English.</description>
+  </item>
+  <item>
+    <title>Voice Studio v0.9.8-rc.3</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/voice-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/voice-studio/2026-12-18/0.9.8-rc.3/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Change your voice while you talk, sing karaoke, or turn a recording into another voice. Windows 11, free, no internet needed. — Voices sound more natural when pitch changes, the try-out line replays when you switch voices, with a practice tune with lyrics and a tray icon.</description>
+  </item>
+</channel>
+</rss>

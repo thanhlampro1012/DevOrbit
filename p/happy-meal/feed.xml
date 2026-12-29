@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Happy Meal · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/happy-meal/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/happy-meal/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Happy Meal</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/happy-meal/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/happy-meal/2026-11-27//0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 27 Nov 2026 00:00:00 GMT</pubDate>
+    <description>Hôm nay ăn gì ở Sài Gòn? 184 địa điểm, lọc theo món và ngân sách sinh viên, vòng quay chọn món, lịch hẹn. — Đồng bộ qua tài khoản Google, giữ thay đổi khi offline; thêm ảnh quán lưu trên máy; so sánh tối đa 3 quán và lên lịch từ bảng so sánh.</description>
+  </item>
+</channel>
+</rss>

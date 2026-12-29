@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Eclipse Ascension · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Eclipse Ascension v0.3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-23/0.3.0/0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Sảnh có cung mười lăm giờ, chặn đòn rồi ném trả, ba người đổi giữa trận, leo tháp, phòng tập từng đòn và giao diện trận đấu viết lại. Có trong mã nguồn, chưa có trong bản tải 0.2.0-preview.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.2.0-preview</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-20/0.2.0-preview/0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Tám nhân vật, mười lăm đối thủ ở bảy đấu trường, tiếng động thu thật, vùng đòn hiện dần trên sàn và chỉnh âm lượng ngay trong trận.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-17//0</guid>
+    <category>Game</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Thêm vũ khí Song Nhận và 12 kỹ năng cho ba trận boss.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.1.1-preview</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-17/0.1.1-preview/0</guid>
+    <category>Game</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Bản thử đầu tiên cho Windows: giải nén là chơi, không cần cài Godot.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-16//0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Nâng cấp đấu trường Đài Tàn Nhật, tạo hình Kỵ Sĩ và hiệu ứng giao chiến.</description>
+  </item>
+  <item>
+    <title>Eclipse Ascension v0.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/eclipse-ascension/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/eclipse-ascension/2026-12-14/0.1.0/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Mặt trời đã đứng yên rất lâu. Đánh mười lăm kẻ giữ mười lăm giờ của một ngày, cho tới khi trời được tối. — Prototype đầu: đấu trường tròn 3D góc nhìn thứ ba, Kỵ Sĩ Sa Ngã hai pha, kiếm, né, phản đòn, Dư Ảnh, chế độ tập luyện và trợ lực, HUD tiếng Việt.</description>
+  </item>
+</channel>
+</rss>

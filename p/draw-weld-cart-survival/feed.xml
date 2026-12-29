@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Draw &amp; Weld Cart Survival · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/draw-weld-cart-survival/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/draw-weld-cart-survival/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v2.7</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/draw-weld-cart-survival/2026-12-19/2.7/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game tự vẽ &amp; đóng xe vật lý 2D→3D trên Roblox (Update 3.1 Global EN/VI): 9 cọ chế tạo, vượt thung lũng 5 quần xã 1.000M, đua bóng ma Speedrun, Air Combo và chế độ Overdrive. — Hoàn thiện bảng vẽ 2D→3D, pipeline build 6 chặng, Xe Bóng Ma Speedrun, Bảng Vàng toàn cầu và ảnh bìa chính.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v3.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/draw-weld-cart-survival/2026-12-19/3.0/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game tự vẽ &amp; đóng xe vật lý 2D→3D trên Roblox (Update 3.1 Global EN/VI): 9 cọ chế tạo, vượt thung lũng 5 quần xã 1.000M, đua bóng ma Speedrun, Air Combo và chế độ Overdrive. — Update 3.0 Front-Page Edition: cảnh quan 3D 5 quần xã 1.000M, âm thanh động cơ DSP/BGM, chi tiết 3D khung/mâm bánh/lò xo, Overdrive x1.6, Air Combo, Room Sprint, bình chọn Top Xe, Gara 4 khe và Game Icon 1:1.</description>
+  </item>
+  <item>
+    <title>Draw &amp; Weld Cart Survival v3.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/draw-weld-cart-survival/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/draw-weld-cart-survival/2026-12-19/3.1/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game tự vẽ &amp; đóng xe vật lý 2D→3D trên Roblox (Update 3.1 Global EN/VI): 9 cọ chế tạo, vượt thung lũng 5 quần xã 1.000M, đua bóng ma Speedrun, Air Combo và chế độ Overdrive. — Update 3.1 Global Edition: tự nhận diện ngôn ngữ EN/VI, nút đổi VI ↔ EN tức thì, biển 3D song ngữ và tối ưu nút cảm ứng trên điện thoại.</description>
+  </item>
+</channel>
+</rss>

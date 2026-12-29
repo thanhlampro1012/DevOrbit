@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Remote &amp; Intern Finder · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Remote &amp; Intern Finder</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/remote-intern-finder/2026-12-23//0</guid>
+    <category>Web</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Trang rao vặt việc từ xa và thực tập IT, tin mới mỗi sáng. Tin nào cũng nói rõ: ở Việt Nam có làm được không. — Đổi sang giao diện báo rao vặt, lọc bằng một câu, chia mục theo việc làm được từ Việt Nam và Sổ dán thay cho bảng theo dõi cũ.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder v1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/remote-intern-finder/2026-12-18/1.0/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Trang rao vặt việc từ xa và thực tập IT, tin mới mỗi sáng. Tin nào cũng nói rõ: ở Việt Nam có làm được không. — Thêm đăng nhập tuỳ chọn để đồng bộ giữa các máy, bản tin gửi qua email và cài lên màn hình chính.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder v1.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/remote-intern-finder/2026-12-18/1.1/0</guid>
+    <category>Web</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Trang rao vặt việc từ xa và thực tập IT, tin mới mỗi sáng. Tin nào cũng nói rõ: ở Việt Nam có làm được không. — Thêm nguồn tin thực tập ở Việt Nam, dấu nhận biết tin đáng ngờ và lưu bộ lọc hay dùng.</description>
+  </item>
+  <item>
+    <title>Remote &amp; Intern Finder</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/remote-intern-finder/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/remote-intern-finder/2026-12-17//0</guid>
+    <category>Web</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Trang rao vặt việc từ xa và thực tập IT, tin mới mỗi sáng. Tin nào cũng nói rõ: ở Việt Nam có làm được không. — Bản đầu: danh sách tin tuyển, bảng theo dõi đơn đã nộp và sao lưu ra tệp. Tin được cập nhật mỗi ngày.</description>
+  </item>
+</channel>
+</rss>

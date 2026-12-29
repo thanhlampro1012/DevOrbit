@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Sneaky Classroom Chaos · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/sneaky-classroom-chaos/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/sneaky-classroom-chaos/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Sneaky Classroom Chaos v2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/sneaky-classroom-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/sneaky-classroom-chaos/2026-12-19/2.0/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game party Roblox hài hước 8–16 người (chơi 1 mình cùng bot): quậy phá sau lưng Giám Thị, hất tang vật sang bàn bên và bay Ragdoll ra hành lang ném phấn giải vây. — v2.0 Production-Hardened: hoàn tất 12 Master Prompt (Pha 0–5), cảnh báo 0,60s, Ragdoll ra hành lang, luân phiên Giám Thị, rate limit cửa sổ trượt và DataStore UpdateAsync.</description>
+  </item>
+</channel>
+</rss>

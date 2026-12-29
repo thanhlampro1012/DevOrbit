@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Tiệm Ăn Đêm Hẻm Nhỏ · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/tiem-an-dem-hem-nho/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/tiem-an-dem-hem-nho/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Tiệm Ăn Đêm Hẻm Nhỏ</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/tiem-an-dem-hem-nho/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/tiem-an-dem-hem-nho/2026-12-23//0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>You run a late-night eatery in an alley. Regulars drop by, you cook noodles, grill skewers, pour drinks, then pull up a chair and listen. — The shop now has a roller shutter, a sign and patterned tiles. Eight regulars whose stories remember your answers, a nightly diary, four stations and an easygoing mode.</description>
+  </item>
+  <item>
+    <title>Tiệm Ăn Đêm Hẻm Nhỏ</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/tiem-an-dem-hem-nho/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/tiem-an-dem-hem-nho/2026-12-20//0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>You run a late-night eatery in an alley. Regulars drop by, you cook noodles, grill skewers, pour drinks, then pull up a chair and listen. — Gameplay upgrades, better 3D materials, visible hands in first person and tuning for more devices.</description>
+  </item>
+  <item>
+    <title>Tiệm Ăn Đêm Hẻm Nhỏ v1.4</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/tiem-an-dem-hem-nho/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/tiem-an-dem-hem-nho/2026-12-20/1.4/0</guid>
+    <category>Game</category>
+    <pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+    <description>You run a late-night eatery in an alley. Regulars drop by, you cook noodles, grill skewers, pour drinks, then pull up a chair and listen. — Adds English, night events and an endless mode.</description>
+  </item>
+</channel>
+</rss>

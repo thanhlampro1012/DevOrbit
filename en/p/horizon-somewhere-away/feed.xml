@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>HORIZON: Somewhere Away · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/horizon-somewhere-away/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/horizon-somewhere-away/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>HORIZON: Somewhere Away v0.1.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/horizon-somewhere-away/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/horizon-somewhere-away/2026-12-16/0.1.0/0</guid>
+    <category>Game</category>
+    <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A 3D train ride along Central Vietnam&#39;s coast with a study desk by the window: watch the rain and the sea, and get work done. — First technical test: the Cloud Bay line with stations and signals, driver assist, three camera views, rain, synthesized audio, study schedule, to-do list, notes and two languages.</description>
+  </item>
+</channel>
+</rss>

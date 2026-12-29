@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Micro-World: Toy Room · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/micro-world-toy-room/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/micro-world-toy-room/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Micro-World: Toy Room</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/micro-world-toy-room/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/micro-world-toy-room/2026-12-22//0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>A tiny co-op survival Roblox game (1–4 players): shrunk to 2 cm, grapple paperclips, bounce on keyboards, lure the Cat Boss and rebuild the Enlarger. — Completed 12 Master Prompts (Phases 0–5) and 5 test loops: single-source map, noise-based Cat AI, phone HUD, DataStore safety and Robux receipts.</description>
+  </item>
+</channel>
+</rss>

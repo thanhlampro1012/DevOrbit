@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Ragdoll Delivery Chaos · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/ragdoll-delivery-chaos/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/ragdoll-delivery-chaos/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Ragdoll Delivery Chaos v1.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/ragdoll-delivery-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/ragdoll-delivery-chaos/2026-12-19/1.2/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game khiêng hàng vật lý co-op hài hước trên Roblox (Update 1.3, song ngữ EN/VI): móc dây lò xo kéo 5 loại kiện hàng vượt đèo 500M, 5 biến thể thời tiết, quăng dây cứu bạn và đồ họa 3 cấp. — Nâng cấp Phản Lực Cứu [Q], bảo vệ Cầu Kính Vỡ/Ragdoll, UpdateAsync an toàn, cảnh quan núi 3D, Mobile HUD và GitHub Actions CI.</description>
+  </item>
+  <item>
+    <title>Ragdoll Delivery Chaos v1.3</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/ragdoll-delivery-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/ragdoll-delivery-chaos/2026-12-19/1.3/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game khiêng hàng vật lý co-op hài hước trên Roblox (Update 1.3, song ngữ EN/VI): móc dây lò xo kéo 5 loại kiện hàng vượt đèo 500M, 5 biến thể thời tiết, quăng dây cứu bạn và đồ họa 3 cấp. — Update 1.3: đồ họa 3 cấp bậc (Thấp/Vừa/Cao Cinematic), 5 Biến Thể Chuyến Hàng (Mưa Thiên Thạch, Trọng Lực Mặt Trăng...), 6 Vệt Chạy 3D, Bùa May Mắn +15%, nhạc nền BGM 3 chế độ và checklist phát hành LIVE.</description>
+  </item>
+  <item>
+    <title>Ragdoll Delivery Chaos v1.3 Global</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/ragdoll-delivery-chaos/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/ragdoll-delivery-chaos/2026-12-19/1.3%20Global/0</guid>
+    <category>Game</category>
+    <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Game khiêng hàng vật lý co-op hài hước trên Roblox (Update 1.3, song ngữ EN/VI): móc dây lò xo kéo 5 loại kiện hàng vượt đèo 500M, 5 biến thể thời tiết, quăng dây cứu bạn và đồ họa 3 cấp. — Bản quốc tế: mặc định tiếng Anh, tự nhận diện tiếng Việt (vi-vn), nút EN / VI đổi nóng HUD và thông báo server, biển 3D và bảng xếp hạng song ngữ.</description>
+  </item>
+</channel>
+</rss>

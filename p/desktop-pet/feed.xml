@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Desktop Pet · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/desktop-pet/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/desktop-pet/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Desktop Pet v1.1.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/desktop-pet/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/desktop-pet/2026-12-23/1.1.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Một bạn thú nhỏ sống trên màn hình Windows. Bé đứng trên taskbar, đi dạo, ngủ gật và có phòng riêng. — Bé có phòng riêng, đứng được trên taskbar, thêm ba trò chơi, xu để sắm đồ và nhật ký mỗi ngày. Bản này chưa phát hành, bản tải vẫn là 1.0.0-rc.1.</description>
+  </item>
+  <item>
+    <title>Desktop Pet v1.0.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/desktop-pet/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/desktop-pet/2026-12-17/1.0.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Một bạn thú nhỏ sống trên màn hình Windows. Bé đứng trên taskbar, đi dạo, ngủ gật và có phòng riêng. — Bản thử đầu tiên: tám bạn thú, chăm sóc, tủ đồ theo mùa, đếm giờ tập trung và nhật ký bảy ngày.</description>
+  </item>
+</channel>
+</rss>

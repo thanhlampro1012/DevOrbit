@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Motion Control Studio · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>Motion Control Studio v1.2.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/motion-control-studio/2026-12-23/1.2.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Wave at your webcam to flip slides, skip songs, scroll pages and move the pointer. Windows 11, no internet needed. — Hand shadows on the wall, practice with the mouse, a firefly game and a per-app switch. In the source code, not yet in the 1.1.0-rc.1 download.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.0.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/motion-control-studio/2026-12-18/1.0.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Wave at your webcam to flip slides, skip songs, scroll pages and move the pointer. Windows 11, no internet needed. — First test build: Ctrl + Alt + M to turn it on or off, eight presets, a practice area and a browser add-on.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.0.0-rc.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/motion-control-studio/2026-12-18/1.0.0-rc.2/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Wave at your webcam to flip slides, skip songs, scroll pages and move the pointer. Windows 11, no internet needed. — Gestures pause when you use the real keyboard or mouse. Adds sliders for sensitivity.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.1.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/motion-control-studio/2026-12-18/1.1.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Wave at your webcam to flip slides, skip songs, scroll pages and move the pointer. Windows 11, no internet needed. — Hand tracking rewritten in C++ with no Python needed and a 53.7 MB installer. Runs lighter when a laptop is on battery.</description>
+  </item>
+</channel>
+</rss>

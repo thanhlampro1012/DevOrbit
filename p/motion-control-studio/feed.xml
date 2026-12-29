@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Motion Control Studio · Nhật ký phát triển DevOrbit</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Cập nhật mới nhất từ các sản phẩm đã phát hành của Phạm Thành Lâm</description>
+  <language>vi</language>
+  <item>
+    <title>Motion Control Studio v1.2.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/motion-control-studio/2026-12-23/1.2.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẫy tay trước webcam để lật slide, tua nhạc, cuộn trang, di chuột. Chạy trên Windows 11, không cần mạng. — Bàn tay thành bóng trên tường, trang tập bằng chuột, trò bắt đom đóm và chọn từng ứng dụng được phép dùng tay. Có trong mã nguồn, chưa có trong bản tải 1.1.0-rc.1.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.0.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/motion-control-studio/2026-12-18/1.0.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẫy tay trước webcam để lật slide, tua nhạc, cuộn trang, di chuột. Chạy trên Windows 11, không cần mạng. — Bản thử đầu tiên: bật tắt bằng Ctrl + Alt + M, tám bộ cài sẵn, chỗ tập động tác và tiện ích trình duyệt.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.0.0-rc.2</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/motion-control-studio/2026-12-18/1.0.0-rc.2/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẫy tay trước webcam để lật slide, tua nhạc, cuộn trang, di chuột. Chạy trên Windows 11, không cần mạng. — Tay tự nhường khi bạn gõ phím hoặc động chuột thật. Thêm thanh trượt để chỉnh độ nhạy.</description>
+  </item>
+  <item>
+    <title>Motion Control Studio v1.1.0-rc.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/p/motion-control-studio/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/release/motion-control-studio/2026-12-18/1.1.0-rc.1/0</guid>
+    <category>Windows</category>
+    <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Vẫy tay trước webcam để lật slide, tua nhạc, cuộn trang, di chuột. Chạy trên Windows 11, không cần mạng. — Phần nhận diện tay viết lại bằng C++, không cần Python nữa, bộ cài còn 53,7 MB. Tự chạy nhẹ hơn khi laptop không cắm sạc.</description>
+  </item>
+</channel>
+</rss>

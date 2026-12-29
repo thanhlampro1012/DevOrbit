@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>InkAlive · DevOrbit Development Log</title>
+  <link>https://thanhlampro1012.github.io/DevOrbit/en/p/inkalive/</link>
+  <atom:link href="https://thanhlampro1012.github.io/DevOrbit/en/p/inkalive/feed.xml" rel="self" type="application/rss+xml" />
+  <description>Latest updates from published products by Phạm Thành Lâm</description>
+  <language>en</language>
+  <item>
+    <title>InkAlive v2.0</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/inkalive/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/inkalive/2026-12-22/2.0/0</guid>
+    <category>Game</category>
+    <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Draw a dinosaur, then climb on its back and run. Pen strokes on paper or on screen come alive as a playable level. — Drawings come alive on the page itself: the character, cars and seesaws are cut from your own strokes. Adds 12 sample pages, a grade book, video capture and short links.</description>
+  </item>
+  <item>
+    <title>InkAlive v6</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/inkalive/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/inkalive/2026-12-21/6/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Draw a dinosaur, then climb on its back and run. Pen strokes on paper or on screen come alive as a playable level. — Nine ink colours, with portals, revolving doors and 12 levels.</description>
+  </item>
+  <item>
+    <title>InkAlive v6.1</title>
+    <link>https://thanhlampro1012.github.io/DevOrbit/en/p/inkalive/#thay-doi</link>
+    <guid isPermaLink="false">https://thanhlampro1012.github.io/DevOrbit/en/release/inkalive/2026-12-21/6.1/0</guid>
+    <category>Game</category>
+    <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+    <description>Draw a dinosaur, then climb on its back and run. Pen strokes on paper or on screen come alive as a playable level. — Play offline and race a friend’s ghost from a link.</description>
+  </item>
+</channel>
+</rss>
