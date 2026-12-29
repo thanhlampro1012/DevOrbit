@@ -160,8 +160,8 @@ export function playground(items, url, lang) {
     <section class="tryme-banner" aria-labelledby="tryme-banner-title">
       <div>
         <p class="eyebrow">TRYME · ${w('Phòng thử Windows giả lập', 'Virtual Windows Sandbox')}</p>
-        <h2 id="tryme-banner-title">${w('Thử trực tiếp PieWheel, Dynamic Island và Desktop Pet cùng lúc', 'Try PieWheel, Dynamic Island & Desktop Pet together live')}</h2>
-        <p>${w('Chia cửa sổ, tắt Mic 1 chạm, xem trước Clipboard và tập trung cùng bạn nhỏ pixel ngay trên trình duyệt — không cần tải hay cài đặt.', 'Snap windows, 1-tap Mic Mute, Clipboard Mini Preview, and focus with a taskbar pixel buddy right in your browser — zero install.')}</p>
+        <h2 id="tryme-banner-title">${w('Thử trực tiếp PieWheel và Desktop Pet cùng lúc', 'Try PieWheel & Desktop Pet together live')}</h2>
+        <p>${w('Chia cửa sổ, đổi chữ, tắt Mic 1 chạm và tập trung cùng bạn nhỏ pixel ngay trên trình duyệt — không cần tải hay cài đặt.', 'Snap windows, transform text, mute the mic in one tap, and focus with a taskbar pixel buddy right in your browser — zero install.')}</p>
       </div>
       <a class="btn primary" href="${h(url('try/'))}">${w('Mở TRYME ngay', 'Launch TRYME')} →</a>
     </section>

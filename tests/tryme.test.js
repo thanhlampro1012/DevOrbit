@@ -165,18 +165,23 @@ test('DevOrbit nâng cấp: bảng so sánh /c/windows/, hướng dẫn PowerShe
     const winHtml = await winRes.text();
     assert.match(winHtml, /class="win-compare"/);
     assert.match(winHtml, /Dynamic Island Windows/);
-    assert.match(winHtml, /\/try\/\?app=dynamic-island/);
+    assert.match(winHtml, /\/try\/\?app=piewheel/);
+    assert.doesNotMatch(winHtml, /\?app=dynamic-island/);
 
-    // /p/dynamic-island-windows/ có nút TRYME sandbox + hướng dẫn 2 bước SmartScreen + lệnh Get-FileHash PowerShell
+    // /p/dynamic-island-windows/ không còn nút TRYME (bản mô phỏng đã bỏ viên thuốc cũ), vẫn có hướng dẫn 2 bước SmartScreen + lệnh Get-FileHash PowerShell
     const diHtml = await (await fetch(base + '/p/dynamic-island-windows/')).text();
-    assert.match(diHtml, /class="btn ghost try-sandbox" href="[^"]*\/try\/\?app=dynamic-island"/);
+    assert.doesNotMatch(diHtml, /try-sandbox|\?app=dynamic-island/);
+    const pwHtml = await (await fetch(base + '/p/piewheel/')).text();
+    assert.match(pwHtml, /class="btn ghost try-sandbox" href="[^"]*\/try\/\?app=piewheel"/);
     assert.match(diHtml, /class="verify-guide"/);
     assert.match(diHtml, /Get-FileHash -LiteralPath &#39;\.\\Dynamic-Island-Windows-v1\.10\.0-x64\.exe&#39; -Algorithm SHA256/);
     assert.match(diHtml, /class="copy-ps-sha"/);
 
-    // /try/ trỏ CTA của dynamic-island về /p/dynamic-island-windows/#tai và KHÔNG lộ URL repo riêng tư Desktop-Pet
+    // /try/ trỏ CTA của PieWheel về /p/piewheel/#tai và KHÔNG lộ URL repo riêng tư Desktop-Pet
     const tryHtml = await (await fetch(base + '/try/')).text();
-    assert.match(tryHtml, /\/p\/dynamic-island-windows\/#tai/);
+    assert.match(tryHtml, /\/p\/piewheel\/#tai/);
+    assert.match(tryHtml, /id="tryme-config">(?:(?!<\/script>).)*<\/script>/s);
+    assert.doesNotMatch(tryHtml.match(/id="tryme-config">(.*?)<\/script>/s)[1], /dynamic-island/);
     assert.doesNotMatch(tryHtml, /thanhlampro1012\/Desktop-Pet/i);
 
     // Gọi lại trang / khi DB đổi phải vô hiệu hóa pubRespCache đúng lúc

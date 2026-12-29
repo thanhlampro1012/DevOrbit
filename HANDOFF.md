@@ -5,7 +5,8 @@
 - Chủ dự án yêu cầu push `Dynamic-Island-Windows` và cập nhật trang. Repo đã đẩy `main` (`811e3fd`, CI đạt) và phát hành `v1.11.0`. Bản này là Trung tâm Thông báo, tách từ 1.8.0 và không gộp bốn commit của nhánh v1.9–v1.10 (viên thuốc nhạc, ghim và xem trước kết quả Kensaku).
 - Artifact đang chạy `site-2026-12-28T11-19-00-142Z-b68094` (thêm ảnh Lịch sử và sửa chú thích so với `site-2026-12-28T11-11-33-010Z-4e68b9`), smoke kèm link ngoài 1.587 mục đạt, unit 412/412. Bản trước để quay lại: `site-2026-12-28T06-15-12-408Z-8e7e91`.
 - Trang cũ mô tả Trung tâm Thông báo nhưng ảnh và tệp tải lại là viên thuốc v1.10.0. Đã thay bìa, 3 ảnh chụp từ app thật với tin mẫu, tệp tải, nhật ký phiên bản, FAQ trả lời nhanh và bản tiếng Anh.
-- **Còn lệch:** bản mô phỏng TRYME (`apps/public/tryme.js`, nguồn ở repo TryMe) vẫn vẽ viên thuốc cũ. Trang ghi rõ ở mục Giới hạn. Chủ dự án sắp làm app nghe nhạc riêng, chờ quyết định cho phần mô phỏng này.
+- **TRYME (29/12/2026, chưa đăng):** chủ dự án quyết định bỏ viên thuốc vì sẽ có app nghe nhạc riêng. Repo TryMe đã gỡ viên thuốc, cửa sổ nhạc và nút đẩy chữ bôi đen, còn PieWheel và Desktop Pet, rồi đồng bộ sang `apps/public/tryme.{js,css}`. Trang Dynamic Island và bảng `/c/windows/` không còn nút dùng thử. Link cũ `?app=dynamic-island` về Trọn bộ.
+- **Khi đăng:** xóa câu về TRYME ở mục Giới hạn (VI và EN) trong nội dung `dynamic-island-windows`, duyệt lại rồi mới chạy `npm run ops -- release`.
 
 ## Hoàn tất lộ trình 5 chặng theo Đánh giá lần 2 ngày 26/12/2026 (đã kiểm staging cục bộ, chờ xác nhận push/Pages)
 

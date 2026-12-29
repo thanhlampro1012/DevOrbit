@@ -167,7 +167,7 @@ const T = {
     verifyCmdLabel: 'PowerShell SHA-256 check command', copyPsSha: 'Copy PowerShell command', copiedPsSha: 'Command copied'
   }
 };
-const TRYME_PRESET = { piewheel: 'piewheel', 'desktop-pet': 'desktop-pet', 'dynamic-island-windows': 'dynamic-island' };
+const TRYME_PRESET = { piewheel: 'piewheel', 'desktop-pet': 'desktop-pet' };
 const L = lang => (lang === 'en' ? 'en' : 'vi');
 const platformLabel = (k, lang) => (L(lang) === 'en' ? PLATFORM_EN : PLATFORM_LABEL)[k];
 const statusLabel = (k, lang) => (L(lang) === 'en' ? STATUS_EN : STATUS_LABEL)[k];
@@ -1105,10 +1105,8 @@ export function renderTryMe({ items: raw = [], downloadsMap = {}, author, base, 
   const hasStableOrAnyDl = slug => sortDownloads(downloadsMap[slug] || []).length > 0;
   const verOf = p => (p?.changelog || []).find(c => c.version)?.version || '';
   const pw = bySlug('piewheel');
-  const di = bySlug('dynamic-island-windows');
   const dp = bySlug('desktop-pet');
   const pwPage = pw ? link(base, lang, pPath(pw.slug)) : '';
-  const diPage = di ? link(base, lang, pPath(di.slug)) : '';
   const dpPage = dp ? link(base, lang, pPath(dp.slug)) : '';
   const cfg = {
     piewheel: {
@@ -1118,14 +1116,6 @@ export function renderTryMe({ items: raw = [], downloadsMap = {}, author, base, 
       downloadUrl: pwPage && hasStableOrAnyDl('piewheel') ? pwPage + '#tai' : '',
       repoUrl: pw?.source || 'https://github.com/thanhlampro1012/PieWheel-Windows',
       note: en ? 'Native Rust radial menu for Windows 10/11 & macOS.' : 'Menu tròn Rust siêu nhẹ cho Windows 10/11 và macOS.'
-    },
-    'dynamic-island': {
-      name: di?.name || 'Dynamic Island Windows',
-      version: verOf(di),
-      pageUrl: diPage,
-      downloadUrl: diPage && hasStableOrAnyDl('dynamic-island-windows') ? diPage + '#tai' : '',
-      repoUrl: di?.source || 'https://github.com/thanhlampro1012/Dynamic-Island-Windows',
-      note: en ? 'Pure-Rust Liquid Glass notification hub & Kensaku doc search synced with PieWheel.' : 'Trung tâm thông báo Kính lỏng Pure-Rust & tìm tài liệu Kensaku đồng bộ PieWheel.'
     },
     'desktop-pet': {
       name: dp?.name || 'Desktop Pet',
@@ -1138,8 +1128,8 @@ export function renderTryMe({ items: raw = [], downloadsMap = {}, author, base, 
   };
   const title = en ? 'TRYME · Try Windows Apps Live in Browser' : 'TRYME · Trải nghiệm phần mềm Windows trước khi tải';
   const desc = en
-    ? 'Test PieWheel, Dynamic Island, and Desktop Pet together on a simulated Windows 11 desktop — zero install, zero SmartScreen.'
-    : 'Thử trực tiếp PieWheel, Dynamic Island và Desktop Pet trên màn hình Windows 11 giả lập — không cần tải hay cài đặt.';
+    ? 'Test PieWheel and Desktop Pet together on a simulated Windows 11 desktop — zero install, zero SmartScreen.'
+    : 'Thử trực tiếp PieWheel và Desktop Pet trên màn hình Windows 11 giả lập — không cần tải hay cài đặt.';
   const path = '/try/';
   const url = link(base, lang, path);
   const crumbs = [[t.crumbHome, link(base, lang, '/')], ['Labs', link(base, lang, '/labs/')], ['TRYME', url]];

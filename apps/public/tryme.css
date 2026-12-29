@@ -12,10 +12,10 @@
   --tm-ok: #3fb950;
   --tm-warn: #f0883e;
   --tm-danger: #f85149;
-  --tm-island-bg: #22272e;
-  --tm-island-surface: #2d333b;
-  --tm-island-border: #444c56;
-  --tm-island-text: #cdd9e5;
+  --tm-hud-bg: #22272e;
+  --tm-hud-surface: #2d333b;
+  --tm-hud-border: #444c56;
+  --tm-hud-text: #cdd9e5;
   --tm-radius: 14px;
   --tm-font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --tm-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -203,125 +203,16 @@
     linear-gradient(145deg, #dbeafe 0%, #eef2ff 52%, #f1f5f9 100%);
 }
 
-/* ---------- Dynamic Island Windows (GitHub Dark Dimmed) ---------- */
-.tm-island-anchor {
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 95;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: calc(100% - 24px);
-}
-
-.tm-island {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  transition: opacity 200ms ease;
-}
-
-.tm-island.is-ghost:not(.is-expanded) .tm-island-pill {
-  opacity: 0.34;
-}
-
-.tm-island-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 4px 10px 4px 6px;
-  border-radius: 999px;
-  background: var(--tm-island-bg);
-  border: 1px solid var(--tm-island-border);
-  color: var(--tm-island-text);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
-  max-width: 100%;
-}
-
-.tm-island-mic {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: var(--tm-island-surface);
-  color: var(--tm-ok);
-  cursor: pointer;
-}
-
-.tm-island.is-mic-muted .tm-island-mic {
-  background: rgba(248, 81, 73, 0.2);
-  border-color: rgba(248, 81, 73, 0.6);
-  color: var(--tm-danger);
-}
-
-.tm-mic-dot {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--tm-ok);
-}
-
-.tm-island.is-mic-muted .tm-mic-dot {
-  background: var(--tm-danger);
-}
-
-.tm-island-center {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 1 1 auto;
-  border: 0;
-  background: transparent;
-  color: var(--tm-island-text);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 290px;
-}
-
-.tm-island-lyric {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tm-island-badge {
-  font-family: var(--tm-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(83, 155, 245, 0.18);
-  color: #8fbcf9;
-}
-
-.tm-island-toast,
-.tm-clip-preview,
-.tm-island-drawer {
-  background: var(--tm-island-bg);
-  border: 1px solid var(--tm-island-border);
-  color: var(--tm-island-text);
+/* ---------- HUD Toast ---------- */
+.tm-hud-toast {
+  background: var(--tm-hud-bg);
+  border: 1px solid var(--tm-hud-border);
+  color: var(--tm-hud-text);
   border-radius: 14px;
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
 }
 
-.tm-island-toast {
+.tm-hud-toast {
   padding: 7px 12px;
   font-size: 0.8rem;
   max-width: min(380px, calc(100% - 28px));
@@ -330,21 +221,11 @@
 
 .tm-hud-toast {
   position: absolute;
-  top: 54px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 94;
   pointer-events: none;
-}
-
-.tm-desktop[data-island-enabled="false"] .tm-hud-toast {
-  top: 12px;
-}
-
-.tm-desktop[data-island-open="true"] .tm-hud-toast {
-  top: auto;
-  bottom: 58px;
-  z-index: 96;
 }
 
 .tm-mobile-hint {
@@ -355,171 +236,12 @@
   text-align: center;
 }
 
-.tm-island-toast[data-kind="warn"] {
+.tm-hud-toast[data-kind="warn"] {
   border-color: rgba(248, 81, 73, 0.65);
 }
 
-.tm-island-toast[data-kind="ok"] {
+.tm-hud-toast[data-kind="ok"] {
   border-color: rgba(63, 185, 80, 0.65);
-}
-
-.tm-clip-preview {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  max-width: 360px;
-}
-
-.tm-prev-swatch {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--swatch, #539bf5);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  flex-shrink: 0;
-}
-
-.tm-prev-info {
-  display: grid;
-  gap: 2px;
-  font-size: 0.82rem;
-}
-
-.tm-prev-info small {
-  color: #8b949e;
-  font-size: 0.72rem;
-}
-
-.tm-island-drawer {
-  width: 340px;
-  max-width: calc(100vw - 48px);
-  padding: 10px;
-  display: grid;
-  gap: 10px;
-}
-
-.tm-isl-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.tm-isl-tab {
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: var(--tm-island-surface);
-  color: var(--tm-island-text);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.tm-isl-tab.is-active {
-  background: #316dca;
-  color: #ffffff;
-}
-
-.tm-toggles-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-}
-
-.tm-toggle-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 9px;
-  border-radius: 9px;
-  border: 1px solid var(--tm-island-border);
-  background: var(--tm-island-surface);
-  color: var(--tm-island-text);
-  font: inherit;
-  font-size: 0.78rem;
-  cursor: pointer;
-}
-
-.tm-toggle-pill.is-on {
-  border-color: #539bf5;
-  background: rgba(83, 155, 245, 0.22);
-}
-
-.tm-capture-form {
-  display: flex;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.tm-capture-in {
-  flex: 1;
-  min-width: 0;
-  padding: 7px 9px;
-  border-radius: 8px;
-  border: 1px solid var(--tm-island-border);
-  background: #1c2128;
-  color: var(--tm-island-text);
-  font: inherit;
-  font-size: 0.8rem;
-}
-
-.tm-note-log {
-  margin: 8px 0 0;
-  padding: 0 0 0 16px;
-  font-size: 0.78rem;
-  color: #adbac7;
-  display: grid;
-  gap: 3px;
-}
-
-.tm-clip-list {
-  display: grid;
-  gap: 5px;
-}
-
-.tm-clip-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 9px;
-  border-radius: 8px;
-  border: 1px solid var(--tm-island-border);
-  background: var(--tm-island-surface);
-  color: var(--tm-island-text);
-  font: inherit;
-  font-size: 0.78rem;
-  cursor: pointer;
-}
-
-.tm-clip-item code {
-  font-family: var(--tm-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tm-isl-music {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tm-isl-music small {
-  display: block;
-  color: #8b949e;
-  font-size: 0.74rem;
-}
-
-.tm-isl-lyric-box {
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #1c2128;
-  font-size: 0.8rem;
-  color: #8fbcf9;
 }
 
 /* ---------- Cửa sổ ứng dụng mẫu Windows 11 ---------- */
@@ -737,34 +459,6 @@
   flex-shrink: 0;
 }
 
-.tm-media-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.tm-dl-bar {
-  width: 100%;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.22);
-  overflow: hidden;
-}
-
-.tm-dl-fill {
-  height: 100%;
-  width: var(--dl-pct, 0%);
-  background: linear-gradient(90deg, #316dca, #539bf5);
-  transition: width 320ms ease;
-}
-
-.tm-lyric-line {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--tm-accent);
-  font-weight: 500;
-}
-
 /* ---------- Thẻ SnapLens & Phòng nhỏ Desktop Pet ---------- */
 .tm-snap-card,
 .tm-pet-room {
@@ -895,40 +589,6 @@
   image-rendering: pixelated;
   pointer-events: none;
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.38));
-}
-
-/* ---------- Nút nổi đẩy văn bản bôi đen sang Dynamic Island ---------- */
-.tm-sel-pop {
-  position: absolute;
-  left: var(--sel-x, 50%);
-  top: var(--sel-y, 40%);
-  z-index: 92;
-  pointer-events: auto;
-}
-
-.tm-sel-pop-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid #539bf5;
-  background: var(--tm-island-bg);
-  color: #f0f6fc;
-  font: inherit;
-  font-size: 0.77rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
-  transition: background-color 140ms ease, transform 120ms ease;
-}
-
-.tm-sel-pop-btn:hover {
-  background: #316dca;
-  color: #ffffff;
-  transform: translateY(-1px);
 }
 
 .tm-room-group {
@@ -1624,29 +1284,7 @@
   .tm-desktop {
     aspect-ratio: auto;
     min-height: 0;
-    padding: 64px 12px 126px;
-  }
-
-  .tm-island-anchor {
-    width: calc(100% - 16px);
-    max-width: calc(100% - 16px);
-  }
-
-  .tm-island {
-    width: 100%;
-  }
-
-  .tm-island-pill {
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  .tm-island-center {
-    max-width: 100%;
-  }
-
-  .tm-island-drawer {
-    width: min(340px, calc(100vw - 32px));
+    padding: 52px 12px 126px;
   }
 
   .tm-mobile-hint {
@@ -1719,7 +1357,6 @@
   .tm-chip,
   .tm-mini-btn,
   .tm-sub-chip,
-  .tm-sel-pop-btn,
   .tm-compare-close,
   .tm-cta-link {
     min-height: 44px;
@@ -1729,11 +1366,6 @@
   .tm-tray-mic,
   .tm-compare-close {
     min-width: 44px;
-  }
-
-  .tm-island-mic {
-    width: 36px;
-    height: 36px;
   }
 }
 
